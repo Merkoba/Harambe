@@ -450,6 +450,9 @@ class Config:
         # Default title for posts
         self.default_title = "Untitled"
 
+        # Enable auto-video feedback
+        self.auto_video_feedback: bool = True
+
         # Don't consider these types of files for image magic
         self.magic_image_ignore: list[str] = [
             "jpeg",

@@ -426,6 +426,7 @@ def post(name: str) -> Any:
         max_reaction_name_length=config.max_reaction_name_length,
         max_description_length=config.max_description_length,
         dynamic_file_info=config.dynamic_file_info,
+        auto_video_feedback=config.auto_video_feedback,
         main_title=config.main_title,
         can_react=can_react,
         show_list=show_list,

@@ -45,6 +45,7 @@
             App.font_family = {{font_family | default(0) | tojson | safe}}
             App.icons = {{icons | default(0) | tojson | safe}}
             App.media_icons = {{media_icons | default(0) | tojson | safe}}
+            App.auto_video_feedback = {{auto_video_feedback | default(0) | tojson}}
 
             {% if post %}
             App.post = {}

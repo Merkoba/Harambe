@@ -1139,7 +1139,180 @@ App.start_auto_video_timeout = () => {
 
 App.auto_video_action = () => {
   if (App.auto_video_on) {
-    App.video_jump(false)
+    let video = App.get_video()
+
+    // Ensure audio context is ready before tweaking effects
+    if (!video || !App.setup_audio_context(video)) {
+      App.start_auto_video_timeout()
+      return
+    }
+
+    let action_performed = false
+    let msg = ``
+
+    // Loop until a valid, non-redundant action is performed
+    while (!action_performed) {
+      let effects = [`bass`, `treble`, `pitch`, `speed`, `reverb`]
+      let chosen_effect = effects[App.random_int({min: 0, max: effects.length - 1})]
+
+      switch (chosen_effect) {
+      case `bass`: {
+        let possible_actions = []
+
+        if (!App.bass_boost_enabled) {
+          possible_actions.push(`boost`)
+        }
+
+        if (!App.bass_cut_enabled) {
+          possible_actions.push(`cut`)
+        }
+
+        if (App.bass_boost_enabled || App.bass_cut_enabled) {
+          possible_actions.push(`off`)
+        }
+
+        if (possible_actions.length > 0) {
+          let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+          if (action === `boost`) { App.video_bass_boost_on(); msg = `Bass Boost` }
+
+          if (action === `cut`) { App.video_bass_cut_on(); msg = `Bass Cut` }
+
+          if (action === `off`) { App.set_bass_gain(0); msg = `Bass Off` }
+
+          action_performed = true
+        }
+
+        break
+      }
+
+      case `treble`: {
+        let possible_actions = []
+
+        if (!App.treble_boost_enabled) {
+          possible_actions.push(`boost`)
+        }
+
+        if (!App.treble_cut_enabled) {
+          possible_actions.push(`cut`)
+        }
+
+        if (App.treble_boost_enabled || App.treble_cut_enabled) {
+          possible_actions.push(`off`)
+        }
+
+        if (possible_actions.length > 0) {
+          let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+          if (action === `boost`) {App.video_treble_boost_on(); msg = `Treble Boost`}
+
+          if (action === `cut`) {App.video_treble_cut_on(); msg = `Treble Cut`}
+
+          if (action === `off`) {App.set_treble_gain(0); msg = `Treble Off`}
+
+          action_performed = true
+        }
+
+        break
+      }
+
+      case `pitch`: {
+        let possible_actions = [`random`]
+
+        if (App.playback_rate_mode === `pitch`) {
+          if (video.playbackRate !== 1.0) {
+            possible_actions.push(`reset`)
+          }
+        }
+
+        let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+
+        if (action === `reset`) {
+          App.video_pitch_reset()
+          msg = `Pitch Reset`
+        }
+        else {
+          App.set_video_preserve_pitch(false)
+          let min = 0.8
+          let max = 1.3
+          let new_rate = (Math.random() * (max - min)) + min
+          App.set_video_playback(new_rate, `pitch`)
+          App.update_playback_title(`pitch`)
+          msg = `Pitch: ${new_rate.toFixed(2)}x`
+        }
+
+        action_performed = true
+        break
+      }
+
+      case `speed`: {
+        let possible_actions = [`random`]
+
+        if (App.playback_rate_mode === `speed`) {
+          if (video.playbackRate !== 1.0) {
+            possible_actions.push(`reset`)
+          }
+        }
+
+        let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+
+        if (action === `reset`) {
+          App.video_speed_reset()
+          msg = `Speed Reset`
+        }
+        else {
+          App.set_video_preserve_pitch(true)
+          let min = 0.75
+          let max = 1.5
+          let new_rate = (Math.random() * (max - min)) + min
+          App.set_video_playback(new_rate, `speed`)
+          App.update_playback_title(`speed`)
+          msg = `Speed: ${new_rate.toFixed(2)}x`
+        }
+
+        action_performed = true
+        break
+      }
+
+      case `reverb`: {
+        let possible_actions = []
+
+        if (App.reverb_enabled) {
+          possible_actions.push(`off`, `tweak`)
+        }
+        else {
+          possible_actions.push(`on`)
+        }
+
+        let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+
+        if (action === `off`) {
+          App.video_reverb_off()
+          msg = `Reverb Off`
+        }
+        else if (action === `on`) {
+          App.video_reverb_on()
+          msg = `Reverb: ${parseInt(App.REVERB_DEFAULT_MIX * 100)}%`
+        }
+        else {
+          let min = 0.2
+          let max = 0.8
+          let new_mix = (Math.random() * (max - min)) + min
+          App.set_reverb_mix(new_mix)
+          msg = `Reverb: ${parseInt(new_mix * 100)}%`
+        }
+
+        action_performed = true
+        break
+      }
+      }
+    }
+
+    if (msg && App.auto_video_feedback) {
+      App.corner_msg({
+        text: msg,
+        delay: App.automatic_popup_delay,
+      })
+    }
+
     App.start_auto_video_timeout()
   }
 }
