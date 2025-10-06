@@ -3,6 +3,7 @@ from __future__ import annotations
 # Standard
 import os
 from dataclasses import dataclass
+import mimetypes
 from pathlib import Path
 from typing import Any
 
@@ -719,7 +720,16 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
             database.edit_post_original(post_id, original)
 
         if ext:
+            # Update extension
             database.edit_post_ext(post_id, ext)
+
+            # Recalculate mimetype based on new extension
+            mtype, _ = mimetypes.guess_type(filename)
+            mtype = mtype or "text/plain"
+
+            # Only update if different
+            if mtype and (mtype != post.mtype):
+                database.edit_post_mtype(post_id, mtype)
 
         old_filename = get_original_name(post.original, post)
         rename_file(old_filename, filename)

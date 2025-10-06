@@ -418,6 +418,14 @@ def edit_post_ext(post_id: int, ext: str) -> None:
     conn.close()
 
 
+def edit_post_mtype(post_id: int, mtype: str) -> None:
+    connection = get_conn()
+    conn, c = connection.tuple()
+    c.execute("update posts set mtype = ? where id = ?", (mtype, post_id))
+    conn.commit()
+    conn.close()
+
+
 def edit_post_privacy(post_id: int, privacy: str) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
