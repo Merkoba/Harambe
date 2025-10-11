@@ -172,6 +172,9 @@ def fill_icons(config: Config) -> None:
     # Icon for register
     config.icons["register"] = "📝"
 
+    # Icon for text
+    config.icons["text"] = "📝"
+
 
 def fill_media_icons(config: Config) -> None:
     # Sample icon for admin pages
