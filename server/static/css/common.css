@@ -119,8 +119,8 @@ a.linkbutton:hover {
 #prompt_container {
     display: flex;
     flex-direction: column;
-    min-width: 24em;
-    padding: 0.15em;
+    min-width: 24rem;
+    padding: 0.15rem;
     font-size: var(--font_size);
 }
 
@@ -133,6 +133,8 @@ a.linkbutton:hover {
     flex-shrink: 1;
     outline: none;
     box-sizing: border-box;
+    min-width: 24rem;
+    min-height: 5rem;
 }
 
 #prompt_buttons {
