@@ -1624,3 +1624,8 @@ App.random_int = (args = {}) => {
 
   return Math.floor(Math.random() * (args.max - args.min + 1) + args.min)
 }
+
+App.text_selected = () => {
+  let selection = window.getSelection()
+  return selection && selection.toString().length > 0
+}

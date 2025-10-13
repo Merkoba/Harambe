@@ -934,10 +934,18 @@ App.key_events = () => {
 
 App.pointer_events = () => {
   DOM.ev(document, `click`, async (e) => {
+    if (App.text_selected()) {
+      return
+    }
+
     App.doc_click(e, `click`)
   })
 
   DOM.ev(document, `auxclick`, async (e) => {
+    if (App.text_selected()) {
+      return
+    }
+
     if (e.button === 1) {
       App.doc_click(e, `auxclick`)
     }
