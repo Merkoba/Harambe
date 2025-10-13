@@ -134,7 +134,7 @@ a.linkbutton:hover {
     outline: none;
     box-sizing: border-box;
     min-width: 24rem;
-    min-height: 5rem;
+    min-height: 1rem;
 }
 
 #prompt_buttons {
