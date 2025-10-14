@@ -93,11 +93,11 @@ class Config:
         # Maximum number of posts to keep stored
         # After this the older posts will be deleted
         # The files are also deleted
-        self.max_posts: int = 10_000
+        self.max_posts: int = 20_000
 
         # Maximum storage in GB
         # After this the older posts will be deleted
-        self.max_storage: int = 10
+        self.max_storage: int = 18
 
         # Show the image in the web interface
         self.show_image: bool = True
