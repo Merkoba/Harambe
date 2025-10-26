@@ -945,7 +945,7 @@ App.format_description = () => {
 
   if (description) {
     let text = App.safe_html(App.post.description)
-    text = App.urlize(text)
+    text = App.text_html(text)
     description.innerHTML = text
 
     if (App.is_ascii_art(App.post.description)) {
