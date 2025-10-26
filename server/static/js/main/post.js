@@ -819,6 +819,33 @@ App.setup_refresh = () => {
 
 App.start_markdown = async () => {
   await App.load_script(`/static/js/libs/marked.js`)
+
+  // Ensure inline/raw HTML in markdown is escaped instead of rendered
+  // so that fenced blocks like ```html don't execute as DOM
+  try {
+    if (window.marked) {
+      if (marked.use) {
+        marked.use({
+          renderer: {
+            html: (html) => {
+              return App.safe_html(html)
+            },
+          },
+        })
+      }
+      else if (marked.setOptions) {
+        // Older marked versions: attempt to enable sanitization
+        marked.setOptions({
+          sanitize: true,
+          sanitizer: (html) => App.safe_html(html),
+        })
+      }
+    }
+  }
+  catch (e) {
+    App.print_error(e)
+  }
+
   let view = DOM.el(`#markdown`)
   let text = view.textContent.trim()
   App.original_markdown = text
