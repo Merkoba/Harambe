@@ -825,7 +825,7 @@ def edit_title() -> Any:
 
 @app.route("/edit_description", methods=["POST"])  # type: ignore
 @limiter.limit(rate_limit(config.rate_limit))  # type: ignore
-@payload_check(max_post=20048)
+@payload_check(max_post=50148)
 @login_required
 def edit_description() -> Any:
     data = request.get_json()
