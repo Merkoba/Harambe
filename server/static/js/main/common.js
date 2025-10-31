@@ -380,6 +380,11 @@ App.regex_t2 = (c, n) => {
   return `(?:(?!${u}).)`
 }
 
+App.regex_f = (c, n) => {
+  let u = App.regex_u(c, n)
+  return `(?:(?!${u})[\\s\\S])`
+}
+
 App.char_regex_1 = (char, n = 1) => {
   let c = App.escape_regex(char)
   let u = App.regex_u(c, n)
@@ -400,8 +405,8 @@ App.char_regex_2 = (char, n = 1) => {
 App.char_regex_3 = (char, n = 1) => {
   let c = App.escape_regex(char)
   let u = App.regex_u(c, n)
-  let t2 = App.regex_t2(c, n)
-  let regex = `${u}(${t2}+)${u}`
+  let t2 = App.regex_f(c, n)
+  let regex = `${u}(${t2}+?)${u}`
   return new RegExp(regex, `g`)
 }
 
