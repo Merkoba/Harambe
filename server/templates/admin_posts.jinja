@@ -175,7 +175,7 @@
             {% else %}
             class="table_cell small reactions"
             {% endif %}
-            title="{{item.last_reaction}} ({{item.last_reaction_uploader}})">
+            title="{{item.last_reaction}}{% if item.last_reaction_uploader %} ({{item.last_reaction_uploader}}){% endif %}">
                 {{item.num_reactions}}
             </div>
 
