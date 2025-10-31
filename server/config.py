@@ -424,7 +424,7 @@ class Config:
         self.allow_descriptions = True
 
         # Max length for descriptions
-        self.max_description_length = 20_000
+        self.max_description_length = 50_000
 
         # Max filename length
         self.max_filename_length = 100
