@@ -411,16 +411,16 @@ App.to_bold = (text) => {
 
 App.parse_markdown = (text) => {
   function action(regex, func, full = false) {
-    let matches = [...text.matchAll(regex)]
-
-    for (let match of matches) {
+    // Single-pass replace avoids issues when identical substrings appear multiple times
+    // and prevents cascading index drift while we mutate `text`.
+    text = text.replace(regex, (match, g1) => {
       if (full) {
-        text = text.replace(match[0], func(match[0]))
+        return func(match)
       }
       else {
-        text = text.replace(match[0], func(match[1]))
+        return func(g1)
       }
-    }
+    })
   }
 
   action(App.char_regex_3(`\``), App.to_bold)
