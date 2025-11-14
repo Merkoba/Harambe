@@ -100,34 +100,45 @@ file_descriptions = []
 if prompt && !file_paths.empty?
   file_paths.each do |file_path|
     filename = File.basename(file_path, ".*")
+    # Replace all - and _ to whitespace
+    filename = filename.gsub(/[-_]/, " ")
+
     title = `zenity --entry --title=\"Harambe Upload\" --text=\"Enter a title for #{filename}:\" --entry-text=\"#{filename}\"`.chomp
+
     if $?.exitstatus != 0
       puts "User cancelled the input."
       exit 1
     end
+
     file_titles << title
 
     description = `zenity --entry --title=\"Harambe Upload\" --text=\"Enter a description for #{filename}:\"`.chomp
+
     if $?.exitstatus != 0
       puts "User cancelled the input."
       exit 1
     end
+
     file_descriptions << description
   end
 elsif prompt && file_paths.empty?
   # No files, just pastebins
   title = `zenity --entry --title=\"Harambe Upload\" --text=\"Enter a title:\"`.chomp
+
   if $?.exitstatus != 0
     puts "User cancelled the input."
     exit 1
   end
+
   file_titles << title
 
   description = `zenity --entry --title=\"Harambe Upload\" --text=\"Enter a description:\"`.chomp
+
   if $?.exitstatus != 0
     puts "User cancelled the input."
     exit 1
   end
+
   file_descriptions << description
 end
 
@@ -142,6 +153,7 @@ form_data = []
 
 file_paths.each_with_index do |file_path, idx|
   mime_type = MIME::Types.type_for(file_path).first.to_s
+
   form_data << [
     "file",
     File.open(file_path),
@@ -150,6 +162,7 @@ file_paths.each_with_index do |file_path, idx|
       content_type: mime_type,
     }
   ]
+
   # If prompting, add a title for each file
   if prompt && file_titles[idx]
     form_data << ["title", file_titles[idx]]
@@ -162,6 +175,7 @@ end
 
 pastebins.each_with_index do |pastebin, index|
   form_data << ["pastebin", pastebin]
+
   if pastebin_filenames[index] && !pastebin_filenames[index].empty?
     form_data << ["pastebin_filename", pastebin_filenames[index]]
   end
@@ -197,11 +211,11 @@ if response.is_a?(Net::HTTPSuccess)
   full_url = "#{url}/post/#{body}"
 
   # Xorg
-  # IO.popen(["xclip", "-selection", "clipboard"], "w") { |clipboard| clipboard.print full_url }
-  # system("awesome-client", 'Utils.msg("Harambe: Upload Complete")')
+  IO.popen(["xclip", "-selection", "clipboard"], "w") { |clipboard| clipboard.print full_url }
+  system("awesome-client", 'Utils.msg("Harambe: Upload Complete")')
 
   # Wayland
-  IO.popen(["wl-copy"], "w") { |clipboard| clipboard.print full_url }
+  # IO.popen(["wl-copy"], "w") { |clipboard| clipboard.print full_url }
   system("notify-send 'Upload Complete'")
 else
   puts body
