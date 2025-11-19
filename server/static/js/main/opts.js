@@ -805,11 +805,8 @@ App.setup_volume_opts = (show = false) => {
     else if ((num <= 75) && (num > 25)) {
       icon = `volume_mid`
     }
-    else if (num > 0) {
+    else if (num >= 0) {
       icon = `volume_min`
-    }
-    else {
-      icon = `volume_muted`
     }
 
     let vol = num / 100
