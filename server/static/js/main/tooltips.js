@@ -76,7 +76,8 @@ class Tooltip {
     // ensure it has a visible background if theme doesn't provide one
     let cs = window.getComputedStyle(tip)
     let bg = cs && cs.backgroundColor ? cs.backgroundColor : `transparent`
-    if (bg === `rgba(0, 0, 0, 0)` || bg === `transparent`) {
+
+    if ((bg === `rgba(0, 0, 0, 0)`) || (bg === `transparent`)) {
       tip.style.background = `rgba(0, 0, 0, 0.85)`
       tip.style.color = `#fff`
       tip.style.borderRadius = `4px`

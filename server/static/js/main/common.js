@@ -417,9 +417,8 @@ App.parse_markdown = (text) => {
       if (full) {
         return func(match)
       }
-      else {
-        return func(g1)
-      }
+
+      return func(g1)
     })
   }
 
@@ -1627,5 +1626,5 @@ App.random_int = (args = {}) => {
 
 App.text_selected = () => {
   let selection = window.getSelection()
-  return selection && selection.toString().length > 0
+  return selection && (selection.toString().length > 0)
 }
