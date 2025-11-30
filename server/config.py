@@ -379,9 +379,6 @@ class Config:
         # Quality of album magic quality
         self.album_magic_quality = 0
 
-        # New users get the 'mage' permission by default
-        self.default_mage = False
-
         # A code needed for registration
         # If empty string, no code is needed
         self.register_code = ""
@@ -470,6 +467,18 @@ class Config:
             "mp4",
             "webm",
         ]
+
+        # Default lister permission when adding a user
+        self.default_lister = True
+
+        # Default poster permission when adding a user
+        self.default_poster = False
+
+        # Default reacter permission when adding a user
+        self.default_reacter = True
+
+        # Default mage permission when adding a user
+        self.default_mage = False
 
     # --- Methods ---
 

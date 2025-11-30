@@ -305,6 +305,7 @@ def upload() -> Any:
         max_size *= 1_000_000
 
     banner = utils.get_banner()
+    upload_enabled = config.web_uploads_enabled and user.poster
 
     return render_template(
         "upload.jinja",
@@ -320,7 +321,7 @@ def upload() -> Any:
         show_list=show_list,
         show_admin=user and user.admin,
         description=config.description_upload,
-        upload_enabled=config.web_uploads_enabled,
+        upload_enabled=upload_enabled,
         max_name_length=config.max_user_name_length,
         max_password_length=config.max_user_password_length,
         max_upload_files=config.max_upload_files,

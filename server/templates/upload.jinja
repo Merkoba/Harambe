@@ -75,6 +75,8 @@
         </div>
 
         <div id="pickers"></div>
+        {% else %}
+        You currently have no permission to make new posts
         {% endif %}
 
         {% if allow_titles and is_user and upload_enabled %}

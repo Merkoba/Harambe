@@ -456,10 +456,10 @@ def add_user(
     max_size: int = 0,
     reader: bool = True,
     mark: str = "",
-    lister: bool = True,
-    poster: bool = True,
-    reacter: bool = True,
-    mage: bool = True,
+    lister: bool = config.default_lister,
+    poster: bool = config.default_poster,
+    reacter: bool = config.default_reacter,
+    mage: bool = config.default_mage,
     user_id: int | None = None,
 ) -> int | None:
     if (not username) or (not password):

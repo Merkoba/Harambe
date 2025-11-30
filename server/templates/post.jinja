@@ -1,7 +1,7 @@
 {% extends "base.jinja" %}
 
 {% block head %}
-<meta name="description" content="{{(post.description or description) | e }">
+<meta name="description" content="{{(post.description or description) | e}}">
 <title>{{post.post_title or post.name}}</title>
 
 <meta property="og:type" content="article">
