@@ -295,6 +295,7 @@ def upload() -> Any:
     if not user:
         max_size = 0
         max_size_str = 0
+        poster = False
     else:
         max_size = user.max_size
 
@@ -303,9 +304,10 @@ def upload() -> Any:
 
         max_size_str = max_size
         max_size *= 1_000_000
+        poster = user.poster
 
     banner = utils.get_banner()
-    upload_enabled = config.web_uploads_enabled and user.poster
+    upload_enabled = config.web_uploads_enabled and poster
 
     return render_template(
         "upload.jinja",

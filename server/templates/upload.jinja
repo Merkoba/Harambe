@@ -75,8 +75,13 @@
         </div>
 
         <div id="pickers"></div>
+
         {% else %}
-        You currently have no permission to make new posts
+            {% if is_user %}
+            You currently have no permission to make new posts
+            {% else %}
+            You are not logged in
+            {% endif %}
         {% endif %}
 
         {% if allow_titles and is_user and upload_enabled %}
