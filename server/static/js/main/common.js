@@ -425,12 +425,7 @@ App.parse_markdown = (text) => {
     })
   }
 
-  let hr_regex = /^\s*---\s*$/gm
-
-  text = text.replace(hr_regex, (match, g1) => {
-    return `<hr>`
-  })
-
+  text = App.parse_hr(text)
   action(App.char_regex_3(`\``), App.to_bold)
   action(App.char_regex_3(`"`), App.to_bold, true)
   action(App.char_regex_1(`*`, 2), App.to_bold)
@@ -442,6 +437,16 @@ App.parse_markdown = (text) => {
   placeholders.forEach((html, index) => {
     // We use %%CODEBLOCK${index}%% to avoid conflict with markdown characters like _ or *
     text = text.replace(`%%CODEBLOCK${index}%%`, () => html)
+  })
+
+  return text
+}
+
+App.parse_hr = (text) => {
+  let hr_regex = /^\s*---\s*$/gm
+
+  text = text.replace(hr_regex, (match, g1) => {
+    return `<hr>`
   })
 
   return text
@@ -464,7 +469,7 @@ App.parse_backticks = (text, placeholders) => {
   text = text.replace(code_regex, (match, lang, content) => {
     let css_class = `snippet`
 
-    if ((lang) && (lang !== ``)) {
+    if (lang && (lang !== ``)) {
       css_class = `snippet ${lang}`
     }
 
