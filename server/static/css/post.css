@@ -458,3 +458,7 @@ a.link:hover,
   margin-top: 1rem;
   margin-bottom: 1rem;
 }
+
+#description hr {
+    margin-top: 1.5rem;
+}

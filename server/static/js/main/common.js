@@ -425,6 +425,12 @@ App.parse_markdown = (text) => {
     })
   }
 
+  let hr_regex = /^\s*---\s*$/gm
+
+  text = text.replace(hr_regex, (match, g1) => {
+    return `<hr>`
+  })
+
   action(App.char_regex_3(`\``), App.to_bold)
   action(App.char_regex_3(`"`), App.to_bold, true)
   action(App.char_regex_1(`*`, 2), App.to_bold)
