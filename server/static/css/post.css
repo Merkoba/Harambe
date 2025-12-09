@@ -446,3 +446,15 @@ a.link:hover,
 .blink {
     animation: blink-animation 0.5s steps(5, start) infinite;
 }
+
+.snippet {
+  white-space: pre;
+  background-color: #6b6b6b;
+  color: white;
+  padding: 5px;       /* Control exact padding here */
+  margin: 0;          /* Remove default margins */
+  line-height: 1.3;   /* Prevent inherited line-height (e.g. 1.6) from creating vertical gaps */
+  font-family: monospace;
+  margin-top: 1rem;
+  margin-bottom: 1rem;
+}

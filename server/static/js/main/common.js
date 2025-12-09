@@ -410,6 +410,9 @@ App.to_bold = (text) => {
 }
 
 App.parse_markdown = (text) => {
+  let placeholders = []
+  text = App.parse_backticks(text, placeholders)
+
   function action(regex, func, full = false) {
     // Single-pass replace avoids issues when identical substrings appear multiple times
     // and prevents cascading index drift while we mutate `text`.
@@ -428,6 +431,49 @@ App.parse_markdown = (text) => {
   action(App.char_regex_1(`*`), App.to_bold)
   action(App.char_regex_2(`_`, 2), App.to_bold)
   action(App.char_regex_2(`_`), App.to_bold)
+
+  // 2. Restore placeholders
+  placeholders.forEach((html, index) => {
+    // We use %%CODEBLOCK${index}%% to avoid conflict with markdown characters like _ or *
+    text = text.replace(`%%CODEBLOCK${index}%%`, () => html)
+  })
+
+  return text
+}
+
+App.parse_backticks = (text, placeholders) => {
+  // Regex Breakdown:
+  // 1. (?:^|[\r\n]+)  -> Match start of string OR one or more newlines (eats all gaps above)
+  // 2. [ \t]* -> Eat indentation
+  // 3. ```            -> Start tag
+  // 4. (\w*)          -> Language
+  // 5. [^\n]*\n       -> Eat remainder of first line + newline
+  // 6. ([\s\S]*?)     -> Content
+  // 7. ```            -> End tag
+  // 8. [ \t]* -> Eat trailing indentation
+  // 9. (?:[\r\n]+|$)  -> Match one or more newlines OR end of string (eats all gaps below)
+
+  let code_regex = /(?:^|[\r\n]+)[ \t]*```(\w*)[^\n]*\n([\s\S]*?)```[ \t]*(?:[\r\n]+|$)/g
+
+  text = text.replace(code_regex, (match, lang, content) => {
+    let css_class = `snippet`
+
+    if ((lang) && (lang !== ``)) {
+      css_class = `snippet ${lang}`
+    }
+
+    // Clean content newlines
+    content = content.replace(/^\n/, ``).replace(/\n$/, ``)
+
+    let html = `<div class="${css_class}">${content}</div>`
+    placeholders.push(html)
+
+    // IMPORTANT: We add a newline BEFORE the placeholder so the text above
+    // doesn't fuse with the div if it was inline, but relying on block nature of div is usually enough.
+    // For pre-wrap, returning just the placeholder is safest if we consumed the newlines.
+    return `%%CODEBLOCK${placeholders.length - 1}%%`
+  })
+
   return text
 }
 
