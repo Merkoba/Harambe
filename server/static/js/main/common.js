@@ -411,6 +411,7 @@ App.to_bold = (text) => {
 
 App.parse_markdown = (text) => {
   let placeholders = []
+  text = App.parse_hr(text)
   text = App.parse_backticks(text, placeholders)
 
   function action(regex, func, full = false) {
@@ -425,7 +426,6 @@ App.parse_markdown = (text) => {
     })
   }
 
-  text = App.parse_hr(text)
   action(App.char_regex_3(`\``), App.to_bold)
   action(App.char_regex_3(`"`), App.to_bold, true)
   action(App.char_regex_1(`*`, 2), App.to_bold)
