@@ -1,11 +1,11 @@
 App.init = () => {
   App.date_ms = App.post.date * 1000
   App.refresh_count = 0
-  App.max_on = false
   App.image_expanded = false
   App.modal_image_container_id = `#Msg-content-container-modal_image`
   App.modal_image_scroll_step = 80
   App.editor_lines = 25
+  App.max_on = false
 
   let edit = DOM.el(`#edit`)
 
@@ -499,10 +499,23 @@ App.toggle_max = (max_on) => {
     App.max_on = !App.max_on
   }
 
-  el.style.width = ``
-  el.style.height = ``
-  el.style.maxWidth = ``
-  el.style.maxHeight = ``
+  if (App.max_on) {
+    App.max_og_width = el.style.width
+    App.max_og_height = el.style.height
+    App.max_og_max_width = el.style.max_width
+    App.max_og_max_height = el.style.max_height
+
+    el.style.width = ``
+    el.style.height = ``
+    el.style.maxWidth = ``
+    el.style.maxHeight = ``
+  }
+  else {
+    el.style.width = App.max_og_width
+    el.style.height = App.max_og_height
+    el.style.maxWidth = App.max_og_max_width
+    el.style.maxHeight = App.max_og_max_height
+  }
 
   if (App.max_on) {
     DOM.hide(details)
@@ -1004,7 +1017,7 @@ App.change_media_size = (what, size) => {
     return
   }
 
-  let el = DOM.el(`#image`) || App.get_video()
+  let el = DOM.el(`#image`) || App.get_video() || DOM.el(`#flash`)
 
   if (!el) {
     return
