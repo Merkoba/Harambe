@@ -628,6 +628,13 @@ App.setup_user_edit_opts = (show = false) => {
     })
 
     App.bind_button({
+      what: `${name}_opts_poster_yes`,
+      func: () => {
+        App.mod_user(`poster`, 1, `bool`)
+      },
+    })
+
+    App.bind_button({
       what: `${name}_opts_reader_no`,
       func: () => {
         App.mod_user(`reader`, 0, `bool`)
