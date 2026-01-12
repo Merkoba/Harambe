@@ -222,6 +222,14 @@ App.init = () => {
     })
   }
 
+  let cast = DOM.el(`#cast`)
+
+  if (cast) {
+    DOM.ev(cast, `click`, () => {
+      App.handle_cast()
+    })
+  }
+
   App.setup_reactions()
   App.format_description()
   App.setup_video()
@@ -1388,4 +1396,12 @@ App.video_percentage = (n) => {
   let p = n * 0.1
   let time = video.duration * p
   video.currentTime = time
+}
+
+App.handle_cast = () => {
+  let el = DOM.el(`#video`)
+
+  if (el.remote && (el.remote.state === `disconnected`)) {
+    el.remote.prompt()
+  }
 }

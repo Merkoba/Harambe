@@ -90,6 +90,11 @@
             <div id="cmd" class="button" title="Open the command menu">Cmnd</div>
             {% endif %}
 
+            {% if post.video_embed or post.audio_embed %}
+            <div class="sep">|</div>
+            <div id="cast" class="button" title="Cast the media">Cast</div>
+            {% endif %}
+
             {% if owned %}
             <div class="sep">|</div>
             <div id="edit" class="button" title="Edit this post | Ctrl+Shift+Up">Edit</div>

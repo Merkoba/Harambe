@@ -757,10 +757,6 @@ App.next_post = (new_tab = false) => {
   App.next_action(`any`, new_tab)
 }
 
-App.fresh_post = () => {
-  App.location(`/fresh`)
-}
-
 App.random_post = () => {
   let path = `/random`
   App.location(path)
