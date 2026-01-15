@@ -661,6 +661,10 @@ def get_random_posts(media_type: str, limit: int = 10) -> list[Post]:
     for _ in range(limit):
         func_name = f"get_random_{media_type}_post"
         fetch_func = globals().get(func_name)
+
+        if not fetch_func:
+            break
+
         post = fetch_func(ignore_ids)
 
         if not post:
@@ -681,7 +685,7 @@ def get_random_by_mtype(mtype: str, ignore_ids: list[int]) -> Post | None:
 
     ph_ignore = ", ".join("?" for _ in ignore_ids)
     query = f"select * from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.mtype = ? and p.privacy = 'public' order by random() limit 1"
-    params = ignore_ids + [mtype]
+    params = [*ignore_ids, mtype]
     c.execute(query, params)
     row = c.fetchone()
     conn.close()
