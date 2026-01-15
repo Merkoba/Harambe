@@ -668,6 +668,19 @@ def get_sample_2() -> Any:
     )
 
 
+@app.route("/get_overview", methods=["GET"])  # type: ignore
+@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@payload_check()
+def get_overview() -> Any:
+    user = get_user()
+
+    if not list_visible(user):
+        return over()
+
+    samples = post_procs.get_overview()
+    return jsonify({"items": samples})
+
+
 # ADMIN
 
 

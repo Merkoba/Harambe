@@ -1387,9 +1387,96 @@ App.show_random = (what = `menu`, back_button = true) => {
   App.msg_show(`random`, back_button)
 }
 
+App.next_overview_status = (text) => {
+  let container = DOM.el(`#next_overview`)
+
+  if (!container) {
+    return
+  }
+
+  container.innerHTML = ``
+
+  let status = DOM.create(`div`, `next_overview_status`)
+  status.textContent = text
+  container.appendChild(status)
+}
+
+App.render_next_overview = (items = []) => {
+  let container = DOM.el(`#next_overview`)
+
+  if (!container) {
+    return
+  }
+
+  console.log(items.length)
+
+  container.innerHTML = ``
+
+  if (!items.length) {
+    App.next_overview_status(`No videos available`)
+    return
+  }
+
+  for (let item of items) {
+    if (!item || !item.name || !item.sample) {
+      continue
+    }
+
+    let card = DOM.create(`div`, `next_overview_item`)
+    card.dataset.post = item.name
+    card.title = item.title || item.name
+
+    let thumb = DOM.create(`div`, `next_overview_thumb`)
+    thumb.style.backgroundImage = `url(${item.sample})`
+
+    let title = DOM.create(`div`, `next_overview_title`)
+    title.textContent = item.title || item.name
+
+    card.appendChild(thumb)
+    card.appendChild(title)
+    container.appendChild(card)
+
+    DOM.ev(card, `click`, () => {
+      App.location(item.url || `/post/${item.name}`)
+    })
+
+    DOM.ev(card, `auxclick`, (e) => {
+      if (e.button === 1) {
+        App.open_tab(item.url || `/post/${item.name}`)
+      }
+    })
+  }
+}
+
+App.load_next_overview = async () => {
+  let container = DOM.el(`#next_overview`)
+
+  if (!container) {
+    return
+  }
+
+  App.next_overview_status(`Loading...`)
+
+  try {
+    let response = await fetch(`/get_overview`)
+    let json = await App.json(response)
+
+    if (!response.ok) {
+      App.next_overview_status(`Could not load videos`)
+      return
+    }
+
+    App.render_next_overview(json.items || [])
+  }
+  catch (error) {
+    App.next_overview_status(`Could not load videos`)
+  }
+}
+
 App.show_next = (what = `menu`, back_button = false) => {
   App.setup_next_opts(false, `menu`)
   App.msg_show(`next`, back_button)
+  App.load_next_overview()
 }
 
 App.any_modal_open = (what = `all`) => {

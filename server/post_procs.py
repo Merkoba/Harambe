@@ -816,6 +816,34 @@ def get_sample(name: str) -> Path | None:
     return None
 
 
+def get_overview(limit: int = 3) -> list[dict[str, str]]:
+    videos = database.get_random_video_posts(limit)
+    samples: list[dict[str, str]] = []
+
+    for post in videos:
+        file = get_sample(post.name)
+        title = post.title or post.original or post.name
+
+        if file:
+            sample = str(Path("/sample") / Path(file.stem))
+        else:
+            sample = "/static/img/cover.jpg"
+
+        samples.append(
+            {
+                "name": post.name,
+                "title": title,
+                "sample": sample,
+                "url": f"/post/{post.name}",
+            }
+        )
+
+        if len(samples) >= limit:
+            break
+
+    return samples
+
+
 def can_edit_post(ids: list[int], user: User) -> bool:
     if user.admin:
         return True

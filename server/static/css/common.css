@@ -102,6 +102,14 @@ a.linkbutton:hover {
     white-space: nowrap;
 }
 
+.dialog_main {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+}
+
 .dialog_container {
     display: flex;
     flex-direction: column;
@@ -109,6 +117,52 @@ a.linkbutton:hover {
     align-items: stretch;
     justify-content: center;
     font-size: var(--font_size);
+}
+
+.dialog_overview {
+    padding: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: 0.5rem;
+}
+
+.next_overview_item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.5rem;
+    cursor: pointer;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0.5rem;
+}
+
+.next_overview_thumb {
+    position: relative;
+    width: 200px;
+    aspect-ratio: 16 / 9;
+    background-size: cover;
+    background-position: center;
+    border-radius: 0.35rem;
+    border: 1px solid var(--frame_color);
+}
+
+.next_overview_item:hover .next_overview_thumb {
+    outline: 5px solid rgb(133, 159, 238);
+}
+
+.next_overview_title {
+    font-size: 0.8rem;
+    max-width: 180px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.next_overview_status {
+    font-size: 0.8rem;
+    max-width: 180px;
+    overflow: hidden;
+    white-space: nowrap;
 }
 
 .dialog_container > * {

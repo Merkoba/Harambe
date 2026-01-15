@@ -634,6 +634,10 @@ def get_random_post_by_ext(
         no_mode_str = " "
 
     ph_exts = ", ".join("?" for _ in exts)
+
+    if not ignore_ids:
+        ignore_ids = [-1]
+
     ph_ignore = ", ".join("?" for _ in ignore_ids)
     query = f"select * from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.ext in ({ph_exts}) and p.privacy = 'public'{no_mode_str}order by random() limit 1"
     params = ignore_ids + exts
@@ -647,12 +651,36 @@ def get_random_post_by_ext(
     return None
 
 
+def get_random_video_posts(limit: int = 10) -> list[Post]:
+    if limit <= 0:
+        limit = 10
+
+    ignore_ids: list[int] = []
+    posts: list[Post] = []
+
+    for _ in range(limit):
+        post = get_random_video_post(ignore_ids)
+
+        if not post:
+            break
+
+        posts.append(post)
+        ignore_ids.append(post.id)
+
+    return posts
+
+
 def get_random_by_mtype(mtype: str, ignore_ids: list[int]) -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
 
-    query = "select * from posts p join users u on p.user = u.id where u.lister = 1 and p.mtype = ? and p.privacy = 'public' order by random() limit 1"
-    c.execute(query, (mtype,))
+    if not ignore_ids:
+        ignore_ids = [-1]
+
+    ph_ignore = ", ".join("?" for _ in ignore_ids)
+    query = f"select * from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.mtype = ? and p.privacy = 'public' order by random() limit 1"
+    params = ignore_ids + [mtype]
+    c.execute(query, params)
     row = c.fetchone()
     conn.close()
 
