@@ -1455,7 +1455,7 @@ App.load_next_overview = async () => {
     return
   }
 
-  App.next_overview_status(`Loading...`)
+  App.next_overview_status(`Loading`)
 
   try {
     let response = await fetch(`/get_overview`)
