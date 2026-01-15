@@ -651,7 +651,7 @@ def get_random_post_by_ext(
     return None
 
 
-def get_random_video_posts(limit: int = 10) -> list[Post]:
+def get_random_posts(media_type: str, limit: int = 10) -> list[Post]:
     if limit <= 0:
         limit = 10
 
@@ -659,7 +659,9 @@ def get_random_video_posts(limit: int = 10) -> list[Post]:
     posts: list[Post] = []
 
     for _ in range(limit):
-        post = get_random_video_post(ignore_ids)
+        func_name = f"get_random_{media_type}_post"
+        fetch_func = globals().get(func_name)
+        post = fetch_func(ignore_ids)
 
         if not post:
             break

@@ -677,7 +677,8 @@ def get_overview() -> Any:
     if not list_visible(user):
         return over()
 
-    samples = post_procs.get_overview()
+    media_type = request.args.get("media_type", "video")
+    samples = post_procs.get_overview(media_type)
     return jsonify({"items": samples})
 
 

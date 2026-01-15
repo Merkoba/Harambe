@@ -1408,8 +1408,6 @@ App.render_next_overview = (items = []) => {
     return
   }
 
-  console.log(items.length)
-
   container.innerHTML = ``
 
   if (!items.length) {
@@ -1427,6 +1425,11 @@ App.render_next_overview = (items = []) => {
     card.title = item.title || item.name
 
     let thumb = DOM.create(`div`, `next_overview_thumb`)
+
+    DOM.ev(thumb, `error`, () => {
+      thumb.style.backgroundImage = `/static/img/cover.jpg`
+    })
+
     thumb.style.backgroundImage = `url(${item.sample})`
 
     let title = DOM.create(`div`, `next_overview_title`)
@@ -1458,7 +1461,7 @@ App.load_next_overview = async () => {
   App.next_overview_status(`Loading`)
 
   try {
-    let response = await fetch(`/get_overview`)
+    let response = await fetch(`/get_overview?media_type=${App.post.media_type}`)
     let json = await App.json(response)
 
     if (!response.ok) {
