@@ -138,7 +138,7 @@ a.linkbutton:hover {
 
 .next_overview_thumb {
     position: relative;
-    width: 195px;
+    width: 9rem;
     aspect-ratio: 16 / 9;
     background-size: cover;
     background-position: center;
