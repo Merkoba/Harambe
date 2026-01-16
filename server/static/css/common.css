@@ -152,14 +152,14 @@ a.linkbutton:hover {
 
 .next_overview_title {
     font-size: 0.8rem;
-    max-width: 180px;
+    max-width: 9rem;
     overflow: hidden;
     white-space: nowrap;
 }
 
 .next_overview_status {
     font-size: 0.8rem;
-    max-width: 180px;
+    max-width: 9rem;
     overflow: hidden;
     white-space: nowrap;
 }
