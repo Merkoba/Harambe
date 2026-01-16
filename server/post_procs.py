@@ -817,14 +817,16 @@ def get_sample(name: str) -> Path | None:
 
 
 def get_overview(media_type: str, limit: int = 3) -> list[dict[str, str]]:
-    videos = database.get_random_posts(media_type, limit)
+    posts = database.get_random_posts(media_type, limit)
     samples: list[dict[str, str]] = []
+    now = utils.now()
 
-    for post in videos:
-        file = get_sample(post.name)
+    for info in posts:
+        post = make_post(info, now, False)
         title = post.title or post.original or post.name
+        file = get_sample(post.name)
 
-        if file and (media_type in ["video", "image"]):
+        if file and (post.media_type in ["video", "image"]):
             sample = str(Path("/sample") / Path(file.stem))
         else:
             sample = "/static/img/cover.jpg"

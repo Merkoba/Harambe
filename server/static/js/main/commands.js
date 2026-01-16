@@ -13,6 +13,10 @@ App.treble_boost_enabled = false
 App.treble_cut_enabled = false
 App.current_audio_source = null
 App.playback_step = 0.05
+App.playback_titles = {
+  speed: `Speed`,
+  pitch: `Pitch`,
+}
 App.jump_popup_delay = 5000
 App.rotate_popup_delay = 5000
 App.automatic_popup_delay = 5000
@@ -127,32 +131,42 @@ App.video_rewind = (seconds = 0) => {
   }
 }
 
+App.sync_playback_titles = () => {
+  let speed_title = DOM.el(`#speed_menu_title`)
+
+  if (speed_title) {
+    speed_title.innerText = App.playback_titles.speed
+  }
+
+  let pitch_title = DOM.el(`#pitch_menu_title`)
+
+  if (pitch_title) {
+    pitch_title.innerText = App.playback_titles.pitch
+  }
+}
+
 App.update_playback_title = (mode) => {
   let video = App.get_video()
 
-  if (video) {
-    let playback = video.playbackRate.toFixed(2).replace(/\.?0+$/, ``)
-    let speed = DOM.el(`#speed_menu_title`)
-    let pitch = DOM.el(`#pitch_menu_title`)
-
-    if (speed) {
-      if (mode === `speed`) {
-        speed.innerText = `Speed: ${playback}x`
-      }
-      else {
-        speed.innerText = `Speed`
-      }
-    }
-
-    if (pitch) {
-      if (mode === `pitch`) {
-        pitch.innerText = `Pitch: ${playback}x`
-      }
-      else {
-        pitch.innerText = `Pitch`
-      }
-    }
+  if (!video) {
+    return
   }
+
+  let playback = video.playbackRate.toFixed(2).replace(/\.\?0+$/, ``)
+
+  if (mode === `speed`) {
+    App.playback_titles.speed = `Speed: ${playback}x`
+    App.playback_titles.pitch = `Pitch`
+  }
+  else if (mode === `pitch`) {
+    App.playback_titles.pitch = `Pitch: ${playback}x`
+    App.playback_titles.speed = `Speed`
+  }
+  else {
+    return
+  }
+
+  App.sync_playback_titles()
 }
 
 App.playback_change = (mode, action) => {

@@ -767,6 +767,10 @@ def get_next_post_by_mtype(post_id: int, mtype: str) -> Post | None:
     return None
 
 
+def get_random_any_post(ignore_ids: list[int]) -> Post | None:
+    return get_random_post(ignore_ids)
+
+
 def get_random_video_post(ignore_ids: list[int]) -> Post | None:
     exts = ["mp4", "webm"]
     return get_random_post_by_ext(exts, ignore_ids)

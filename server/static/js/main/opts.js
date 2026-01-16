@@ -1135,10 +1135,12 @@ App.setup_zip_file_opts = (show = false, parent = ``) => {
 
 App.show_video_speed_menu = () => {
   App.setup_video_speed_opts(true, `video_commands`)
+  App.sync_playback_titles()
 }
 
 App.show_video_pitch_menu = () => {
   App.setup_video_pitch_opts(true, `video_commands`)
+  App.sync_playback_titles()
 }
 
 App.show_video_fade_menu = () => {
