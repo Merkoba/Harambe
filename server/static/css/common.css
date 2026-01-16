@@ -119,7 +119,6 @@ a.linkbutton:hover {
 }
 
 .dialog_overview {
-    padding: 1rem;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
     gap: 0.5rem;
@@ -139,7 +138,7 @@ a.linkbutton:hover {
 
 .next_overview_thumb {
     position: relative;
-    width: 200px;
+    width: 195px;
     aspect-ratio: 16 / 9;
     background-size: cover;
     background-position: center;
