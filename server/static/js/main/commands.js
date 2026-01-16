@@ -13,10 +13,12 @@ App.treble_boost_enabled = false
 App.treble_cut_enabled = false
 App.current_audio_source = null
 App.playback_step = 0.05
+
 App.playback_titles = {
   speed: `Speed`,
   pitch: `Pitch`,
 }
+
 App.jump_popup_delay = 5000
 App.rotate_popup_delay = 5000
 App.automatic_popup_delay = 5000
@@ -912,9 +914,10 @@ App.video_bass_boost_on = () => {
     }
 
     if (App.bass_node) {
-      App.button_highlight(`video_bass_opts_boost`)
+      App.bass_cut_enabled = false
       App.bass_boost_enabled = true
       App.set_bass_gain(6)
+      App.sync_video_bass_menu()
     }
   }
 }
@@ -924,9 +927,9 @@ App.video_bass_boost_off = () => {
 
   if (video) {
     if (App.bass_node) {
-      App.button_highlight(`video_bass_opts_boost`, false)
       App.bass_boost_enabled = false
       App.set_bass_gain(0)
+      App.sync_video_bass_menu()
     }
   }
 }
@@ -951,9 +954,10 @@ App.video_bass_cut_on = () => {
     }
 
     if (App.bass_node) {
-      App.button_highlight(`video_bass_opts_cut`)
+      App.bass_boost_enabled = false
       App.bass_cut_enabled = true
       App.set_bass_gain(-8)
+      App.sync_video_bass_menu()
     }
   }
 }
@@ -963,11 +967,16 @@ App.video_bass_cut_off = () => {
 
   if (video) {
     if (App.bass_node) {
-      App.button_highlight(`video_bass_opts_cut`, false)
       App.bass_cut_enabled = false
       App.set_bass_gain(0)
+      App.sync_video_bass_menu()
     }
   }
+}
+
+App.sync_video_bass_menu = () => {
+  App.button_highlight(`video_bass_opts_boost`, App.bass_boost_enabled)
+  App.button_highlight(`video_bass_opts_cut`, App.bass_cut_enabled)
 }
 
 App.video_treble_boost_toggle = () => {
@@ -990,9 +999,10 @@ App.video_treble_boost_on = () => {
     }
 
     if (App.treble_node) {
-      App.button_highlight(`video_treble_opts_boost`)
+      App.treble_cut_enabled = false
       App.treble_boost_enabled = true
       App.set_treble_gain(6)
+      App.sync_video_treble_menu()
     }
   }
 }
@@ -1002,9 +1012,9 @@ App.video_treble_boost_off = () => {
 
   if (video) {
     if (App.treble_node) {
-      App.button_highlight(`video_treble_opts_boost`, false)
       App.treble_boost_enabled = false
       App.set_treble_gain(0)
+      App.sync_video_treble_menu()
     }
   }
 }
@@ -1029,9 +1039,10 @@ App.video_treble_cut_on = () => {
     }
 
     if (App.treble_node) {
-      App.button_highlight(`video_treble_opts_cut`)
+      App.treble_boost_enabled = false
       App.treble_cut_enabled = true
       App.set_treble_gain(-8)
+      App.sync_video_treble_menu()
     }
   }
 }
@@ -1041,11 +1052,16 @@ App.video_treble_cut_off = () => {
 
   if (video) {
     if (App.treble_node) {
-      App.button_highlight(`video_treble_opts_cut`, false)
       App.treble_cut_enabled = false
       App.set_treble_gain(0)
+      App.sync_video_treble_menu()
     }
   }
+}
+
+App.sync_video_treble_menu = () => {
+  App.button_highlight(`video_treble_opts_boost`, App.treble_boost_enabled)
+  App.button_highlight(`video_treble_opts_cut`, App.treble_cut_enabled)
 }
 
 App.image_rotate = (direction) => {
@@ -1155,8 +1171,13 @@ App.auto_video_action = () => {
   if (App.auto_video_on) {
     let video = App.get_video()
 
+    if (!video || video.paused) {
+      App.start_auto_video_timeout()
+      return
+    }
+
     // Ensure audio context is ready before tweaking effects
-    if (!video || !App.setup_audio_context(video)) {
+    if (!App.setup_audio_context(video)) {
       App.start_auto_video_timeout()
       return
     }
@@ -1187,11 +1208,23 @@ App.auto_video_action = () => {
 
         if (possible_actions.length > 0) {
           let action = App.get_cmd_action(possible_actions)
-          if (action === `boost`) { App.video_bass_boost_on(); msg = `Bass Boost` }
+          if (action === `boost`) {
+            App.video_bass_cut_off()
+            App.video_bass_boost_on()
+            msg = `Bass Boost`
+          }
 
-          if (action === `cut`) { App.video_bass_cut_on(); msg = `Bass Cut` }
+          if (action === `cut`) {
+            App.video_bass_boost_off()
+            App.video_bass_cut_on()
+            msg = `Bass Cut`
+          }
 
-          if (action === `off`) { App.set_bass_gain(0); msg = `Bass Off` }
+          if (action === `off`) {
+            App.video_bass_boost_off()
+            App.video_bass_cut_off()
+            msg = `Bass Off`
+          }
 
           action_performed = true
         }
@@ -1216,11 +1249,23 @@ App.auto_video_action = () => {
 
         if (possible_actions.length > 0) {
           let action = App.get_cmd_action(possible_actions)
-          if (action === `boost`) {App.video_treble_boost_on(); msg = `Treble Boost`}
+          if (action === `boost`) {
+            App.video_treble_cut_off()
+            App.video_treble_boost_on()
+            msg = `Treble Boost`
+          }
 
-          if (action === `cut`) {App.video_treble_cut_on(); msg = `Treble Cut`}
+          if (action === `cut`) {
+            App.video_treble_boost_off()
+            App.video_treble_cut_on()
+            msg = `Treble Cut`
+          }
 
-          if (action === `off`) {App.set_treble_gain(0); msg = `Treble Off`}
+          if (action === `off`) {
+            App.video_treble_boost_off()
+            App.video_treble_cut_off()
+            msg = `Treble Off`
+          }
 
           action_performed = true
         }

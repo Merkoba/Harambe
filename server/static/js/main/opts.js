@@ -1149,8 +1149,10 @@ App.show_video_fade_menu = () => {
 
 App.show_video_bass_menu = () => {
   App.setup_video_bass_opts(true, `video_commands`)
+  App.sync_video_bass_menu()
 }
 
 App.show_video_treble_menu = () => {
   App.setup_video_treble_opts(true, `video_commands`)
+  App.sync_video_treble_menu()
 }
