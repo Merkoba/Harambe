@@ -1186,7 +1186,7 @@ App.auto_video_action = () => {
         }
 
         if (possible_actions.length > 0) {
-          let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+          let action = App.get_cmd_action(possible_actions)
           if (action === `boost`) { App.video_bass_boost_on(); msg = `Bass Boost` }
 
           if (action === `cut`) { App.video_bass_cut_on(); msg = `Bass Cut` }
@@ -1215,7 +1215,7 @@ App.auto_video_action = () => {
         }
 
         if (possible_actions.length > 0) {
-          let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+          let action = App.get_cmd_action(possible_actions)
           if (action === `boost`) {App.video_treble_boost_on(); msg = `Treble Boost`}
 
           if (action === `cut`) {App.video_treble_cut_on(); msg = `Treble Cut`}
@@ -1237,7 +1237,7 @@ App.auto_video_action = () => {
           }
         }
 
-        let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+        let action = App.get_cmd_action(possible_actions)
 
         if (action === `reset`) {
           App.video_pitch_reset()
@@ -1266,7 +1266,7 @@ App.auto_video_action = () => {
           }
         }
 
-        let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+        let action = App.get_cmd_action(possible_actions)
 
         if (action === `reset`) {
           App.video_speed_reset()
@@ -1290,28 +1290,21 @@ App.auto_video_action = () => {
         let possible_actions = []
 
         if (App.reverb_enabled) {
-          possible_actions.push(`off`, `tweak`)
+          possible_actions.push(`off`)
         }
         else {
           possible_actions.push(`on`)
         }
 
-        let action = possible_actions[App.random_int({min: 0, max: possible_actions.length - 1})]
+        let action = App.get_cmd_action(possible_actions)
 
         if (action === `off`) {
           App.video_reverb_off()
           msg = `Reverb Off`
         }
-        else if (action === `on`) {
-          App.video_reverb_on()
-          msg = `Reverb: ${parseInt(App.REVERB_DEFAULT_MIX * 100)}%`
-        }
         else {
-          let min = 0.2
-          let max = 0.8
-          let new_mix = (Math.random() * (max - min)) + min
-          App.set_reverb_mix(new_mix)
-          msg = `Reverb: ${parseInt(new_mix * 100)}%`
+          App.video_reverb_on()
+          msg = `Reverb On`
         }
 
         action_performed = true
@@ -1329,4 +1322,8 @@ App.auto_video_action = () => {
 
     App.start_auto_video_timeout()
   }
+}
+
+App.get_cmd_action = (actions) => {
+  return actions[App.random_int({min: 0, max: actions.length - 1})]
 }
