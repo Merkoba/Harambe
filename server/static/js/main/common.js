@@ -1411,7 +1411,7 @@ App.render_next_overview = (items = []) => {
   container.innerHTML = ``
 
   if (!items.length) {
-    App.next_overview_status(`No videos available`)
+    App.next_overview_status(`No results`)
     return
   }
 
@@ -1451,7 +1451,7 @@ App.render_next_overview = (items = []) => {
   }
 }
 
-App.load_next_overview = async () => {
+App.load_next_overview = async (media_type = App.post.media_type) => {
   let container = DOM.el(`#next_overview`)
 
   if (!container) {
@@ -1461,18 +1461,18 @@ App.load_next_overview = async () => {
   App.next_overview_status(`Loading`)
 
   try {
-    let response = await fetch(`/get_overview?media_type=${App.post.media_type}`)
+    let response = await fetch(`/get_overview?media_type=${media_type}`)
     let json = await App.json(response)
 
     if (!response.ok) {
-      App.next_overview_status(`Could not load videos`)
+      App.next_overview_status(`No results`)
       return
     }
 
     App.render_next_overview(json.items || [])
   }
   catch (error) {
-    App.next_overview_status(`Could not load videos`)
+    App.next_overview_status(`No results`)
   }
 }
 

@@ -468,6 +468,8 @@ App.setup_next_opts = (show = false, parent = ``) => {
       icon: App.media_icon(type),
       class: cls,
     })
+
+    App.setup_overview()
   }
 
   App.make_opts(name, () => {

@@ -107,7 +107,6 @@ a.linkbutton:hover {
     flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 1rem;
 }
 
 .dialog_container {
@@ -124,6 +123,7 @@ a.linkbutton:hover {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
     gap: 0.5rem;
+    margin-left: 1rem;
 }
 
 .next_overview_item {
@@ -487,4 +487,19 @@ select.settings_widget {
     max-width: 80vw;
     padding: 1rem;
     word-break: break-word;
+}
+
+.dialog_buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.small_button {
+    width: 0.5rem;
+    min-width: 0.5rem;
+    max-width: 0.5rem;
+    flex-grow: 0;
+    flex-shrink: 0;
+    margin-left: 0.25rem;
 }

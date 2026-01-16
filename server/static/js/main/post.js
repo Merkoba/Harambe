@@ -1405,3 +1405,13 @@ App.handle_cast = () => {
     el.remote.prompt()
   }
 }
+
+App.setup_overview = () => {
+  for (let btn of DOM.els(`.small_button`, `#next_buttons`)) {
+    let media_type = btn.id.split(`_`).at(-1)
+
+    DOM.ev(btn, `click`, () => {
+      App.load_next_overview(media_type)
+    })
+  }
+}
