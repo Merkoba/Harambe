@@ -1407,6 +1407,10 @@ App.handle_cast = () => {
 }
 
 App.setup_overview = () => {
+  if (App.overview_done) {
+    return
+  }
+
   for (let btn of DOM.els(`.small_button`, `#next_buttons`)) {
     let media_type = btn.id.split(`_`).at(-1)
 
@@ -1414,4 +1418,6 @@ App.setup_overview = () => {
       App.load_next_overview(media_type)
     })
   }
+
+  App.overview_done = true
 }
