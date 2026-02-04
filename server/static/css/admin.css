@@ -303,9 +303,10 @@ select {
     cursor: pointer;
     font-size: 0.86rem;
 
-    /* This tells the OS to render the dropdown
-    container using dark-mode system colors */
-    color-scheme: dark;
+    /* Remove native Windows styling */
+    appearance: none;
+    -moz-appearance: none;
+    -webkit-appearance: none;
 }
 
 select option {
