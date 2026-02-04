@@ -1,7 +1,6 @@
 :root {
     --sample_background: rgb(128 104 144);
     --sample_border: 5px solid #cbd5ea;
-    color-scheme: light;
 }
 
 body, html {
@@ -303,9 +302,4 @@ select {
     color: var(--text_color);
     cursor: pointer;
     font-size: 0.86rem;
-}
-
-select option {
-    background-color: var(--contrast_background);
-    color: var(--text_color);
 }
