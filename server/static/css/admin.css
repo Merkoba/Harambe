@@ -1,7 +1,7 @@
 :root {
     --sample_background: rgb(128 104 144);
     --sample_border: 5px solid #cbd5ea;
-    color-scheme: dark;
+    color-scheme: light;
 }
 
 body, html {
