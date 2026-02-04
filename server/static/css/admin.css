@@ -297,9 +297,14 @@ a:hover {
 }
 
 select {
-    background-color: var(--contrast_background);
-    border: 1px solid var(--frame_color);
-    color: var(--text_color);
-    cursor: pointer;
-    font-size: 0.86rem;
+  background-color: var(--contrast_background);
+  border: 1px solid var(--frame_color);
+  color: var(--text_color);
+  cursor: pointer;
+  font-size: 0.86rem;
+}
+
+select option {
+  background-color: var(--contrast_background);
+  color: var(--text_color);
 }
