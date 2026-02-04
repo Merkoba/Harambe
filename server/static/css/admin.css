@@ -297,14 +297,18 @@ a:hover {
 }
 
 select {
-  background-color: var(--contrast_background);
-  border: 1px solid var(--frame_color);
-  color: var(--text_color);
-  cursor: pointer;
-  font-size: 0.86rem;
+    background-color: var(--contrast_background);
+    border: 1px solid var(--frame_color);
+    color: var(--text_color);
+    cursor: pointer;
+    font-size: 0.86rem;
+
+    /* This tells the OS to render the dropdown
+    container using dark-mode system colors */
+    color-scheme: dark;
 }
 
 select option {
-  background-color: var(--contrast_background);
-  color: var(--text_color);
+    background-color: var(--contrast_background);
+    color: var(--text_color);
 }
