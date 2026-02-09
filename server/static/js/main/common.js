@@ -426,8 +426,8 @@ App.parse_markdown = (text) => {
     })
   }
 
-  action(App.char_regex_3(`\``), App.to_bold)
   action(App.char_regex_3(`"`), App.to_bold, true)
+  action(App.char_regex_3(`\``), App.to_bold)
   action(App.char_regex_1(`*`, 2), App.to_bold)
   action(App.char_regex_1(`*`), App.to_bold)
   action(App.char_regex_2(`_`, 2), App.to_bold)
