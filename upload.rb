@@ -1,5 +1,22 @@
 #!/usr/bin/env ruby
 
+
+# Desktop File:
+
+# [Desktop Entry]
+# Type=Service
+# Icon=smiley-shape
+# X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+# MimeType=all/allfiles;
+# Actions=upload;
+# Encoding=UTF-8
+
+# [Desktop Action upload]
+# Name=Harambe Upload
+# Icon=smiley-shape
+# # Add --private for private uploads
+# Exec=/home/yo/scripts/harambe.rb --prompt %F
+
 require "mime/types"
 require "optparse"
 require "net/http"
@@ -8,10 +25,10 @@ require "json"
 require "open3"
 
 # Default values
-url = "http://locahost:4040"
-username = "yo"
-password = "deepwoodz"
-endpoint = "205bpm"
+url = "https://harambe.merkoba.com"
+username = "user"
+password = "password"
+endpoint = "endpoint"
 
 # Arguments
 prompt = false
@@ -97,33 +114,45 @@ end
 # If multiple files, prompt for each file's title if --prompt is set
 file_titles = []
 file_descriptions = []
+
+# Prompt to get the title
+file_titles = []
+file_descriptions = []
+
 if prompt && !file_paths.empty?
-  file_paths.each do |file_path|
-    filename = File.basename(file_path, ".*")
-    # Replace all - and _ to whitespace
-    filename = filename.gsub(/[-_]/, " ")
+  # Ask differently depending on if it's one file or a batch
+  if file_paths.length == 1
+    filename = File.basename(file_paths.first, ".*").gsub(/[-_]/, " ")
+    title_text = "Enter a title for #{filename}:"
+    entry_text = filename
+  else
+    title_text = "Enter a title for these #{file_paths.length} files:"
+    entry_text = "Batch Upload"
+  end
 
-    title = `zenity --entry --title=\"Harambe Upload\" --text=\"Enter a title for #{filename}:\" --entry-text=\"#{filename}\"`.chomp
+  title = `zenity --entry --title="Harambe Upload" --text="#{title_text}" --entry-text="#{entry_text}"`.chomp
 
-    if $?.exitstatus != 0
-      puts "User cancelled the input."
-      exit 1
-    end
+  if $?.exitstatus != 0
+    puts "User cancelled the input."
+    exit 1
+  end
 
+  description = `zenity --entry --title="Harambe Upload" --text="Enter a description:"`.chomp
+
+  if $?.exitstatus != 0
+    puts "User cancelled the input."
+    exit 1
+  end
+
+  # Apply the single title and description to every file in the batch
+  file_paths.each do
     file_titles << title
-
-    description = `zenity --entry --title=\"Harambe Upload\" --text=\"Enter a description for #{filename}:\"`.chomp
-
-    if $?.exitstatus != 0
-      puts "User cancelled the input."
-      exit 1
-    end
-
     file_descriptions << description
   end
+
 elsif prompt && file_paths.empty?
   # No files, just pastebins
-  title = `zenity --entry --title=\"Harambe Upload\" --text=\"Enter a title:\"`.chomp
+  title = `zenity --entry --title="Harambe Upload" --text="Enter a title:"`.chomp
 
   if $?.exitstatus != 0
     puts "User cancelled the input."
@@ -132,7 +161,7 @@ elsif prompt && file_paths.empty?
 
   file_titles << title
 
-  description = `zenity --entry --title=\"Harambe Upload\" --text=\"Enter a description:\"`.chomp
+  description = `zenity --entry --title="Harambe Upload" --text="Enter a description:"`.chomp
 
   if $?.exitstatus != 0
     puts "User cancelled the input."
@@ -216,7 +245,7 @@ if response.is_a?(Net::HTTPSuccess)
 
   # Wayland
   # IO.popen(["wl-copy"], "w") { |clipboard| clipboard.print full_url }
-  system("notify-send 'Upload Complete'")
+  # system("notify-send 'Upload Complete'")
 else
   puts body
 end
