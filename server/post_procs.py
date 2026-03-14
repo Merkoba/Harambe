@@ -756,29 +756,6 @@ def edit_post_privacy(ids: list[int], privacy: str, user: User) -> tuple[str, in
         if not post:
             return utils.bad("Post not found")
 
-        if post.value:
-            if not config.allow_same_value:
-                exists = database.get_posts(value=post.value, ignore_ids=[post.id])
-
-                if exists:
-                    return utils.bad("Post with same value already exists")
-        elif post.size and post.file_hash:
-            if not config.allow_same_hash:
-                exists = database.get_posts(
-                    file_hash=post.file_hash, ignore_ids=[post.id]
-                )
-
-                if exists:
-                    return utils.bad("Post with same file hash already exists")
-        elif post.title and post.description:
-            if not config.allow_same_talk:
-                exists = database.get_posts(
-                    title=post.title, description=post.description, ignore_ids=[post.id]
-                )
-
-                if exists:
-                    return utils.bad("Same talk already exists")
-
         database.edit_post_privacy(post.id, privacy)
 
     return utils.ok("Privacy updated")
