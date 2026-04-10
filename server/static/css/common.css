@@ -398,6 +398,7 @@ a.button:hover {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
+    user-select: none;
 }
 
 input[type="text"].settings_widget {

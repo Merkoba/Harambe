@@ -88,6 +88,9 @@ App.show_settings = () => {
     DOM.ev(`#settings_apply`, `click`, () => {
       App.reload()
     })
+
+    App.register_default_setting(`font_size`, `18`)
+    App.register_default_setting(`font_family`, `sans-serif`)
   }
 }
 
@@ -175,4 +178,13 @@ App.cycle_select = (name) => {
 
 App.set_theme = (value) => {
   App.set_cookie(`theme`, value)
+}
+
+App.register_default_setting = (name, value) => {
+  DOM.ev(`#settings_label_${name}`, `auxclick`, (e) => {
+    if (e.button === 1) {
+      el.value = value
+      App.set_cookie(name, value)
+    }
+  })
 }
