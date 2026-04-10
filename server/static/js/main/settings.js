@@ -183,7 +183,7 @@ App.set_theme = (value) => {
 App.register_default_setting = (name, value) => {
   DOM.ev(`#settings_label_${name}`, `auxclick`, (e) => {
     if (e.button === 1) {
-      el.value = value
+      DOM.el(`#settings_${name}`).value = value
       App.set_cookie(name, value)
     }
   })
