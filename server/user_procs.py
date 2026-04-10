@@ -9,7 +9,7 @@ from typing import Any
 # Libraries
 from flask import Request  # type: ignore
 from werkzeug.security import generate_password_hash as hashpass  # type: ignore
-from werkzeug.security import check_password_hash as checkpass  # pyright: ignore
+from werkzeug.security import check_password_hash as checkpass  # type: ignore
 
 # Modules
 import utils

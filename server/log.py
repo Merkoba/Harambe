@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 # Standard
 import logging
+from typing import Any
 
 
 logger = logging.getLogger(__name__)
@@ -11,9 +14,9 @@ file_handler.setFormatter(formatter)
 logger.addHandler(file_handler)
 
 
-def info(msg):
+def info(msg: Any) -> None:
     logger.info(msg)
 
 
-def error(msg):
+def error(msg: Any) -> None:
     logger.error(msg)

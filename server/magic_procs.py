@@ -148,7 +148,7 @@ def do_image_magic(file: FileStorage) -> bytes | None:
     ):
         img_temp.write(content)
         img_temp.flush()
-        quality = str(config.image_magic_quality) or "6"
+        quality = str(config.image_magic_quality)
 
         utils.run_cmd(
             [
@@ -206,8 +206,8 @@ def do_video_magic(file: FileStorage) -> bytes | None:
     ):
         video_temp.write(content)
         video_temp.flush()
-        crf = str(config.video_magic_quality) or "28"
-        aq = str(config.video_magic_audio_quality) or "0"
+        crf = str(config.video_magic_quality)
+        aq = str(config.video_magic_audio_quality)
 
         utils.run_cmd(
             [
@@ -344,11 +344,11 @@ def do_visual_magic(files: list[FileStorage]) -> bytes | None:
             list_file.flush()
 
             with tempfile.NamedTemporaryFile(suffix=".mp4") as output_temp:
-                w = str(config.visual_magic_width) or "640"
-                h = str(config.visual_magic_height) or "480"
-                crf = str(config.visual_magic_video_quality) or "28"
-                bg = str(config.visual_magic_color) or "black"
-                aq = str(config.visual_magic_audio_quality) or "0"
+                w = str(config.visual_magic_width)
+                h = str(config.visual_magic_height)
+                crf = str(config.visual_magic_video_quality)
+                bg = str(config.visual_magic_color)
+                aq = str(config.visual_magic_audio_quality)
 
                 utils.run_cmd(
                     [
@@ -436,10 +436,10 @@ def do_gif_magic(files: list[FileStorage]) -> bytes | None:
 
         # Create GIF from PNG files
         gif_path = Path(temp_dir) / "output.gif"
-        w = str(config.gif_magic_width or "640")
-        h = str(config.gif_magic_height or "480")
-        fps = str(config.gif_magic_fps) or "2"
-        bg = str(config.gif_magic_color) or "black"
+        w = str(config.gif_magic_width)
+        h = str(config.gif_magic_height)
+        fps = str(config.gif_magic_fps)
+        bg = str(config.gif_magic_color)
 
         utils.run_cmd(
             [

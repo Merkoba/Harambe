@@ -2,7 +2,7 @@ from __future__ import annotations
 
 # Standard
 import re
-from typing import Any, Never
+from typing import Any
 from functools import wraps
 from datetime import timedelta
 from pathlib import Path
@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 # Libraries
 from flask import Flask, render_template, request, send_file, jsonify  # type: ignore
-from flask import redirect, url_for, session, abort  # pyright: ignore
+from flask import redirect, url_for, session, abort  # type: ignore
 from flask_cors import CORS  # type: ignore
 from flask_limiter import Limiter  # type: ignore
 from flask_limiter.util import get_remote_address  # type: ignore
@@ -255,7 +255,7 @@ limiter = Limiter(
 )
 
 
-error_json: tuple[dict[Never, Never], int] = {}, 400
+error_json: tuple[dict[str, Any], int] = {}, 400
 invalid = "Error: Invalid request"
 text_mtype = "text/plain"
 

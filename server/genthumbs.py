@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import utils
 import post_procs
 import sample_procs
@@ -8,7 +10,7 @@ sd = utils.samples_dir()
 samples = list(sd.glob("*"))
 
 
-def sample_exists(name):
+def sample_exists(name: str) -> bool:
     for sample in samples:
         if sample.stem == name:
             return True
