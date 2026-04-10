@@ -4,9 +4,9 @@ from __future__ import annotations
 import re
 from typing import Any, Never
 from functools import wraps
-from typing import Callable
 from datetime import timedelta
 from pathlib import Path
+from collections.abc import Callable
 
 # Libraries
 from flask import Flask, render_template, request, send_file, jsonify  # type: ignore

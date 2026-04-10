@@ -1,6 +1,6 @@
 # Standard
 from pathlib import Path
-from typing import Callable
+from collections.abc import Callable
 from subprocess import CompletedProcess
 
 # Libraries
@@ -288,7 +288,7 @@ def get_text_sample(path: Path) -> None:
     sample_path = utils.samples_dir() / Path(sample_name)
     max_bytes = config.sample_text_bytes
 
-    with path.open("r") as file:
+    with path.open("r", encoding="utf-8") as file:
         sample_content = file.read(max_bytes)
 
     sample_path.write_text(sample_content)
