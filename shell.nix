@@ -9,6 +9,7 @@ pkgs.mkShell {
     pkgs.mypy
     pkgs.pyright
     pkgs.libarchive
+    pkgs.nodejs
   ];
 
   shellHook = ''
@@ -24,5 +25,9 @@ pkgs.mkShell {
     pip install -r requirements.txt
 
     cd ..
+
+    if [ ! -d "node_modules" ]; then
+      npm install
+    fi
   '';
 }

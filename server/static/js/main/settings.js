@@ -119,10 +119,8 @@ App.register_cycle = (cycles, name, wrap = true) => {
         index = 0
       }
     }
-    else {
-      if ((index < 0) || (index >= cycles.length)) {
-        return
-      }
+    else if ((index < 0) || (index >= cycles.length)) {
+      return
     }
 
     el.value = cycles[index]
