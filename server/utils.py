@@ -274,11 +274,11 @@ def clean_query(s: Any) -> str:
     return re.sub(r"[\s:]", "", str(s).lower())
 
 
-def bad(message: str = "") -> tuple[str, int]:
+def bad(message: str = "") -> tuple[Any, int]:
     return jsonify({"status": "error", "message": message}), 400
 
 
-def ok(message: str = "", data: dict[str, Any] | None = None) -> tuple[str, int]:
+def ok(message: str = "", data: dict[str, Any] | None = None) -> tuple[Any, int]:
     data = data or {}
     return jsonify({"status": "ok", "message": message, **data}), 200
 
@@ -449,7 +449,12 @@ def redis_save(key: str, value: dict[str, Any], expire: int | None = None) -> No
 
 def redis_get(key: str) -> dict[str, Any]:
     value = redis_client.get(key)
-    return json.loads(value) if value else {}
+    if value is not None:
+        try:
+            return json.loads(value)  # type: ignore
+        except Exception:
+            pass
+    return {}
 
 
 def redis_delete(key: str) -> None:
@@ -457,7 +462,7 @@ def redis_delete(key: str) -> None:
 
 
 def get_content_type(file: FileStorage) -> str:
-    return file.content_type or mimetypes.guess_type(file.filename)[0] or ""
+    return file.content_type or mimetypes.guess_type(file.filename or "")[0] or ""
 
 
 def is_media_file(what: str, file: FileStorage, ignore: list[str]) -> bool:
@@ -755,7 +760,7 @@ def read_archive(
                         for block in entry.get_blocks():
                             file_content += block
 
-                        files_list.append((filename, file_content, file_size))
+                        files_list.append((filename, file_content, file_size or 0))
                     except Exception:
                         # If we can't read the content, skip this file
                         continue
@@ -785,7 +790,7 @@ def read_archive(
                         for block in entry.get_blocks():
                             file_content += block
 
-                        files_list.append((filename, file_content, file_size))
+                        files_list.append((filename, file_content, file_size or 0))
                     except Exception:
                         # If we can't read the content, skip this file
                         continue

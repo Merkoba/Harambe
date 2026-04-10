@@ -9,7 +9,7 @@ from typing import Any
 # Libraries
 from flask import Request  # type: ignore
 from werkzeug.security import generate_password_hash as hashpass  # type: ignore
-from werkzeug.security import check_password_hash as checkpass  # type: ignore
+from werkzeug.security import check_password_hash as checkpass
 
 # Modules
 import utils
@@ -362,7 +362,7 @@ def edit_user(
         args["max_size"] = 0
 
     if mode == "add":
-        if database.username_exists(args["username"]):
+        if args.get("username") and database.username_exists(str(args["username"])):
             return error("Username already exists")
     elif mode == "edit":
         if not user:

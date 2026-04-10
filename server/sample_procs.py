@@ -298,7 +298,7 @@ def get_zip_sample(path: Path, files: list[FileStorage]) -> None:
     lines = []
 
     for file in files:
-        filename = Path(file.filename).name
+        filename = Path(file.filename or "unknown").name
         line = filename
 
         try:
@@ -347,7 +347,7 @@ def get_application_sample(path: Path, files: list[FileStorage]) -> None:
     names = []
 
     for file in files:
-        filename = Path(file.filename).name
+        filename = Path(file.filename or "unknown").name
         names.append(filename)
 
     sample = "\n".join(names)

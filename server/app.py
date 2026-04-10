@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 # Libraries
 from flask import Flask, render_template, request, send_file, jsonify  # type: ignore
-from flask import redirect, url_for, session, abort  # type: ignore
+from flask import redirect, url_for, session, abort
 from flask_cors import CORS  # type: ignore
 from flask_limiter import Limiter  # type: ignore
 from flask_limiter.util import get_remote_address  # type: ignore
@@ -360,24 +360,14 @@ def api_upload() -> Any:
 @payload_check()
 @limiter.limit(rate_limit(config.rate_limit))  # type: ignore
 def message() -> Any:
-    data = {}
-    ok = True
-
-    if "data" in session:
-        data = session.get("data")
-
-        if not data:
-            ok = False
-    else:
-        ok = False
-
-    if not ok:
+    data = session.get("data")
+    if not isinstance(data, dict):
         return def_url()
 
     return render_template(
         "message.jinja",
-        mode=data["mode"],
-        message=data["message"],
+        mode=data.get("mode"),
+        message=data.get("message"),
         **common_configs(),
     )
 
@@ -462,13 +452,18 @@ def refresh() -> Any:
 @limiter.limit(rate_limit(config.rate_limit))  # type: ignore
 @payload_check()
 def next_post() -> Any:
-    def action() -> Any:
-        post_id = request.args.get("post_id", None)
+    def action() -> Post | None:
+        post_id = request.args.get("post_id")
 
         if not post_id:
-            return over()
+            return None
 
-        return post_procs.get_next_post(post_id=post_id)
+        try:
+            pid = int(post_id)
+        except ValueError:
+            return None
+
+        return post_procs.get_next_post(post_id=pid)
 
     post = action()
 
@@ -503,9 +498,15 @@ def next_by_type(post_type: str) -> Any:
     ]:
         return over()
 
-    def action() -> Any:
-        post_id = request.args.get("post_id", None)
-        return post_procs.get_next_post_by_type(post_type, post_id=post_id)
+    def action() -> Post | None:
+        post_id = request.args.get("post_id")
+        if not post_id:
+            return None
+        try:
+            pid = int(post_id)
+        except ValueError:
+            return None
+        return post_procs.get_next_post_by_type(post_type, post_id=pid)
 
     post = action()
 

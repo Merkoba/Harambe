@@ -52,9 +52,9 @@ def make_zip(files: list[FileStorage]) -> bytes:
     with zipfile.ZipFile(
         buffer, "w", zipfile.ZIP_DEFLATED, compresslevel=clevel
     ) as zipf:
-        for file in sorted(files, key=lambda f: f.filename):
+        for file in sorted(files, key=lambda f: f.filename or ""):
             content = file.read()
-            filename = Path(file.filename).name
+            filename = Path(file.filename or "unknown").name
             zip_info = zipfile.ZipInfo(filename)
             zip_info.date_time = fixed_time
             zip_info.comment = b""
@@ -460,7 +460,7 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     if zip_archive and title and (len(files) > 1):
         original = title
     else:
-        original = Path(files[0].filename).stem
+        original = Path(files[0].filename or "file").stem
 
     original = utils.clean_filename(original)
 
