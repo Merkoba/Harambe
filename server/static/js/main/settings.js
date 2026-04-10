@@ -57,7 +57,7 @@ App.show_settings = () => {
       `24`,
     ]
 
-    App.register_cycle(fs_cycles, `font_size`)
+    App.register_cycle(fs_cycles, `font_size`, false)
 
     let font_family = DOM.el(`#settings_font_family`)
     font_family.value = App.get_cookie(`font_family`) || App.font_family
@@ -91,7 +91,7 @@ App.show_settings = () => {
   }
 }
 
-App.register_cycle = (cycles, name) => {
+App.register_cycle = (cycles, name, wrap = true) => {
   let prev = DOM.el(`#settings_${name}_prev`)
   let next = DOM.el(`#settings_${name}_next`)
   let el = DOM.el(`#settings_${name}`)
@@ -108,8 +108,18 @@ App.register_cycle = (cycles, name) => {
       index -= 1
     }
 
-    if ((index < 0) || (index >= cycles.length)) {
-      return
+    if (wrap) {
+      if (index < 0) {
+        index = cycles.length - 1
+      }
+      else if (index >= cycles.length) {
+        index = 0
+      }
+    }
+    else {
+      if ((index < 0) || (index >= cycles.length)) {
+        return
+      }
     }
 
     el.value = cycles[index]

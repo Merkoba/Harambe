@@ -203,6 +203,7 @@ App.setup_you_opts = (user_id, show = false, parent = ``) => {
         App.show_settings()
       },
       icon: App.icon(`settings`),
+      close: false,
     })
 
     App.bind_button({
