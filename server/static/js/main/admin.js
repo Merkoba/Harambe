@@ -951,14 +951,6 @@ App.pointer_events = () => {
     }
   })
 
-  DOM.ev(document, `contextmenu`, async (e) => {
-    App.doc_click(e, `click`)
-
-    if (!e.target.tagName.includes(`A`)) {
-      e.preventDefault()
-    }
-  })
-
   DOM.ev(`#items`, `wheel`, (e) => {
     if (e.target.classList.contains(`sample`)) {
       let direction = e.deltaY > 0 ? `down` : `up`
