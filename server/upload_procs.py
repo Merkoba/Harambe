@@ -443,6 +443,8 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
         if mode == "normal":
             return True, existing
 
+    post_procs.check_storage(len(content) if content else 0)
+
     try:
         full_name = post_name + ext if ext else post_name
         path = utils.files_dir() / Path(full_name)
@@ -491,7 +493,6 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
             sample_procs.make_sample(path, files, mtype, zip_archive)
 
     database.update_user_last_date(user.id)
-    post_procs.check_storage()
     return return_post(post_name, privacy)
 
 

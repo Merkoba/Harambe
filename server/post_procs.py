@@ -608,7 +608,7 @@ def delete_all_files() -> None:
 
 
 # Remove old files if limits are exceeded
-def check_storage() -> None:
+def check_storage(incoming_size: int = 0) -> None:
     directory = utils.files_dir()
     max_posts = config.max_posts
     max_storage = config.get_max_storage()
@@ -620,10 +620,10 @@ def check_storage() -> None:
     for root, _, filenames in os.walk(directory):
         for name in filenames:
             file_path = Path(root) / Path(name)
-            file_size = file_path.stat().st_size
-            files.append((file_path, file_size))
+            stat = file_path.stat()
+            files.append((file_path, stat.st_size, stat.st_mtime))
             total_files += 1
-            total_size += file_size
+            total_size += stat.st_size
 
     sd = utils.samples_dir()
 
@@ -633,12 +633,13 @@ def check_storage() -> None:
                 file_path = Path(root) / Path(name)
                 total_size += file_path.stat().st_size
 
-    files.sort(key=lambda x: x[0].name)
+    files.sort(key=lambda x: x[2])
+
+    if (total_files + 1 > max_posts) or ((total_size + incoming_size) > max_storage):
+        print(f"check_storage: Exceeded limits! total_size={total_size}, incoming_size={incoming_size}, max_storage={max_storage}, total_files={total_files}, max_posts={max_posts}")
 
     def exceeds() -> bool:
-        utils.log("total_size", total_size)
-        utils.log("max_storage", max_storage)
-        return (total_files > max_posts) or (total_size > max_storage)
+        return (total_files + 1 > max_posts) or ((total_size + incoming_size) > max_storage)
 
     while exceeds():
         if not files:
@@ -657,6 +658,9 @@ def check_storage() -> None:
                 total_size -= sample_file.stat().st_size
 
             do_delete_post(post)
+        else:
+            try_delete_file(oldest_file[0].name)
+            delete_sample(name)
 
 
 def edit_post_title(ids: list[int], title: str, user: User) -> tuple[str, int]:
