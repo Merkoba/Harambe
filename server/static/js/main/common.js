@@ -1472,6 +1472,7 @@ App.load_next_overview = async (media_type = App.post.media_type) => {
     App.render_next_overview(json.items || [])
   }
   catch (error) {
+    console.error(error)
     App.next_overview_status(`No results`)
   }
 }
