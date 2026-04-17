@@ -804,7 +804,7 @@ def get_overview(media_type: str, limit: int = 3) -> list[dict[str, str]]:
         file = get_sample(post.name)
 
         if file and (post.media_type in ["video", "image"]):
-            sample = str(Path("/sample") / Path(file.stem))
+            sample = f"/sample/{file.stem}"
         else:
             sample = "/static/img/cover.jpg"
 

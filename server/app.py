@@ -662,7 +662,7 @@ def get_sample_2() -> Any:
 
     return jsonify(
         {
-            "path": str(Path("/sample") / Path(file.stem)),
+            "path": f"/sample/{file.stem}",
             "name": file.stem,
             "ext": file.suffix[1:],
         }
