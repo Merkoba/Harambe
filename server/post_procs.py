@@ -635,11 +635,10 @@ def check_storage(incoming_size: int = 0) -> None:
 
     files.sort(key=lambda x: x[2])
 
-    if (total_files + 1 > max_posts) or ((total_size + incoming_size) > max_storage):
-        print(f"check_storage: Exceeded limits! total_size={total_size}, incoming_size={incoming_size}, max_storage={max_storage}, total_files={total_files}, max_posts={max_posts}")
-
     def exceeds() -> bool:
-        return (total_files + 1 > max_posts) or ((total_size + incoming_size) > max_storage)
+        return (total_files + 1 > max_posts) or (
+            (total_size + incoming_size) > max_storage
+        )
 
     while exceeds():
         if not files:
