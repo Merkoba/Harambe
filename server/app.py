@@ -5,7 +5,6 @@ import re
 from typing import Any
 from functools import wraps
 from datetime import timedelta
-from pathlib import Path
 from collections.abc import Callable
 
 # Libraries
