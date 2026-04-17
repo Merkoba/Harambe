@@ -625,19 +625,35 @@ def check_storage() -> None:
             total_files += 1
             total_size += file_size
 
-    files.sort(key=lambda x: x[0])
+    sd = utils.samples_dir()
+
+    if utils.check_dir(str(sd)):
+        for root, _, filenames in os.walk(sd):
+            for name in filenames:
+                file_path = Path(root) / Path(name)
+                total_size += file_path.stat().st_size
+
+    files.sort(key=lambda x: x[0].name)
 
     def exceeds() -> bool:
         return (total_files > max_posts) or (total_size > max_storage)
 
     while exceeds():
+        if not files:
+            break
+
         oldest_file = files.pop(0)
         total_files -= 1
         total_size -= oldest_file[1]
-        name = oldest_file[0].name
+        name = oldest_file[0].name.split(".")[0]
         post = get_post(name=name)
 
         if post:
+            sample_file = get_sample(post.name)
+
+            if sample_file and sample_file.exists():
+                total_size -= sample_file.stat().st_size
+
             do_delete_post(post)
 
 
