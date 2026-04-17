@@ -1411,7 +1411,7 @@ App.setup_overview = () => {
     return
   }
 
-  for (let btn of DOM.els(`.small_button`, `#next_buttons`)) {
+  for (let btn of DOM.els(`.next_button`, `#next_main`)) {
     let media_type = btn.id.split(`_`).at(-1)
 
     DOM.ev(btn, `click`, () => {

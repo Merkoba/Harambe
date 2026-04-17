@@ -510,3 +510,8 @@ select.settings_widget {
     flex-shrink: 0;
     margin-left: 0.25rem;
 }
+
+.dual_button {
+    display: flex;
+    flex-direction: row;
+}
