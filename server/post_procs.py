@@ -636,8 +636,8 @@ def check_storage() -> None:
     files.sort(key=lambda x: x[0].name)
 
     def exceeds() -> bool:
-        q("total_size", total_size)
-        q("max_storage", max_storage)
+        utils.log("total_size", total_size)
+        utils.log("max_storage", max_storage)
         return (total_files > max_posts) or (total_size > max_storage)
 
     while exceeds():
