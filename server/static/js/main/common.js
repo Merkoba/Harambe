@@ -1083,6 +1083,9 @@ App.is_a_url = (s) => {
     else if (s.endsWith(`'`)) {
       return false
     }
+    else if (s.endsWith("`")) {
+      return false
+    }
 
     return true
   }
