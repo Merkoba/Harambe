@@ -599,8 +599,8 @@ App.text_html = (text, markdown = true) => {
   text = text.replace(re, `<a href="https://github.com/$1/$2">GH: $1/$2</a>`)
 
   // :image_names:
-  re = /:(\w+):/gi
-  text = text.replace(re, `<img src="/static/icons/$1.gif" class="reaction_icon" title="$1">`)
+  re = /(^|[^\w:]):(\w+):(?!\w)/gi
+  text = text.replace(re, `$1<img src="/static/icons/$2.gif" class="reaction_icon" title="$2">`)
 
   return text
 }
@@ -1081,9 +1081,6 @@ App.is_a_url = (s) => {
       return false
     }
     else if (s.endsWith(`'`)) {
-      return false
-    }
-    else if (s.endsWith("`")) {
       return false
     }
 
