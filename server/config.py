@@ -97,7 +97,7 @@ class Config:
 
         # Maximum storage in GB
         # After this the older posts will be deleted
-        self.max_storage: int = 18
+        self.max_storage: int = 20
 
         # Show the image in the web interface
         self.show_image: bool = True
