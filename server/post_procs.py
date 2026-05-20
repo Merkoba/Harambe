@@ -47,10 +47,7 @@ class Post:
         if not file_path:
             return False
 
-        if any(file_path.endswith(ext) for ext in utils.archive_extensions):
-            return True
-
-        return mtype.startswith("application/")
+        return any(file_path.endswith(ext) for ext in utils.archive_extensions)
 
     @staticmethod
     def is_talk(mtype: str) -> bool:
