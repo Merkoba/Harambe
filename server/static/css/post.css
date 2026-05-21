@@ -381,6 +381,10 @@ a.link:hover,
     padding: 0.5rem;
 }
 
+#markdown pre {
+    overflow: auto;
+}
+
 #flash.max {
     width: var(--max_width) !important;
     height: var(--max_height) !important;
