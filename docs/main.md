@@ -7,91 +7,91 @@
 ---
 
 Upload form:
-![](img/harambe/upload.png)
+![](img/upload.png)
 
 Multiple files:
-![](img/harambe/upload_2.png)
+![](img/upload_2.png)
 
 Pastebin (multiple supported)
-![](img/harambe/upload_3.png)
+![](img/upload_3.png)
 
 Offer to make bundles or conversions of media:
-![](img/harambe/upload_4.png)
+![](img/upload_4.png)
 
 Main menu:
-![](img/harambe/menu.png)
+![](img/menu.png)
 
 Image post:
-![](img/harambe/post.png)
+![](img/post.png)
 
 Reaction icons:
-![](img/harambe/post_2.png)
+![](img/post_2.png)
 
 One reaction:
-![](img/harambe/post_3.png)
+![](img/post_3.png)
 
 Edit post:
-![](img/harambe/post_4.png)
+![](img/post_4.png)
 
 Go to a random post:
-![](img/harambe/post_5.png)
+![](img/post_5.png)
 
 Change the volume:
-![](img/harambe/post_6.png)
+![](img/post_6.png)
 
 Text post:
-![](img/harambe/post_7.png)
+![](img/post_7.png)
 
 Audio post:
-![](img/harambe/post_8.png)
+![](img/post_8.png)
 
 Video post:
-![](img/harambe/post_9.png)
+![](img/post_9.png)
 
 Zip file:
-![](img/harambe/post_10.png)
+![](img/post_10.png)
 
 Zip content:
-![](img/harambe/post_11.png)
+![](img/post_11.png)
 
 Video commands:
-![](img/harambe/post_12.png)
+![](img/post_12.png)
 
 Text reaction:
-![](img/harambe/post_13.png)
+![](img/post_13.png)
 
 Text input:
-![](img/harambe/post_14.png)
+![](img/post_14.png)
 
 List posts:
-![](img/harambe/list.png)
+![](img/list.png)
 
 Preview files:
-![](img/harambe/list_2.png)
+![](img/list_2.png)
 
 Sort options:
-![](img/harambe/list_3.png)
+![](img/list_3.png)
 
 Admin posts:
-![](img/harambe/admin.png)
+![](img/admin.png)
 
 Admin reactions:
-![](img/harambe/admin_2.png)
+![](img/admin_2.png)
 
 Admin users:
-![](img/harambe/admin_3.png)
+![](img/admin_3.png)
 
 Edit user:
-![](img/harambe/admin_4.png)
+![](img/admin_4.png)
 
 User menu:
-![](img/harambe/user.png)
+![](img/user.png)
 
 Multiple themes:
-![](img/harambe/theme.png)
+![](img/theme.png)
 
 User settings:
-![](img/harambe/settings.png)
+![](img/settings.png)
 
 Theme selector:
-![](img/harambe/settings_2.png)
+![](img/settings_2.png)
