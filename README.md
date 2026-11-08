@@ -8,6 +8,10 @@ It supports embedding media (images, video, audio, text/code/markdown, flash, zi
 
 ---
 
+See screenshots of it ![here](docs/main.md)
+
+---
+
 ## Installation
 
 Pick a location and clone this repo.
