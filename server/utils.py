@@ -449,6 +449,7 @@ def redis_save(key: str, value: dict[str, Any], expire: int | None = None) -> No
 
 def redis_get(key: str) -> dict[str, Any]:
     value = redis_client.get(key)
+
     if value is not None:
         try:
             return json.loads(value)  # type: ignore
