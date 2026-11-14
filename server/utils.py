@@ -788,6 +788,7 @@ def read_archive(
                     # Read file content
                     try:
                         file_content = b""
+
                         for block in entry.get_blocks():
                             file_content += block
 
