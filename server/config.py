@@ -469,10 +469,10 @@ class Config:
         ]
 
         # Default lister permission when adding a user
-        self.default_lister = True
+        self.default_lister = False
 
         # Default poster permission when adding a user
-        self.default_poster = False
+        self.default_poster = True
 
         # Default reacter permission when adding a user
         self.default_reacter = True
