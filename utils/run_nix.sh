@@ -1,2 +1,2 @@
 #!/usr/bin/env bash
-python -m flask run --debug --port 4040
+TMPDIR=/tmp python -m flask run --debug --port 4040

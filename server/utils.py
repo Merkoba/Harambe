@@ -470,7 +470,6 @@ def redis_get(key: str, delete: bool = False) -> dict[str, Any]:
             ans = json.loads(value)  # type: ignore
 
             if delete:
-                print(4)
                 redis_delete(key)
 
             return ans
