@@ -576,8 +576,9 @@ App.check_magic = () => {
     }
 
     let confirm_args = {
-      message: `Do <b>${what}</b> magic\n
+      message: `Do <b>${what}</b> magic&nbsp;?\n
       ${msg}`,
+      question: false,
       callback_yes: () => {
         cb.checked = true
         App.submit_form(false)
