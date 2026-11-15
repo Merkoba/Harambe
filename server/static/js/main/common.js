@@ -545,7 +545,7 @@ App.create_debouncer = (func, delay) => {
 
 App.replace_urls = (text) => {
   let here = window.location.origin
-  let re = new RegExp(`${here}/post/([0-9A-Za-z]+)/?$`, `g`)
+  let re = new RegExp(`${here}/post/([0-9A-Za-z]+)/?(?:\\?.*)?$`, `g`)
   text = text.replace(re, `/post/$1`)
   re = /https?:\/\/([a-z]{2,3})\.wikipedia\.org\/wiki\/([0-9A-Za-z_()#-]+)\/?$/g
   text = text.replace(re, `/wiki/$2`)
