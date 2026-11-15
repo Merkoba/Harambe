@@ -1092,7 +1092,7 @@ App.image_rotate = (direction) => {
 
   App.corner_msg({
     mode: `modal_image`,
-    text: `Clockwise | Counter`,
+    text: `Click: Clockwise | Middle: Counter`,
     delay: App.rotate_popup_delay,
     on_click: () => {
       App.image_rotate(`clockwise`)
