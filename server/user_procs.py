@@ -580,7 +580,7 @@ def register(request: Request) -> tuple[bool, str, User | None]:
         except ValueError:
             return False, "Invalid solution", None
 
-        captcha_value = utils.redis_get(captcha_key)
+        captcha_value = utils.redis_get(captcha_key, True)
 
         if not captcha_value:
             return False, "Invalid captcha", None
@@ -596,8 +596,6 @@ def register(request: Request) -> tuple[bool, str, User | None]:
 
         if solv != captcha_answer:
             return False, "Invalid solution", None
-
-        utils.redis_delete(captcha_key)
 
     # Username + Password
     ok, username = check_value(None, "username", username)

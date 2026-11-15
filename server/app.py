@@ -16,6 +16,7 @@ from flask_limiter.util import get_remote_address  # type: ignore
 
 # Modules
 import utils
+import base64
 import upload_procs
 import post_procs
 import user_procs
@@ -955,7 +956,8 @@ def register() -> Any:
             return def_url()
 
     if config.captcha_enabled:
-        captcha, captcha_key = utils.get_captcha()
+        image_stream, captcha_key = utils.get_captcha()
+        captcha = base64.b64encode(image_stream.getvalue()).decode("utf-8")
     else:
         captcha, captcha_key = "", ""
 

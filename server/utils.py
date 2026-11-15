@@ -14,17 +14,18 @@ import requests  # type: ignore
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from io import BytesIO
 
 # Libraries
 import redis  # type: ignore
 import q as qlib  # type: ignore
+import libarchive  # type: ignore
 from flask import jsonify, Request  # type: ignore
 from werkzeug.datastructures import FileStorage  # type: ignore
-import libarchive  # type: ignore
+from captcha.image import ImageCaptcha
 
 # Modules
 from config import config
-
 from post_procs import Post
 from react_procs import Reaction
 from user_procs import User
@@ -32,6 +33,18 @@ from user_procs import User
 
 Items = list[Post] | list[Reaction] | list[User]
 redis_client = redis.Redis()
+captcha_generator = ImageCaptcha(
+    width=420,
+    height=100,
+    font_sizes=(42, 46, 50),
+)
+
+# Default is (-30, 30) — reducing it stops '+' from looking like 'x'
+captcha_generator.character_rotate = (-12, 12)
+
+# Default is (0.1, 0.3) and (0.2, 0.3) — reducing warp keeps '1', '2', and '7' distinct
+captcha_generator.character_warp_dx = (0.05, 0.15)
+captcha_generator.character_warp_dy = (0.1, 0.2)
 
 
 TLDS = [
@@ -424,18 +437,20 @@ def random_string(n: int) -> str:
     return "".join(random_letter() for _ in range(n))
 
 
-def get_captcha() -> tuple[str, str]:
+def get_captcha() -> tuple[BytesIO, str]:
     a = random_int(11, 99)
     b = random_int(11, 99)
     c = random_int(11, 99)
     d = random_int(11, 99)
 
     n = now()
-    answer = a * b * c * d
-    question = f"{a} * {b} * {c} * {d}"
+    answer = a + b + c + d
+    question = f"{a}+{b}+{c}+{d}"
     key = f"captcha_{n}"
     redis_save(key, {"answer": answer, "time": n}, config.max_captcha_time)
-    return question, key
+    image = captcha_generator.generate(question)
+    image.seek(0)
+    return image, key
 
 
 def redis_save(key: str, value: dict[str, Any], expire: int | None = None) -> None:
@@ -447,12 +462,18 @@ def redis_save(key: str, value: dict[str, Any], expire: int | None = None) -> No
         redis_client.set(key, s)
 
 
-def redis_get(key: str) -> dict[str, Any]:
+def redis_get(key: str, delete: bool = False) -> dict[str, Any]:
     value = redis_client.get(key)
 
     if value is not None:
         try:
-            return json.loads(value)  # type: ignore
+            ans = json.loads(value)  # type: ignore
+
+            if delete:
+                print(4)
+                redis_delete(key)
+
+            return ans
         except Exception:
             pass
     return {}

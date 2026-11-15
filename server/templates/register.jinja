@@ -14,7 +14,7 @@
 
     <form id="form" action="/register" method="post">
         {% if captcha %}
-        <div style="background-color: white; color: black; padding: 0.35rem; user-select: none;">{{captcha}}</div>
+        <img src="data:image/png;base64,{{captcha}}">
         <input type="hidden" name="captcha_key" value="{{captcha_key}}">
         <input type="text" id="solution" name="solution" placeholder="Solution" required>
         {% endif %}
