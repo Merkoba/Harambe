@@ -51,7 +51,8 @@ body, html {
 .table {
     display: flex;
     flex-direction: column;
-    width: 100%;
+    min-width: 100%;
+    width: max-content;
 }
 
 .table_row {
@@ -72,10 +73,10 @@ body, html {
 }
 
 .table_cell {
-    flex: 1 1 auto;
+    flex: 1 0 10rem;
+    min-width: 10rem;
     padding: 8px;
     text-align: center;
-    width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -90,14 +91,16 @@ body, html {
 }
 
 .table_cell.checkbox {
-    flex: 0 0 auto;
-    width: 3rem;
+    flex: 0 0 2.5rem;
+    width: 2.5rem;
+    min-width: 2.5rem;
+    max-width: 2.5rem;
 }
 
 .table_cell.small {
-    flex-grow: 1;
-    flex-shrink: 1;
-    max-width: 4.5rem;
+    flex: 0 0 5rem;
+    min-width: 5rem;
+    max-width: 5rem;
 }
 
 input[type="checkbox"] {
