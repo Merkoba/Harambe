@@ -78,12 +78,12 @@ body, html {
 .table_cell {
     display: table-cell;
     vertical-align: middle;
-    padding: 8px 14px;
+    max-width: 26rem;
+    padding: 8px 12px;
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 12rem;
     box-sizing: border-box;
     border-right: 1px solid var(--frame_color);
 }
