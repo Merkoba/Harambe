@@ -26,9 +26,9 @@
             version = "2.7";
             pyproject = true;
             build-system = [python.pkgs.setuptools];
-            src = pkgs.fetchurl {
-              url = "https://files.pythonhosted.org/packages/source/q/${pname}/${pname}-${version}.tar.gz";
-              md5 = "e6cf6544041f33ed412d722ed9d7327e";
+            src = python.pkgs.fetchPypi {
+              inherit pname version;
+              sha256 = "8e0b792f6658ab9e1133b5ea17af1b530530e60124cf9743bc0fa051b8c64f4e";
             };
             doCheck = false;
           };
@@ -41,7 +41,7 @@
             build-system = [python.pkgs.setuptools];
             src = python.pkgs.fetchPypi {
               inherit pname version;
-              hash = "sha256-3GiEvpFVjfB3wwEbn7DIfRCXy4/GUzsh8xAWGvdXOPA=";
+              hash = "sha256-3GiEvpFVjfB3wwEbn7DIfRCXy4/GU0sR8xAWGv1XOPA=";
             };
             doCheck = false;
           };
