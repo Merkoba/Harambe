@@ -38,6 +38,10 @@ body, html {
     outline: none;
 }
 
+#items_container {
+    display: table-row-group;
+}
+
 .item {
     display: flex;
     align-items: center;
@@ -49,15 +53,14 @@ body, html {
 }
 
 .table {
-    display: flex;
-    flex-direction: column;
+    display: table;
     min-width: 100%;
     width: max-content;
+    border-collapse: collapse;
 }
 
 .table_row {
-    display: flex;
-    flex-direction: row;
+    display: table-row;
     border-bottom: 1px solid var(--frame_color);
 }
 
@@ -73,13 +76,14 @@ body, html {
 }
 
 .table_cell {
-    flex: 1 0 10rem;
-    min-width: 10rem;
-    padding: 8px;
+    display: table-cell;
+    vertical-align: middle;
+    padding: 8px 14px;
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    max-width: 18rem;
     box-sizing: border-box;
     border-right: 1px solid var(--frame_color);
 }
@@ -91,16 +95,12 @@ body, html {
 }
 
 .table_cell.checkbox {
-    flex: 0 0 2.5rem;
-    width: 2.5rem;
-    min-width: 2.5rem;
-    max-width: 2.5rem;
+    width: 1%;
+    padding: 8px;
 }
 
 .table_cell.small {
-    flex: 0 0 5rem;
-    min-width: 5rem;
-    max-width: 5rem;
+    width: 1%;
 }
 
 input[type="checkbox"] {
