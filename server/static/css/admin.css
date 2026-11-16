@@ -43,8 +43,6 @@ body, html {
 }
 
 .item {
-    display: flex;
-    align-items: center;
     white-space: nowrap;
 }
 
@@ -54,6 +52,7 @@ body, html {
 
 .table {
     display: table;
+    min-width: 100%;
     width: max-content;
 }
 
@@ -77,7 +76,7 @@ body, html {
     display: table-cell;
     vertical-align: middle;
     max-width: 12rem;
-    padding: 8px 6px;
+    padding: 8px 10px;
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
@@ -103,7 +102,7 @@ body, html {
 }
 
 .table_cell.small {
-    width: 1%;
+    padding: 8px;
 }
 
 input[type="checkbox"] {
@@ -279,7 +278,6 @@ input[type="checkbox"] {
 
 .sample {
     cursor: pointer;
-    display: inline;
     user-select: none;
 }
 
