@@ -58,8 +58,13 @@
         <div id="toprow">
             {% if show_privacy_select %}
             <select id="privacy" name="privacy" class="topbutton" title="Make it a public or private post">
+                {% if default_privacy == "public "%}
                 <option value="public">Public</option>
                 <option value="private">Private</option>
+                {% else %}
+                <option value="private">Private</option>
+                <option value="public">Public</option>
+                {% endif %}
             </select>
             {% endif %}
 

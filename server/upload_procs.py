@@ -227,7 +227,13 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     presample: bytes | None = None
     presample_ext = ""
     description = utils.clean_description(request.form.get("description", ""))
-    privacy = request.form.get("privacy", "public")
+
+    if user.lister:
+        default_privacy = config.default_privacy_lister
+    else:
+        default_privacy = config.default_privacy_non_lister
+
+    privacy = request.form.get("privacy", default_privacy)
     value = ""
     mtype = ""
 

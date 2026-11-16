@@ -227,6 +227,7 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         "is_mage": user and user.mage,
         "is_reader": (not config.list_private)
         or ((user.admin or user.reader) if user else False),
+        "is_lister": user and user.lister,
         "user_id": user.id if user else 0,
         "username": user.username if user else "",
         "user_name": user.name if user else "",
@@ -308,6 +309,8 @@ def upload() -> Any:
 
     banner = utils.get_banner()
     upload_enabled = config.web_uploads_enabled and poster
+    show_privacy_select = config.show_privacy_select and (user and user.lister)
+    default_privacy = config.default_privacy_lister if user.lister else config.default_privacy_non_lister
 
     return render_template(
         "upload.jinja",
@@ -337,10 +340,11 @@ def upload() -> Any:
         image_magic_min_size=config.image_magic_min_size,
         audio_magic_min_size=config.audio_magic_min_size,
         video_magic_min_size=config.video_magic_min_size,
-        show_privacy_select=config.show_privacy_select,
+        show_privacy_select=show_privacy_select,
         pastebin_enabled=config.pastebin_enabled,
         max_pastebin_length=config.max_pastebin_length,
         max_description_length=config.max_description_length,
+        default_privacy=default_privacy,
         banner=banner,
         **common_configs(user),
     )

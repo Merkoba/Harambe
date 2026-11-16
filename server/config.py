@@ -480,6 +480,12 @@ class Config:
         # Default mage permission when adding a user
         self.default_mage = False
 
+        # Default privacy for post uploads by listers
+        self.default_privacy_lister = "private"
+
+        # Default privacy for post uploads by non listers
+        self.default_privacy_non_lister = "private"
+
     # --- Methods ---
 
     def get_max_storage(self) -> int:
