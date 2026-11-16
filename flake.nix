@@ -65,6 +65,7 @@
               pythonEnv
               pkgs.redis
               pkgs.libarchive
+              pkgs.nodejs
             ];
           };
         }
