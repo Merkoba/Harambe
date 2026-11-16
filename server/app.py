@@ -310,7 +310,12 @@ def upload() -> Any:
     banner = utils.get_banner()
     upload_enabled = config.web_uploads_enabled and poster
     show_privacy_select = config.show_privacy_select and (user and user.lister)
-    default_privacy = config.default_privacy_lister if user.lister else config.default_privacy_non_lister
+
+    default_privacy = (
+        config.default_privacy_lister
+        if user.lister
+        else config.default_privacy_non_lister
+    )
 
     return render_template(
         "upload.jinja",
