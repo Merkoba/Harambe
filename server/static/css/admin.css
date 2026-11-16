@@ -54,9 +54,7 @@ body, html {
 
 .table {
     display: table;
-    min-width: 100%;
     width: max-content;
-    border-collapse: collapse;
 }
 
 .table_row {
@@ -78,14 +76,19 @@ body, html {
 .table_cell {
     display: table-cell;
     vertical-align: middle;
-    max-width: 26rem;
-    padding: 8px 12px;
+    max-width: 12rem;
+    padding: 8px 6px;
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     box-sizing: border-box;
     border-right: 1px solid var(--frame_color);
+    border-bottom: 1px solid var(--frame_color);
+}
+
+.table_header .table_cell {
+    border-top: 1px solid var(--frame_color);
 }
 
 .table_cell img {
