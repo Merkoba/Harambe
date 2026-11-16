@@ -314,7 +314,7 @@ def upload() -> Any:
 
     default_privacy = (
         config.default_privacy_lister
-        if user.lister
+        if (user and user.lister)
         else config.default_privacy_non_lister
     )
 
