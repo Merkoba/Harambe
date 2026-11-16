@@ -180,7 +180,8 @@ def make_archive_files(
 
 def make_text_files(
     request: Request, files: list[FileStorage], seen_files: set[str]
-) -> None:
+) -> int:
+    num = 0
     pastebins = request.form.getlist("pastebin")
 
     for index, otext in enumerate(pastebins):
@@ -202,6 +203,9 @@ def make_text_files(
 
         filename = utils.fix_filename(filename)
         make_file(text, filename, files, seen_files)
+        num += 1
+
+    return num
 
 
 def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
@@ -266,8 +270,10 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     if len(description) > config.max_description_length:
         return error("Description is too long")
 
+    num_text_files_made = 0
+
     if config.pastebin_enabled:
-        make_text_files(request, files, seen_files)
+        num_text_files_made = make_text_files(request, files, seen_files)
 
     for file in request.files.getlist("file"):
         if file and file.filename:
@@ -458,6 +464,10 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     if not mtype:
         mt, _ = mimetypes.guess_type(path)
         mtype = mt or ""
+
+    # If a text file was uploaded then force a text mtype
+    if not mtype and (num_text_files_made == 1):
+        mtype = "text/plain"
 
     if zip_archive and title and (len(files) > 1):
         original = title
