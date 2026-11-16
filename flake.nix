@@ -69,6 +69,7 @@ nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
               pkgs.libarchive
               pkgs.nodejs
               pkgs.pyright
+              pkgs.jq
             ];
           };
         }

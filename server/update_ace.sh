@@ -11,14 +11,14 @@
 # Usage:
 #   ./update-ace.sh [path/to/ace]
 #
-# If no path is provided, it defaults to "./ace" in the current directory.
+# If no path is provided, it defaults to "./static/ace" in the current directory.
 # ==============================================================================
 
 set -euo pipefail
 
 # 1. Configuration & Target Directory
 # ------------------------------------------------------------------------------
-TARGET_DIR="${1:-./ace}"
+TARGET_DIR="${1:-./static/ace}"
 NPM_REGISTRY_URL="https://registry.npmjs.org/ace-builds/latest"
 TEMP_DIR="$(mktemp -d -t ace-update-XXXXXX)"
 
