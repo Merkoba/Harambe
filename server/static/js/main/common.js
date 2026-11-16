@@ -1712,11 +1712,21 @@ App.start_double_tap = () => {
 
 App.handle_double_ctrl = () => {
   if (App.is_post()) {
+    if ([`flash`].includes(App.post.media_type)) {
+      return
+    }
+
     App.toggle_max()
   }
 }
 
 App.handle_double_shift = () => {
+  if (App.is_post()) {
+    if ([`flash`].includes(App.post.media_type)) {
+      return
+    }
+  }
+
   App.toggle_main_menu()
 }
 
