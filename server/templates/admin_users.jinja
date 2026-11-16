@@ -43,6 +43,9 @@
 {% endblock %}
 
 {% block admin_items %}
+{% if items|length == 0 %}
+<div class="no_items_found">No items found</div>
+{% else %}
 <div class="table">
     <div class="table_row table_header">
         <div class="table_cell checkbox"><input id="checkbox" type="checkbox" title="Select or Unselect All"></div>
@@ -166,4 +169,5 @@
         {% endfor %}
     </div>
 </div>
+{% endif %}
 {% endblock %}
