@@ -62,6 +62,9 @@
 {% endblock %}
 
 {% block admin_items %}
+{% if items|length == 0 %}
+<div class="no_items_found">No items found</div>
+{% else %}
 <div class="table">
     <div class="table_row table_header">
         {% if mode == "admin_posts" %}
@@ -108,14 +111,6 @@
     </div>
 
     <div id="items_container">
-        {% if items|length == 0 %}
-        <div class="table_row no_items">
-            <div class="table_cell" style="text-align: center; width: 100%;">
-                <div class="no_items_found">No items found</div>
-            </div>
-        </div>
-        {% endif %}
-
         {% for item in items %}
         <div class="table_row item" data-post="{{item.name}}"
         data-ext="{{item.ext}}" data-size="{{item.size}}" data-user_id="{{item.user_id}}"
@@ -187,4 +182,6 @@
         {% endfor %}
     </div>
 </div>
+{% endif %}
+
 {% endblock %}
