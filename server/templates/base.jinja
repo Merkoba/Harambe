@@ -161,11 +161,15 @@
                 <div id="menu_opts_search" class="aero_button">Search</div>
                 {% endif %}
 
-                <div id="menu_opts_links" class="aero_button">Links</div>
-
                 {% if is_user %}
                 <div id="menu_opts_you" class="aero_button">You</div>
-                {% else %}
+                {% endif %}
+
+                {% if show_links %}
+                <div id="menu_opts_links" class="aero_button">Links</div>
+                {% endif %}
+
+                {% if not is_user %}
                 <div id="menu_opts_login" class="aero_button">Login</div>
                 <div id="menu_opts_register" class="aero_button">Register</div>
                 {% endif %}

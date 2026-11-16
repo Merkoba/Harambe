@@ -244,6 +244,7 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         "themes": themes,
         "theme": config.theme,
         "max_title_length": config.max_title_length,
+        "show_links": config.show_links,
     }
 
 

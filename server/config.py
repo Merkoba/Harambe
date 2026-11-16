@@ -486,6 +486,9 @@ class Config:
         # Default privacy for post uploads by non listers
         self.default_privacy_non_lister = "private"
 
+        # Show Links in the main menu
+        self.show_links = True
+
     # --- Methods ---
 
     def get_max_storage(self) -> int:
