@@ -1,15 +1,3 @@
-server/static/img/custom_banners/*
-!server/static/img/custom_banners/.gitkeep
-
-server/static/assets/*
-!server/static/assets/.gitkeep
-
-server/samples/*
-!server/samples/.gitkeep
-
-server/files/*
-!server/files/.gitkeep
-
 */venv/*
 output/*
 *.pyc
