@@ -330,8 +330,16 @@ def check_dir(direc: str) -> bool:
 
 
 def get_banner() -> str:
-    banners = list(Path("static/img/banners").glob("*"))
-    return random.choice(banners).name
+    custom_path = Path("static/img/custom_banners")
+
+    if custom_path.exists():
+        banners = [f for f in custom_path.glob("*") if not f.name.startswith(".")]
+
+        if banners:
+            return f"custom_banners/{random.choice(banners).name}"
+
+    banners = [f for f in Path("static/img/banners").glob("*") if not f.name.startswith(".")]
+    return f"banners/{random.choice(banners).name}"
 
 
 def clean_filename(name: str) -> str:

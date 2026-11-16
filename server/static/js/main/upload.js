@@ -138,7 +138,7 @@ App.reset_file = (file) => {
 
 App.reset_image = () => {
   let image = DOM.el(`#image`)
-  image.src = `/static/img/banners/${App.banner}`
+  image.src = `/static/img/${App.banner}`
 }
 
 App.reset_video = () => {
