@@ -126,7 +126,6 @@ fi
 
 # 6. Replace with New Files
 # ------------------------------------------------------------------------------
-
 echo "==> Installing new files from '$VARIANT' into '$TARGET_DIR'..."
 mkdir -p "$TARGET_DIR"
 cp -R "$SOURCE_VARIANT_DIR/"* "$TARGET_DIR/"
