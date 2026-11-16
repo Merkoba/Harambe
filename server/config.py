@@ -10,15 +10,15 @@ from dataclasses import dataclass
 from typing import Any
 
 # Libraries
-from watchdog.observers import Observer  # type: ignore
-from watchdog.events import FileSystemEventHandler  # type: ignore
+from watchdog.observers import Observer
+from watchdog.events import FileSystemEventHandler
 
 # Modules
 import utils
 import icons
 
 
-class FileChangeHandler(FileSystemEventHandler):  # type: ignore
+class FileChangeHandler(FileSystemEventHandler):
     def __init__(self, config: Config) -> None:
         self.path = config.path
 

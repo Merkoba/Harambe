@@ -8,11 +8,11 @@ from datetime import timedelta
 from collections.abc import Callable
 
 # Libraries
-from flask import Flask, render_template, request, send_file, jsonify  # type: ignore
+from flask import Flask, render_template, request, send_file, jsonify
 from flask import redirect, url_for, session, abort
-from flask_cors import CORS  # type: ignore
-from flask_limiter import Limiter  # type: ignore
-from flask_limiter.util import get_remote_address  # type: ignore
+from flask_cors import CORS
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 
 # Modules
 import utils
@@ -263,8 +263,8 @@ text_mtype = "text/plain"
 # INDEX / UPLOAD
 
 
-@app.route("/", methods=["POST", "GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/", methods=["POST", "GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 def upload() -> Any:
     user = get_user()
 
@@ -346,8 +346,8 @@ def upload() -> Any:
     )
 
 
-@app.route(f"/{config.api_upload_endpoint}", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route(f"/{config.api_upload_endpoint}", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 def api_upload() -> Any:
     if not config.api_upload_enabled:
         return "error"
@@ -356,9 +356,9 @@ def api_upload() -> Any:
     return msg
 
 
-@app.route("/message", methods=["GET"])  # type: ignore
+@app.route("/message", methods=["GET"])
 @payload_check()
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@limiter.limit(rate_limit(config.rate_limit))
 def message() -> Any:
     data = session.get("data")
     if not isinstance(data, dict):
@@ -375,9 +375,9 @@ def message() -> Any:
 # POST
 
 
-@app.route("/post/<string:name>", methods=["GET"])  # type: ignore
+@app.route("/post/<string:name>", methods=["GET"])
 @payload_check()
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@limiter.limit(rate_limit(config.rate_limit))
 def post(name: str) -> Any:
     user = get_user()
 
@@ -427,9 +427,9 @@ def post(name: str) -> Any:
     )
 
 
-@app.route("/refresh", methods=["POST"])  # type: ignore
+@app.route("/refresh", methods=["POST"])
 @payload_check()
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@limiter.limit(rate_limit(config.rate_limit))
 def refresh() -> Any:
     data = request.get_json()
     post_id = data.get("post_id", None)
@@ -448,8 +448,8 @@ def refresh() -> Any:
 # NEXT
 
 
-@app.route("/next", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/next", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def next_post() -> Any:
     def action() -> Post | None:
@@ -482,8 +482,8 @@ def next_post() -> Any:
     return stay()
 
 
-@app.route("/next/<string:post_type>", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/next/<string:post_type>", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def next_by_type(post_type: str) -> Any:
     if post_type not in [
@@ -528,8 +528,8 @@ def next_by_type(post_type: str) -> Any:
 # RANDOM
 
 
-@app.route("/random", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/random", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def random_post() -> Any:
     def action() -> Any:
@@ -554,8 +554,8 @@ def random_post() -> Any:
     return stay()
 
 
-@app.route("/random/<string:post_type>", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/random/<string:post_type>", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def random_by_type(post_type: str) -> Any:
     if post_type not in [
@@ -595,9 +595,9 @@ def random_by_type(post_type: str) -> Any:
 # FILES
 
 
-@app.route(f"/{config.file_path}/<path:name>", methods=["GET"])  # type: ignore
-@app.route(f"/{config.file_path}/<path:name>/<path:original>", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route(f"/{config.file_path}/<path:name>", methods=["GET"])
+@app.route(f"/{config.file_path}/<path:name>/<path:original>", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_file(name: str, original: str | None = None) -> Any:
     if not config.allow_hotlinks:
@@ -625,8 +625,8 @@ def get_file(name: str, original: str | None = None) -> Any:
     )
 
 
-@app.route("/sample/<path:name>", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/sample/<path:name>", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_sample(name: str) -> Any:
     if not config.allow_hotlinks:
@@ -645,8 +645,8 @@ def get_sample(name: str) -> Any:
     return send_file(rootdir / file, max_age=config.max_age)
 
 
-@app.route("/get_sample", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/get_sample", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_sample_2() -> Any:
     data = request.get_json()
@@ -669,8 +669,8 @@ def get_sample_2() -> Any:
     )
 
 
-@app.route("/get_overview", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/get_overview", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_overview() -> Any:
     user = get_user()
@@ -686,8 +686,8 @@ def get_overview() -> Any:
 # ADMIN
 
 
-@app.route("/admin/<string:what>", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/admin/<string:what>", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def admin(what: str) -> Any:
@@ -788,8 +788,8 @@ def admin(what: str) -> Any:
 # FILES
 
 
-@app.route("/delete_posts", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/delete_posts", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def delete_posts() -> Any:
@@ -798,16 +798,16 @@ def delete_posts() -> Any:
     return post_procs.delete_posts(ids)
 
 
-@app.route("/delete_all_posts", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(5))  # type: ignore
+@app.route("/delete_all_posts", methods=["POST"])
+@limiter.limit(rate_limit(5))
 @payload_check()
 @admin_required
 def delete_all_posts() -> Any:
     return post_procs.delete_all_posts()
 
 
-@app.route("/delete_post", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/delete_post", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def delete_post() -> Any:
@@ -821,8 +821,8 @@ def delete_post() -> Any:
     return post_procs.delete_post(post_id, user=user)
 
 
-@app.route("/edit_title", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/edit_title", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def edit_title() -> Any:
@@ -841,8 +841,8 @@ def edit_title() -> Any:
     return post_procs.edit_post_title(ids, title, user=user)
 
 
-@app.route("/edit_description", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/edit_description", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check(max_post=50148)
 @login_required
 def edit_description() -> Any:
@@ -861,8 +861,8 @@ def edit_description() -> Any:
     return post_procs.edit_post_description(ids, description, user=user)
 
 
-@app.route("/edit_filename", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/edit_filename", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def edit_filename() -> Any:
@@ -881,8 +881,8 @@ def edit_filename() -> Any:
     return post_procs.edit_post_filename(ids, filename, user=user)
 
 
-@app.route("/edit_privacy", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/edit_privacy", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def edit_privacy() -> Any:
@@ -904,8 +904,8 @@ def edit_privacy() -> Any:
 # AUTH
 
 
-@app.route("/login", methods=["GET", "POST"])  # type: ignore
-@limiter.limit(rate_limit(6))  # type: ignore
+@app.route("/login", methods=["GET", "POST"])
+@limiter.limit(rate_limit(6))
 @payload_check()
 def login() -> Any:
     user = get_user()
@@ -933,8 +933,8 @@ def login() -> Any:
     )
 
 
-@app.route("/register", methods=["GET", "POST"])  # type: ignore
-@limiter.limit(rate_limit(6))  # type: ignore
+@app.route("/register", methods=["GET", "POST"])
+@limiter.limit(rate_limit(6))
 @payload_check()
 def register() -> Any:
     user = get_user()
@@ -971,8 +971,8 @@ def register() -> Any:
     )
 
 
-@app.route("/logout", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(5))  # type: ignore
+@app.route("/logout", methods=["GET"])
+@limiter.limit(rate_limit(5))
 @payload_check()
 def logout() -> Any:
     session.clear()
@@ -982,8 +982,8 @@ def logout() -> Any:
 # LIST
 
 
-@app.route("/list/<string:what>", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/list/<string:what>", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def show_list(what: str) -> Any:
     user = get_user()
@@ -1086,8 +1086,8 @@ def show_list(what: str) -> Any:
     )
 
 
-@app.route("/fresh", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/fresh", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @reader_required
 def fresh_post() -> Any:
@@ -1103,9 +1103,9 @@ def fresh_post() -> Any:
 # USERS
 
 
-@app.route("/edit_user", defaults={"user_id": 0}, methods=["GET", "POST"])  # type: ignore
-@app.route("/edit_user/<int:user_id>", methods=["GET", "POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/edit_user", defaults={"user_id": 0}, methods=["GET", "POST"])
+@app.route("/edit_user/<int:user_id>", methods=["GET", "POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def edit_user(user_id: int = 0) -> Any:
@@ -1156,8 +1156,8 @@ def edit_user(user_id: int = 0) -> Any:
     return show_edit()
 
 
-@app.route("/delete_users", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/delete_users", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def delete_users() -> Any:
@@ -1175,16 +1175,16 @@ def delete_users() -> Any:
     return user_procs.delete_users(ids, user.id)
 
 
-@app.route("/delete_normal_users", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(5))  # type: ignore
+@app.route("/delete_normal_users", methods=["POST"])
+@limiter.limit(rate_limit(5))
 @payload_check()
 @admin_required
 def delete_normal_users() -> Any:
     return user_procs.delete_normal_users()
 
 
-@app.route("/mod_user", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/mod_user", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def mod_user() -> Any:
@@ -1208,8 +1208,8 @@ def mod_user() -> Any:
 # ICONS
 
 
-@app.route("/get_icons", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/get_icons", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def get_icons() -> Any:
@@ -1219,8 +1219,8 @@ def get_icons() -> Any:
 # REACTIONS
 
 
-@app.route("/react", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/react", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check(max_post=9096)
 @login_required
 def add_reaction() -> Any:
@@ -1235,8 +1235,8 @@ def add_reaction() -> Any:
     return react_procs.add_reaction(post_id, text, user)
 
 
-@app.route("/delete_reactions", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/delete_reactions", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def delete_reactions() -> Any:
@@ -1245,8 +1245,8 @@ def delete_reactions() -> Any:
     return react_procs.delete_reactions(ids)
 
 
-@app.route("/delete_reaction", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/delete_reaction", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def delete_reaction() -> Any:
@@ -1260,8 +1260,8 @@ def delete_reaction() -> Any:
     return react_procs.delete_reaction(id_, user)
 
 
-@app.route("/edit_reaction", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/edit_reaction", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def edit_reaction() -> Any:
@@ -1280,8 +1280,8 @@ def edit_reaction() -> Any:
     return react_procs.edit_reaction(id_, text, user)
 
 
-@app.route("/delete_all_reactions", methods=["POST"])  # type: ignore
-@limiter.limit(rate_limit(5))  # type: ignore
+@app.route("/delete_all_reactions", methods=["POST"])
+@limiter.limit(rate_limit(5))
 @payload_check()
 @admin_required
 def delete_all_reactions() -> Any:
@@ -1291,8 +1291,8 @@ def delete_all_reactions() -> Any:
 # DATA
 
 
-@app.route("/data/<string:name>", methods=["GET"])  # type: ignore
-@limiter.limit(rate_limit(config.rate_limit))  # type: ignore
+@app.route("/data/<string:name>", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_data(name: str) -> Any:
     return post_procs.get_data(name)

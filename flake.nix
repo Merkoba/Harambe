@@ -2,7 +2,7 @@
   description = "Python Flask environment";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
   outputs = {self, nixpkgs}:
@@ -58,6 +58,8 @@
             ps.requests
             ps.libarchive-c
             ps.captcha
+            ps.ruff
+            ps.mypy
           ]);
         in {
           default = pkgs.mkShell {
@@ -66,6 +68,7 @@
               pkgs.redis
               pkgs.libarchive
               pkgs.nodejs
+              pkgs.pyright
             ];
           };
         }

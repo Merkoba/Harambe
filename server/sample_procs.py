@@ -4,7 +4,7 @@ from collections.abc import Callable
 from subprocess import CompletedProcess
 
 # Libraries
-from werkzeug.datastructures import FileStorage  # type: ignore
+from werkzeug.datastructures import FileStorage
 
 # Modules
 import utils

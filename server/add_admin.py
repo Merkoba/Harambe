@@ -7,7 +7,7 @@ import sys
 from werkzeug.security import generate_password_hash as hashpass  # type: ignore
 
 # Modules
-import utils  # type: ignore # noqa: F401  # needed for circular dependencies
+import utils  # type: ignore # ruff: ignore[unused-import]  # needed for circular dependencies
 import database
 
 

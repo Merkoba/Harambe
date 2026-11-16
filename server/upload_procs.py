@@ -9,9 +9,9 @@ from pathlib import Path
 from io import BytesIO
 
 # Libraries
-import ulid  # type: ignore
-from flask import Request  # type: ignore
-from werkzeug.datastructures import FileStorage  # type: ignore
+import ulid
+from flask import Request
+from werkzeug.datastructures import FileStorage
 
 # Modules
 import utils

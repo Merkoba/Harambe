@@ -2,5 +2,5 @@
 clear &&
 cd server &&
 ruff format && ruff check &&
-mypy --strict --strict --strict app.py &&
+mypy --strict app.py &&
 pyright

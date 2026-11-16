@@ -10,18 +10,18 @@ import urllib.parse
 import unicodedata
 import subprocess
 import mimetypes
-import requests  # type: ignore
+import requests
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 from io import BytesIO
 
 # Libraries
-import redis  # type: ignore
+import redis
 import q as qlib  # type: ignore
 import libarchive  # type: ignore
-from flask import jsonify, Request  # type: ignore
-from werkzeug.datastructures import FileStorage  # type: ignore
+from flask import jsonify, Request
+from werkzeug.datastructures import FileStorage
 from captcha.image import ImageCaptcha
 
 # Modules
@@ -33,6 +33,7 @@ from user_procs import User
 
 Items = list[Post] | list[Reaction] | list[User]
 redis_client = redis.Redis()
+
 captcha_generator = ImageCaptcha(
     width=420,
     height=100,
@@ -462,17 +463,15 @@ def redis_save(key: str, value: dict[str, Any], expire: int | None = None) -> No
         redis_client.set(key, s)
 
 
-def redis_get(key: str, delete: bool = False) -> dict[str, Any]:
+def redis_get(key: str, delete: bool = False) -> Any:
     value = redis_client.get(key)
+
+    if delete:
+        redis_delete(key)
 
     if value is not None:
         try:
-            ans = json.loads(value)  # type: ignore
-
-            if delete:
-                redis_delete(key)
-
-            return ans
+            return json.loads(value)
         except Exception:
             pass
     return {}

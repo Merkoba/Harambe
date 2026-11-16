@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 # Libraries
-from flask import jsonify  # type: ignore
+from flask import jsonify
 
 # Modules
 import utils

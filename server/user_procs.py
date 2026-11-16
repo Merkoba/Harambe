@@ -7,8 +7,8 @@ from collections import deque
 from typing import Any
 
 # Libraries
-from flask import Request  # type: ignore
-from werkzeug.security import generate_password_hash as hashpass  # type: ignore
+from flask import Request
+from werkzeug.security import generate_password_hash as hashpass
 from werkzeug.security import check_password_hash as checkpass
 
 # Modules
@@ -317,7 +317,7 @@ def edit_user(
         if not user:
             return error("User not found")
 
-    args = {}
+    args: dict[str, Any] = {}
     args["username"] = request.form.get("username")
     args["password"] = request.form.get("password")
     args["name"] = request.form.get("name")

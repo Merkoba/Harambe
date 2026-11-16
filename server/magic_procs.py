@@ -7,8 +7,8 @@ import shutil
 from pathlib import Path
 
 # Libraries
-from flask import Request  # type: ignore
-from werkzeug.datastructures import FileStorage  # type: ignore
+from flask import Request
+from werkzeug.datastructures import FileStorage
 
 # Modules
 from config import config
