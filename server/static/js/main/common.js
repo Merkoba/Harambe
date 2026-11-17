@@ -1381,14 +1381,8 @@ App.clear_cookie = (name) => {
   document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
 }
 
-App.show_random = (what = `menu`, back_button = true) => {
-  App.random_mode = what
-  App.setup_random_opts(false, `menu`)
-  App.msg_show(`random`, back_button)
-}
-
-App.next_overview_status = (text) => {
-  let container = DOM.el(`#next_overview`)
+App.random_overview_status = (text) => {
+  let container = DOM.el(`#random_overview`)
 
   if (!container) {
     return
@@ -1396,13 +1390,13 @@ App.next_overview_status = (text) => {
 
   container.innerHTML = ``
 
-  let status = DOM.create(`div`, `next_overview_status`)
+  let status = DOM.create(`div`, `random_overview_status`)
   status.textContent = text
   container.appendChild(status)
 }
 
-App.render_next_overview = (items = []) => {
-  let container = DOM.el(`#next_overview`)
+App.render_random_overview = (items = []) => {
+  let container = DOM.el(`#random_overview`)
 
   if (!container) {
     return
@@ -1411,7 +1405,7 @@ App.render_next_overview = (items = []) => {
   container.innerHTML = ``
 
   if (!items.length) {
-    App.next_overview_status(`No results`)
+    App.random_overview_status(`No results`)
     return
   }
 
@@ -1420,11 +1414,11 @@ App.render_next_overview = (items = []) => {
       continue
     }
 
-    let card = DOM.create(`div`, `next_overview_item`)
+    let card = DOM.create(`div`, `random_overview_item`)
     card.dataset.post = item.name
     card.title = item.title || item.name
 
-    let thumb = DOM.create(`div`, `next_overview_thumb`)
+    let thumb = DOM.create(`div`, `random_overview_thumb`)
 
     DOM.ev(thumb, `error`, () => {
       thumb.style.backgroundImage = `/static/img/cover.jpg`
@@ -1432,7 +1426,7 @@ App.render_next_overview = (items = []) => {
 
     thumb.style.backgroundImage = `url(${item.sample})`
 
-    let title = DOM.create(`div`, `next_overview_title`)
+    let title = DOM.create(`div`, `random_overview_title`)
     title.textContent = item.title || item.name
 
     card.appendChild(thumb)
@@ -1451,35 +1445,46 @@ App.render_next_overview = (items = []) => {
   }
 }
 
-App.load_next_overview = async (media_type = App.post.media_type) => {
-  let container = DOM.el(`#next_overview`)
+App.load_random_overview = async (media_type) => {
+  if (!media_type) {
+    if (App.post) {
+      media_type = App.post.media_type
+    }
+    else {
+      media_type = `image`
+    }
+  }
+
+  let container = DOM.el(`#random_overview`)
 
   if (!container) {
     return
   }
 
-  App.next_overview_status(`Loading`)
+  App.random_overview_status(`Loading`)
 
   try {
     let response = await fetch(`/get_overview?media_type=${media_type}`)
     let json = await App.json(response)
 
     if (!response.ok) {
-      App.next_overview_status(`No results`)
+      App.random_overview_status(`No results`)
       return
     }
 
-    App.render_next_overview(json.items || [])
+    App.render_random_overview(json.items || [])
   }
   catch (error) {
-    App.next_overview_status(`No results`)
+    App.random_overview_status(`No results`)
   }
 }
 
-App.show_next = (what = `menu`, back_button = false) => {
+App.show_random = (what = `menu`, back_button = false) => {
+  App.random_mode = what
+  App.setup_random_opts(false, `menu`)
   App.setup_next_opts(false, `menu`)
-  App.msg_show(`next`, back_button)
-  App.load_next_overview()
+  App.msg_show(`random`, back_button)
+  App.load_random_overview()
 }
 
 App.any_modal_open = (what = `all`) => {
@@ -1780,4 +1785,20 @@ App.random_int = (args = {}) => {
 App.text_selected = () => {
   let selection = window.getSelection()
   return selection && (selection.toString().length > 0)
+}
+
+App.setup_overview = () => {
+  if (App.overview_done) {
+    return
+  }
+
+  for (let btn of DOM.els(`.random_button`, `#random_main`)) {
+    let media_type = btn.id.split(`_`).at(-1)
+
+    DOM.ev(btn, `click`, () => {
+      App.load_random_overview(media_type)
+    })
+  }
+
+  App.overview_done = true
 }

@@ -113,25 +113,6 @@ App.init = () => {
     })
   }
 
-  let next_btn = DOM.el(`#next`)
-
-  if (next_btn) {
-    DOM.ev(next_btn, `click`, () => {
-      App.show_next()
-    })
-
-    DOM.ev(next_btn, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.next_action(`any`)
-      }
-    })
-
-    DOM.ev(next_btn, `contextmenu`, (e) => {
-      App.show_next()
-      e.preventDefault()
-    })
-  }
-
   let vol_btn = DOM.el(`#volume`)
 
   if (vol_btn) {
@@ -1408,20 +1389,4 @@ App.handle_cast = () => {
   if (el.remote && (el.remote.state === `disconnected`)) {
     el.remote.prompt()
   }
-}
-
-App.setup_overview = () => {
-  if (App.overview_done) {
-    return
-  }
-
-  for (let btn of DOM.els(`.next_button`, `#next_main`)) {
-    let media_type = btn.id.split(`_`).at(-1)
-
-    DOM.ev(btn, `click`, () => {
-      App.load_next_overview(media_type)
-    })
-  }
-
-  App.overview_done = true
 }

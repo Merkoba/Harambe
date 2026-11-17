@@ -412,6 +412,40 @@ App.setup_list_opts = (show = false, parent = ``) => {
   }, show, parent)
 }
 
+App.setup_next_opts = (show = false, parent = ``) => {
+  function make(type) {
+    let cls = ``
+
+    if (App.post && (type === App.post.media_type)) {
+      cls = `button_highlight`
+    }
+
+    App.bind_button({
+      what: `next_opts_${type}`,
+      func: () => {
+        App.next_action(type)
+      },
+      mfunc: () => {
+        App.next_action(type, true)
+      },
+      icon: App.media_icon(type),
+      class: cls,
+    })
+  }
+
+  App.make_opts(`random`, () => {
+    make(`any`)
+    make(`video`)
+    make(`audio`)
+    make(`image`)
+    make(`text`)
+    make(`talk`)
+    make(`flash`)
+    make(`zip`)
+    make(`url`)
+  }, show, parent)
+}
+
 App.setup_random_opts = (show = false, parent = ``) => {
   let name = `random`
 
@@ -427,44 +461,8 @@ App.setup_random_opts = (show = false, parent = ``) => {
       func: () => {
         App.random_action(type)
       },
-      mfunc: () => {
-        App.random_action(type, true)
-      },
-      icon: App.media_icon(type),
-      class: cls,
-    })
-  }
-
-  App.make_opts(name, () => {
-    make(`any`)
-    make(`video`)
-    make(`audio`)
-    make(`image`)
-    make(`text`)
-    make(`talk`)
-    make(`flash`)
-    make(`zip`)
-    make(`url`)
-  }, show, parent)
-}
-
-App.setup_next_opts = (show = false, parent = ``) => {
-  let name = `next`
-
-  function make(type) {
-    let cls = ``
-
-    if (App.post && (type === App.post.media_type)) {
-      cls = `button_highlight`
-    }
-
-    App.bind_button({
-      what: `${name}_opts_${type}`,
-      func: () => {
-        App.next_action(type)
-      },
       mfunc:() => {
-        App.next_action(type, true)
+        App.random_action(type, true)
       },
       icon: App.media_icon(type),
       class: cls,

@@ -127,7 +127,7 @@ a.linkbutton:hover {
     margin-left: 1rem;
 }
 
-.next_overview_item {
+.random_overview_item {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
@@ -138,7 +138,7 @@ a.linkbutton:hover {
     padding: 0.5rem;
 }
 
-.next_overview_thumb {
+.random_overview_thumb {
     position: relative;
     width: 9rem;
     aspect-ratio: 16 / 9;
@@ -148,18 +148,18 @@ a.linkbutton:hover {
     border: 1px solid var(--frame_color);
 }
 
-.next_overview_item:hover .next_overview_thumb {
+.random_overview_item:hover .random_overview_thumb {
     outline: 5px solid rgb(133, 159, 238);
 }
 
-.next_overview_title {
+.random_overview_title {
     font-size: 0.8rem;
     max-width: 9rem;
     overflow: hidden;
     white-space: nowrap;
 }
 
-.next_overview_status {
+.random_overview_status {
     font-size: 0.8rem;
     max-width: 9rem;
     overflow: hidden;
@@ -509,6 +509,14 @@ select.settings_widget {
     flex-grow: 0;
     flex-shrink: 0;
     margin-left: 0.25rem;
+}
+
+.smaller_button {
+    min-width: 8em;
+}
+
+.button_fit {
+    min-width: initial;
 }
 
 .dual_button {
