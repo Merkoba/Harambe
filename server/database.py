@@ -1031,7 +1031,11 @@ def get_post_count(user_id: int | None = None, oconn: Connection | None = None) 
 def get_latest_post() -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("select * from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 order by date desc limit 1")
+
+    c.execute(
+        "select * from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 order by date desc limit 1"
+    )
+
     row = c.fetchone()
     conn.close()
 

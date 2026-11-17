@@ -338,7 +338,10 @@ def get_banner() -> str:
         if banners:
             return f"custom_banners/{random.choice(banners).name}"
 
-    banners = [f for f in Path("static/img/banners").glob("*") if not f.name.startswith(".")]
+    banners = [
+        f for f in Path("static/img/banners").glob("*") if not f.name.startswith(".")
+    ]
+
     return f"banners/{random.choice(banners).name}"
 
 
