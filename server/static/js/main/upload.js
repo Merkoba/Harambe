@@ -112,7 +112,7 @@ App.submit_form = (check = true, args = {}) => {
 
 App.reflect_file = (file) => {
   if (!file) {
-    file = App.get_empty_picker()
+    file = App.get_last_used_picker(true)
   }
 
   if (!App.check_total_size()) {
@@ -283,12 +283,10 @@ App.remove_picker = (picker) => {
   }
 
   if (!picker) {
-    picker = pickers.at(-1)
+    picker = App.get_last_used_picker()
   }
 
-  let file = DOM.el(`input`, picker)
-
-  if (App.is_empty_input(file)) {
+  if (!picker) {
     return
   }
 
@@ -373,7 +371,7 @@ App.check_files_used = () => {
   let files = DOM.els(`.picker_file`)
 
   for (let file of files) {
-    if (file.files.length === 0) {
+    if (App.is_empty_input(file)) {
       file.parentElement.classList.add(`unused`)
     }
     else {
@@ -1142,4 +1140,33 @@ App.add_drag_events = (el) => {
       target.after(App.dragged_picker)
     }
   })
+}
+
+App.get_used_pickers = () => {
+  let pickers = DOM.els(`.picker`)
+  let used = []
+
+  for (let picker of pickers) {
+    let file = DOM.el(`input`, picker)
+
+    if (!App.is_empty_input(file)) {
+      used.push(picker)
+    }
+  }
+
+  return used
+}
+
+App.get_last_used_picker = (get_input = false) => {
+  let used = App.get_used_pickers()
+
+  if (used) {
+    let picker = used.at(-1)
+
+    if (picker && get_input) {
+      return DOM.el(`input`, picker)
+    }
+
+    return picker
+  }
 }
