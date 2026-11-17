@@ -294,6 +294,12 @@ App.remove_picker = (picker) => {
 
   picker.remove()
   App.reflect_file()
+  let empty = App.get_empty_picker(false)
+
+  if (!empty) {
+    App.add_picker()
+  }
+
   App.on_picker_change()
 }
 
