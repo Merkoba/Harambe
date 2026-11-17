@@ -685,7 +685,11 @@ App.check_file_media = (file) => {
 
 App.get_file_title = (file) => {
   let split = file.name.split(`.`)
-  return split.slice(0, -1).join(`.`)
+  let name = split.length > 1 ? split.slice(0, -1).join(`.`) : file.name
+  name = name.replace(/\(\d+\)/g, ``)
+  name = name.replace(/[_\-\.]/g, ` `)
+  name = name.replace(/\s+/g, ` `).trim()
+  return name
 }
 
 App.setup_zip = () => {
