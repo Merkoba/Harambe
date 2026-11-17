@@ -1,7 +1,7 @@
 :root {
     --modal_color: rgb(42 42 42);
     --react_padding: 0.8rem;
-    --max_media_height: 680px;
+    --max_media_height: 600px;
 }
 
 @keyframes blink-animation {
@@ -430,6 +430,23 @@ a.link:hover,
     width: var(--max_width);
     max-width: var(--max_width);
     height: calc(var(--max_width) * (9 / 16));
+    max-height: var(--max_height);
+}
+
+#pdf {
+    min-width: 1000px;
+    max-width: 90%;
+    height: var(--max_media_height);
+    max-height: var(--max_media_height);
+    cursor: pointer;
+    object-fit: contain;
+    object-position: left;
+}
+
+#pdf.max {
+    width: var(--max_width);
+    height: var(--max_height);
+    max-width: var(--max_width);
     max-height: var(--max_height);
 }
 

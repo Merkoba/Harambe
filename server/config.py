@@ -177,6 +177,7 @@ class Config:
         self.embed_max_size_flash: int = 500
         self.embed_max_size_text: int = 500
         self.embed_max_size_markdown: int = 500
+        self.embed_max_size_pdf: int = 500
 
         # Users can edit their own posts
         self.allow_edit: bool = True

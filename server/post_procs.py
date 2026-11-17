@@ -39,6 +39,10 @@ class Post:
         return mtype.startswith("application/") and ("flash" in mtype)
 
     @staticmethod
+    def is_pdf(mtype: str) -> bool:
+        return mtype.startswith("application/") and ("pdf" in mtype)
+
+    @staticmethod
     def is_text(mtype: str) -> bool:
         return mtype.startswith("text/") or (mtype == "application/json")
 
@@ -79,6 +83,9 @@ class Post:
         elif Post.is_flash(mtype):
             media_type = "flash"
             sample_icon = config.media_icons["flash"]
+        elif Post.is_pdf(mtype):
+            media_type = "pdf"
+            sample_icon = config.media_icons["pdf"]
         elif Post.is_talk(mtype):
             media_type = "talk"
             sample_icon = config.media_icons["talk"]
@@ -131,6 +138,7 @@ class Post:
     video_embed: bool
     audio_embed: bool
     flash_embed: bool
+    pdf_embed: bool
     markdown_embed: bool
     zip_embed: bool
     last_reaction: str
@@ -237,6 +245,7 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
         mtype.startswith("application/") and ("flash" in mtype) and embed_size("flash")
     )
 
+    pdf_embed = mtype.startswith("application/") and ("pdf" in mtype) and embed_size("pdf")
     is_text = mtype.startswith("text/")
 
     if is_text:
@@ -307,6 +316,7 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
         video_embed,
         audio_embed,
         flash_embed,
+        pdf_embed,
         markdown_embed,
         zip_embed,
         last_reaction,
