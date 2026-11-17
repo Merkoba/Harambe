@@ -530,7 +530,7 @@ class Config:
 
             if links:
                 self.links = [
-                    Link(link["name"], link["url"], link.get("target", "_self"))
+                    Link(link["name"], link["url"], link["icon"])
                     for link in links
                 ]
 
