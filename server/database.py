@@ -858,14 +858,15 @@ def get_next_zip_post(post_id: int) -> Post | None:
     exts = zip_exts
     return get_next_post_by_ext(post_id, exts)
 
-def get_latest_video_post(post_id: int) -> Post | None:
+
+def get_latest_video_post() -> Post | None:
     exts = video_exts
-    return get_latest_post_by_ext(post_id, exts)
+    return get_latest_post_by_ext(exts)
 
 
-def get_latest_audio_post(post_id: int) -> Post | None:
+def get_latest_audio_post() -> Post | None:
     exts = audio_exts
-    return get_latest_post_by_ext(post_id, exts)
+    return get_latest_post_by_ext(exts)
 
 
 def get_latest_image_post() -> Post | None:
@@ -1112,6 +1113,7 @@ def get_latest_post_by_ext(exts: list[str], no_mode: bool = False) -> Post | Non
         return make_post(dict(row))
 
     return None
+
 
 def get_latest_post_by_mtype(mtype: str) -> Post | None:
     connection = get_conn()

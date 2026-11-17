@@ -414,7 +414,6 @@ App.setup_list_opts = (show = false, parent = ``) => {
 
 App.setup_next_buttons = (show = false, parent = ``) => {
   function make(type) {
-    console.log(type)
     let el = DOM.el(`#next_btn_${type}`)
 
     DOM.ev(el, `click`, () => {
