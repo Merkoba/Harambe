@@ -931,7 +931,7 @@ App.timeago = (date) => {
 }
 
 App.login_feedback = () => {
-  App.pophtml(`You might need to <a href="/login">login</a> or <a href="/register">register</a>`)
+  App.pophtml(`You need to <a href="/login">login</a> or <a href="/register">register</a>`)
 }
 
 App.to_top = () => {

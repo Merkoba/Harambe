@@ -344,6 +344,10 @@ App.react_prompt = (id) => {
         },
       },
     ],
+    on_input: () => {
+      App.login_feedback()
+      return ``
+    },
   }
 
   App.prompt_text(prompt_args)

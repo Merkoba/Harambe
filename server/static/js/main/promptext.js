@@ -78,6 +78,14 @@ class Promptext {
       }
 
       this.update_button()
+
+      if (args.on_input) {
+        let ans = args.on_input()
+
+        if (ans !== undefined) {
+          input.value = ans
+        }
+      }
     })
 
     DOM.ev(input, `keydown`, (e) => {
