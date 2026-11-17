@@ -439,7 +439,7 @@ class Config:
         self.remove_metadata = True
 
         # Mark private posts URLs
-        self.mark_private_posts = False
+        self.mark_private_posts = True
 
         # Mark for private posts
         self.private_posts_mark = "priv"
