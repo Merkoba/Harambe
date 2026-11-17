@@ -531,8 +531,7 @@ class Config:
 
             if links:
                 self.links = [
-                    Link(link["name"], link["url"], link["icon"])
-                    for link in links
+                    Link(link["name"], link["url"], link["icon"]) for link in links
                 ]
 
     def read_themes(self) -> None:

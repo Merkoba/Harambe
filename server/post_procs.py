@@ -245,7 +245,10 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
         mtype.startswith("application/") and ("flash" in mtype) and embed_size("flash")
     )
 
-    pdf_embed = mtype.startswith("application/") and ("pdf" in mtype) and embed_size("pdf")
+    pdf_embed = (
+        mtype.startswith("application/") and ("pdf" in mtype) and embed_size("pdf")
+    )
+
     is_text = mtype.startswith("text/")
 
     if is_text:
