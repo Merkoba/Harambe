@@ -1175,7 +1175,7 @@ App.get_last_used_picker = (get_input = false) => {
 App.update_size = () => {
   let el = DOM.el(`#file_size`)
   let total = App.get_total_file_size()
-  el.innerHTML = `Used:&nbsp;&nbsp;<b>${total}</b>&nbsp;&nbsp;of&nbsp;&nbsp;${App.max_size_str} MB`
+  el.innerHTML = `Used&nbsp;&nbsp;<b>${total}</b>&nbsp;&nbsp;of&nbsp;&nbsp;${App.max_size_str} MB`
 }
 
 App.get_total_file_size = () => {
