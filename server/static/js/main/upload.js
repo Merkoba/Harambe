@@ -708,7 +708,7 @@ App.get_file_title = (file) => {
   let split = file.name.split(`.`)
   let name = split.length > 1 ? split.slice(0, -1).join(`.`) : file.name
   name = name.replace(/\(\d{1,2}\)/g, ``)
-  name = name.replace(/[_\-\.]/g, ` `)
+  name = name.replace(/[_\-.]/g, ` `)
   name = name.replace(/\s+/g, ` `).trim()
   return name
 }
@@ -1026,6 +1026,7 @@ App.check_multi_files = (input) => {
   files.shift()
 
   for (let file of files) {
+    let picker
     let empty = App.get_empty_picker(false)
 
     if (empty) {
