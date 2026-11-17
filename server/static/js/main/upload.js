@@ -303,6 +303,7 @@ App.remove_picker = (picker) => {
 
 App.on_picker_change = () => {
   App.check_files_used()
+  App.update_size()
 }
 
 App.reset_file_media = (picker) => {
@@ -1169,4 +1170,24 @@ App.get_last_used_picker = (get_input = false) => {
 
     return picker
   }
+}
+
+App.update_size = () => {
+  let el = DOM.el(`#file_size`)
+  let total = App.get_total_file_size()
+  el.innerHTML = `Used:&nbsp;&nbsp;<b>${total}</b>&nbsp;&nbsp;of&nbsp;&nbsp;${App.max_size_str} MB`
+}
+
+App.get_total_file_size = () => {
+  let files = DOM.els(`.picker_file`)
+  let bytes = 0
+
+  for (let input of files) {
+    for (let file of input.files) {
+      bytes += file.size
+    }
+  }
+
+  let mb = bytes / (1024 * 1024)
+  return Math.round(mb * 10) / 10
 }

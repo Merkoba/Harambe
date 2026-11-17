@@ -47,6 +47,7 @@
             App.icons = {{icons | default(0) | tojson | safe}}
             App.media_icons = {{media_icons | default(0) | tojson | safe}}
             App.auto_video_feedback = {{auto_video_feedback | default(0) | tojson}}
+            App.max_size_str = {{max_size_str | default(0) | tojson | safe}}
 
             {% if post %}
             App.post = {}
