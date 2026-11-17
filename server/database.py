@@ -787,7 +787,8 @@ def get_random_image_post(ignore_ids: list[int]) -> Post | None:
 
 
 def get_random_text_post(ignore_ids: list[int]) -> Post | None:
-    exts = ["txt", "md"]
+    exts = ["txt", "md", "pdf"]
+
     return get_random_post_by_ext(
         exts,
         ignore_ids,
@@ -829,7 +830,7 @@ def get_next_image_post(post_id: int) -> Post | None:
 
 
 def get_next_text_post(post_id: int) -> Post | None:
-    exts = ["txt", "md"]
+    exts = ["txt", "md", "pdf"]
     return get_next_post_by_ext(post_id, exts, no_mode=True)
 
 
