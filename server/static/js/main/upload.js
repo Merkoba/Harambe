@@ -269,7 +269,7 @@ App.get_empty_picker = (fallback = true) => {
   }
 }
 
-App.remove_picker = (picker) => {
+App.remove_picker = (picker, reflect = true) => {
   let pickers = DOM.els(`.picker`)
 
   if (!pickers.length) {
@@ -291,7 +291,11 @@ App.remove_picker = (picker) => {
   }
 
   picker.remove()
-  App.reflect_file()
+
+  if (reflect) {
+    App.reflect_file()
+  }
+
   let empty = App.get_empty_picker(false)
 
   if (!empty) {
@@ -394,8 +398,10 @@ App.remove_all_pickers = () => {
   let files = DOM.els(`.picker_file`)
 
   for (let file of files) {
-    App.remove_picker(file.parentElement)
+    App.remove_picker(file.parentElement, false)
   }
+
+  App.reset_image()
 }
 
 App.check_total_size = () => {
