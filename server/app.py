@@ -152,6 +152,19 @@ def reader_required(f: Any) -> Any:
     return decorated_function
 
 
+def reader_required_over(f: Any) -> Any:
+    @wraps(f)
+    def decorated_function(*args: Any, **kwargs: Any) -> Any:
+        user = get_user()
+
+        if not list_visible(user):
+            return over()
+
+        return f(*args, **kwargs)
+
+    return decorated_function
+
+
 def payload_check(max_post: int = 2048, max_get: int = 2048) -> Callable[[Any], Any]:
     def decorator(f: Any) -> Any:
         @wraps(f)
@@ -461,6 +474,7 @@ def refresh() -> Any:
 @app.route("/next", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
+@reader_required
 def next_post() -> Any:
     def action() -> Post | None:
         post_id = request.args.get("post_id")
@@ -495,6 +509,7 @@ def next_post() -> Any:
 @app.route("/next/<string:post_type>", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
+@reader_required
 def next_by_type(post_type: str) -> Any:
     if post_type not in [
         "video",
@@ -541,6 +556,7 @@ def next_by_type(post_type: str) -> Any:
 @app.route("/random", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
+@reader_required
 def random_post() -> Any:
     def action() -> Any:
         used_ids = get_used_ids()
@@ -682,12 +698,8 @@ def get_sample_2() -> Any:
 @app.route("/get_overview", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
+@reader_required_over
 def get_overview() -> Any:
-    user = get_user()
-
-    if not list_visible(user):
-        return over()
-
     media_type = request.args.get("media_type", "video")
     samples = post_procs.get_overview(media_type)
     return jsonify({"items": samples})
