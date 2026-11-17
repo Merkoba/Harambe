@@ -245,14 +245,23 @@ App.file_trigger = () => {
   }
 }
 
+App.is_empty_input = (input) => {
+  return input.files.length === 0
+}
+
 App.get_empty_picker = (fallback = true) => {
   let files = DOM.els(`.picker_file`)
   files = files.slice(0).reverse()
+  let empty = []
 
   for (let file of files) {
-    if (file.files.length === 0) {
-      return file
+    if (App.is_empty_input(file)) {
+      empty.push(file)
     }
+  }
+
+  if (empty.length) {
+    return empty.at(-1)
   }
 
   if (fallback) {
@@ -275,6 +284,12 @@ App.remove_picker = (picker) => {
 
   if (!picker) {
     picker = pickers.at(-1)
+  }
+
+  let file = DOM.el(`input`, picker)
+
+  if (App.is_empty_input(file)) {
+    return
   }
 
   picker.remove()
@@ -802,10 +817,19 @@ App.setup_dragdrop = () => {
 
   DOM.ev(document, `drop`, (e) => {
     e.preventDefault()
+    let input
     let files = e.dataTransfer.files
+    let picker = e.target.closest(`.picker`)
+
+    if (picker) {
+      input = picker.querySelector(`.picker_file`)
+    }
 
     if (files && (files.length > 0)) {
-      let input = App.get_empty_picker()
+      if (!input) {
+        input = App.get_empty_picker()
+      }
+
       let dataTransfer = new DataTransfer()
 
       for (let file of files) {
@@ -996,7 +1020,14 @@ App.check_multi_files = (input) => {
   files.shift()
 
   for (let file of files) {
-    let picker = App.add_picker()
+    let empty = App.get_empty_picker(false)
+
+    if (empty) {
+      picker = empty
+    }
+    else {
+      picker = App.add_picker()
+    }
 
     if (picker) {
       let new_data_transfer = new DataTransfer()
@@ -1007,6 +1038,7 @@ App.check_multi_files = (input) => {
   }
 
   App.reflect_file()
+  empty = App.get_empty_picker(false)
 
   if (!empty) {
     App.add_picker()

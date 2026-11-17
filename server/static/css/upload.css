@@ -173,17 +173,8 @@ a.dialog_button:hover {
     outline: 1px solid var(--text_color);
 }
 
-.unused .picker_button_2,
-#pickers.empty .picker_remove
-{
-    filter: grayscale(1);
-}
-
-.unused .picker_button_2:hover,
-#pickers.empty .picker_remove:hover
-{
-    filter: unset;
-    outline: unset;
+.unused .picker_button {
+    display: none;
 }
 
 #bottom {
