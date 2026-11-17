@@ -527,12 +527,18 @@ class Config:
                 set_value(c, attr)
 
             # Links
-            links: list[dict[str, str]] = c.get("links", [])
-
-            if links:
+            if "links" in c:
                 self.links = [
-                    Link(link["name"], link["url"], link["icon"]) for link in links
+                    Link(
+                        name=link["name"],
+                        url=link["url"],
+                        icon=link.get("icon", ""),
+                        target=link.get("target", "_self"),
+                    )
+                    for link in c["links"]
                 ]
+            else:
+                self.links = defvalue("links")
 
     def read_themes(self) -> None:
         themes_dir = Path(__file__).parent / "themes"
