@@ -525,12 +525,14 @@ def next_by_type(post_type: str) -> Any:
 
     def action() -> Post | None:
         post_id = request.args.get("post_id")
+
         if not post_id:
             return None
         try:
             pid = int(post_id)
         except ValueError:
             return None
+
         return post_procs.get_next_post_by_type(post_type, post_id=pid)
 
     post = action()
@@ -1120,6 +1122,43 @@ def fresh_post() -> Any:
 
     reset_used_ids()
     return redirect(url_for("post", name=post.name))
+
+
+@app.route("/fresh/<string:post_type>", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
+@payload_check()
+@reader_required
+def fresh_by_type(post_type: str) -> Any:
+    if post_type not in [
+        "video",
+        "image",
+        "audio",
+        "text",
+        "talk",
+        "url",
+        "flash",
+        "zip",
+    ]:
+        return over()
+
+    def action() -> Post | None:
+        return post_procs.get_latest_post_by_type(post_type)
+
+    post = action()
+
+    if not post:
+        reset_used_ids()
+        post = action()
+
+    if post:
+        json = request.args.get("json", "") == "true"
+
+        if json:
+            return post_procs.post_to_json(post)
+
+        return redirect(url_for("post", name=post.name))
+
+    return stay()
 
 
 # USERS

@@ -801,6 +801,16 @@ def get_latest_post() -> Post | None:
     return None
 
 
+def get_latest_post_by_type(post_type: str) -> Post | None:
+    func = getattr(database, f"get_latest_{post_type}_post")
+    db_post = func()
+
+    if db_post:
+        return make_post(db_post, utils.now())
+
+    return None
+
+
 def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
     post = get_post(post_id, full=True, increase=False, full_reactions=True)
 

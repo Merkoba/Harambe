@@ -154,6 +154,13 @@ class Connection:
 
 
 db_path = "database.sqlite3"
+text_exts = ["txt", "md", "pdf"]
+image_exts = ["jpg", "jpeg", "png", "gif", "webp"]
+audio_exts = ["mp3", "ogg", "flac", "wav"]
+video_exts = ["mp4", "webm"]
+flash_exts = ["swf"]
+zip_exts = ["zip"]
+talk_mtype = "mode/talk"
 
 
 def check_db() -> None:
@@ -772,22 +779,22 @@ def get_random_any_post(ignore_ids: list[int]) -> Post | None:
 
 
 def get_random_video_post(ignore_ids: list[int]) -> Post | None:
-    exts = ["mp4", "webm"]
+    exts = video_exts
     return get_random_post_by_ext(exts, ignore_ids)
 
 
 def get_random_audio_post(ignore_ids: list[int]) -> Post | None:
-    exts = ["mp3", "ogg", "flac", "wav"]
+    exts = audio_exts
     return get_random_post_by_ext(exts, ignore_ids)
 
 
 def get_random_image_post(ignore_ids: list[int]) -> Post | None:
-    exts = ["jpg", "jpeg", "png", "gif", "webp"]
+    exts = image_exts
     return get_random_post_by_ext(exts, ignore_ids)
 
 
 def get_random_text_post(ignore_ids: list[int]) -> Post | None:
-    exts = ["txt", "md", "pdf"]
+    exts = text_exts
 
     return get_random_post_by_ext(
         exts,
@@ -797,11 +804,11 @@ def get_random_text_post(ignore_ids: list[int]) -> Post | None:
 
 
 def get_random_talk_post(ignore_ids: list[int]) -> Post | None:
-    return get_random_by_mtype("mode/talk", ignore_ids)
+    return get_random_by_mtype(talk_mtype, ignore_ids)
 
 
 def get_random_flash_post(ignore_ids: list[int]) -> Post | None:
-    exts = ["swf"]
+    exts = flash_exts
     return get_random_post_by_ext(exts, ignore_ids)
 
 
@@ -810,36 +817,36 @@ def get_random_url_post(ignore_ids: list[int]) -> Post | None:
 
 
 def get_random_zip_post(ignore_ids: list[int]) -> Post | None:
-    exts = ["zip"]
+    exts = zip_exts
     return get_random_post_by_ext(exts, ignore_ids)
 
 
 def get_next_video_post(post_id: int) -> Post | None:
-    exts = ["mp4", "webm"]
+    exts = video_exts
     return get_next_post_by_ext(post_id, exts)
 
 
 def get_next_audio_post(post_id: int) -> Post | None:
-    exts = ["mp3", "ogg", "flac", "wav"]
+    exts = audio_exts
     return get_next_post_by_ext(post_id, exts)
 
 
 def get_next_image_post(post_id: int) -> Post | None:
-    exts = ["jpg", "jpeg", "png", "gif", "webp"]
+    exts = image_exts
     return get_next_post_by_ext(post_id, exts)
 
 
 def get_next_text_post(post_id: int) -> Post | None:
-    exts = ["txt", "md", "pdf"]
+    exts = text_exts
     return get_next_post_by_ext(post_id, exts, no_mode=True)
 
 
 def get_next_talk_post(post_id: int) -> Post | None:
-    return get_next_post_by_mtype(post_id, "mode/talk")
+    return get_next_post_by_mtype(post_id, talk_mtype)
 
 
 def get_next_flash_post(post_id: int) -> Post | None:
-    exts = ["swf"]
+    exts = flash_exts
     return get_next_post_by_ext(post_id, exts)
 
 
@@ -848,8 +855,45 @@ def get_next_url_post(post_id: int) -> Post | None:
 
 
 def get_next_zip_post(post_id: int) -> Post | None:
-    exts = ["zip"]
+    exts = zip_exts
     return get_next_post_by_ext(post_id, exts)
+
+def get_latest_video_post(post_id: int) -> Post | None:
+    exts = video_exts
+    return get_latest_post_by_ext(post_id, exts)
+
+
+def get_latest_audio_post(post_id: int) -> Post | None:
+    exts = audio_exts
+    return get_latest_post_by_ext(post_id, exts)
+
+
+def get_latest_image_post() -> Post | None:
+    exts = image_exts
+    return get_latest_post_by_ext(exts)
+
+
+def get_latest_text_post() -> Post | None:
+    exts = text_exts
+    return get_latest_post_by_ext(exts, no_mode=True)
+
+
+def get_latest_talk_post() -> Post | None:
+    return get_latest_post_by_mtype(talk_mtype)
+
+
+def get_latest_flash_post() -> Post | None:
+    exts = flash_exts
+    return get_latest_post_by_ext(exts)
+
+
+def get_latest_url_post() -> Post | None:
+    return get_latest_post_by_mtype("mode/url")
+
+
+def get_latest_zip_post() -> Post | None:
+    exts = zip_exts
+    return get_latest_post_by_ext(exts)
 
 
 def update_file_size(name: str, size: int) -> None:
@@ -1036,6 +1080,45 @@ def get_latest_post() -> Post | None:
     c.execute(
         "select * from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 order by date desc limit 1"
     )
+
+    row = c.fetchone()
+    conn.close()
+
+    if row:
+        return make_post(dict(row))
+
+    return None
+
+
+def get_latest_post_by_ext(exts: list[str], no_mode: bool = False) -> Post | None:
+    connection = get_conn()
+    conn, c = connection.tuple()
+    ph_exts = ", ".join("?" for _ in exts)
+
+    if no_mode:
+        no_mode_str = " and mtype not like 'mode/%' "
+    else:
+        no_mode_str = " "
+
+    c.execute(
+        f"select * from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.ext in ({ph_exts}) {no_mode_str}order by date desc limit 1",
+        exts,
+    )
+
+    row = c.fetchone()
+    conn.close()
+
+    if row:
+        return make_post(dict(row))
+
+    return None
+
+def get_latest_post_by_mtype(mtype: str) -> Post | None:
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    query = "select * from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.mtype = ? and order by date desc limit 1"
+    c.execute(query, (mtype,))
 
     row = c.fetchone()
     conn.close()

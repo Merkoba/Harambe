@@ -1336,13 +1336,14 @@ App.random_action = (what, new_tab = false) => {
 }
 
 App.next_action = (what, new_tab = false) => {
-  if (!App.post) {
-    return
+  let post_id
+
+  if (App.post) {
+    post_id = App.post.id
   }
 
-  let post_id = App.post.id
-
   if (!post_id) {
+    App.location(`/fresh/${what}`)
     return
   }
 
@@ -1482,7 +1483,7 @@ App.load_random_overview = async (media_type) => {
 App.show_random = (what = `menu`, back_button = false) => {
   App.random_mode = what
   App.setup_random_opts(false, `menu`)
-  App.setup_next_opts(false, `menu`)
+  App.setup_next_buttons()
   App.msg_show(`random`, back_button)
   App.load_random_overview()
 }

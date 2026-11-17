@@ -412,38 +412,31 @@ App.setup_list_opts = (show = false, parent = ``) => {
   }, show, parent)
 }
 
-App.setup_next_opts = (show = false, parent = ``) => {
+App.setup_next_buttons = (show = false, parent = ``) => {
   function make(type) {
-    let cls = ``
+    console.log(type)
+    let el = DOM.el(`#next_btn_${type}`)
 
-    if (App.post && (type === App.post.media_type)) {
-      cls = `button_highlight`
-    }
+    DOM.ev(el, `click`, () => {
+      App.next_action(type)
+    })
 
-    App.bind_button({
-      what: `next_opts_${type}`,
-      func: () => {
-        App.next_action(type)
-      },
-      mfunc: () => {
+    DOM.ev(el, `auxclick`, (e) => {
+      if (e.button === 1) {
         App.next_action(type, true)
-      },
-      icon: App.media_icon(type),
-      class: cls,
+      }
     })
   }
 
-  App.make_opts(`random`, () => {
-    make(`any`)
-    make(`video`)
-    make(`audio`)
-    make(`image`)
-    make(`text`)
-    make(`talk`)
-    make(`flash`)
-    make(`zip`)
-    make(`url`)
-  }, show, parent)
+  make(`any`)
+  make(`video`)
+  make(`audio`)
+  make(`image`)
+  make(`text`)
+  make(`talk`)
+  make(`flash`)
+  make(`zip`)
+  make(`url`)
 }
 
 App.setup_random_opts = (show = false, parent = ``) => {
