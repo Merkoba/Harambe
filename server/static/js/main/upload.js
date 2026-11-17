@@ -152,6 +152,10 @@ App.num_pickers = () => {
 }
 
 App.add_picker = (show = false) => {
+  if (App.check_max_files()) {
+    return
+  }
+
   let num_pickers = App.num_pickers()
 
   if (show && (num_pickers > 0)) {
@@ -161,10 +165,6 @@ App.add_picker = (show = false) => {
       empty.click()
       return empty
     }
-  }
-
-  if (num_pickers >= App.max_upload_files) {
-    return
   }
 
   let t = DOM.el(`#template_picker`)
@@ -918,7 +918,15 @@ App.setup_pastebin = () => {
   }
 }
 
+App.num_pastebins = () => {
+  return DOM.els(`.pastebin_container`).length
+}
+
 App.add_pastebin = () => {
+  if (App.check_max_files()) {
+    return
+  }
+
   let t = DOM.el(`#template_pastebin`)
   let c = DOM.create(`div`, `pastebin_container`)
   c.innerHTML = t.innerHTML
@@ -1196,4 +1204,10 @@ App.get_total_file_size = () => {
 
   let mb = bytes / (1024 * 1024)
   return Math.round(mb * 10) / 10
+}
+
+App.check_max_files = () => {
+  let num_pickers = App.num_pickers()
+  let num_pastebins = App.num_pastebins()
+  return (num_pickers + num_pastebins) >= App.max_upload_files
 }
