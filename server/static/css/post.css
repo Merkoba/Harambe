@@ -434,8 +434,8 @@ a.link:hover,
 }
 
 #pdf {
-    min-width: 1000px;
-    max-width: 90%;
+    min-width: 100%;
+    max-width: 100%;
     height: var(--max_media_height);
     max-height: var(--max_media_height);
     cursor: pointer;
