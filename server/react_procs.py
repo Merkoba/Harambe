@@ -70,6 +70,7 @@ def make_reaction(reaction: DbReaction, now: int) -> Reaction:
         listed = False
 
     media_type = "unknown"
+    media_type_str = media_type
     sample_icon = config.media_icons["any"]
 
     if reaction.parent and reaction.parent.mtype:
