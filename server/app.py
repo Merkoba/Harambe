@@ -1013,19 +1013,21 @@ def logout() -> Any:
 def show_list(what: str) -> Any:
     user = get_user()
 
-    if not user:
-        return over()
-
-    admin = user.admin
-    user_id = int(request.args.get("user_id", 0))
-    history = user.id == user_id
+    if user:
+        admin = user.admin
+        user_id = int(request.args.get("user_id", 0))
+        history = user.id == user_id
+    else:
+        admin = False
+        user_id = 0
+        history = False
 
     if not history:
         if not config.list_enabled and (not admin):
             return def_url()
 
         if config.list_private and (not admin):
-            if not logged_in():
+            if not user:
                 return redirect(url_for("login"))
 
             if not user.reader:
