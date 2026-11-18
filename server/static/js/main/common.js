@@ -1482,10 +1482,17 @@ App.load_random_overview = async (media_type) => {
 
 App.show_random = (what = `menu`, back_button = false) => {
   App.random_mode = what
-  App.setup_random_opts(false, `menu`)
-  App.setup_next_buttons()
-  App.msg_show(`random`, back_button)
-  App.load_random_overview()
+
+  if (what === `menu`) {
+    App.setup_random_opts(false, `menu`)
+    App.setup_next_buttons()
+    App.msg_show(`random`, back_button)
+    App.load_random_overview()
+  }
+  else {
+    App.setup_random_opts(false, `menu`, `random2`)
+    App.msg_show(`random2`, back_button)
+  }
 }
 
 App.any_modal_open = (what = `all`) => {

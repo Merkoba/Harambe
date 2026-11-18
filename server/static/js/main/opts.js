@@ -460,9 +460,7 @@ App.setup_next_buttons = () => {
   make(`url`)
 }
 
-App.setup_random_opts = (show = false, parent = ``) => {
-  let name = `random`
-
+App.setup_random_opts = (show = false, parent = ``, name = `random`) => {
   function make(type) {
     let cls = ``
 
@@ -482,7 +480,9 @@ App.setup_random_opts = (show = false, parent = ``) => {
       class: cls,
     })
 
-    App.setup_overview()
+    if (name === `random`) {
+      App.setup_overview()
+    }
   }
 
   App.make_opts(name, () => {
