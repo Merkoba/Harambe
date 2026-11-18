@@ -1,6 +1,7 @@
 :root {
     --color_1: rgb(67 130 137);
     --border_color: #ddd;
+    --button_border_radius: 5px;
     color-scheme: dark;
 }
 
@@ -253,7 +254,7 @@ a.linkbutton:hover {
     text-decoration: none;
     color: var(--button_text_color);
     border: 1px solid #777;
-    border-radius: 5px;
+    border-radius: var(--button_border_radius);
     cursor: pointer;
     white-space: nowrap;
     gap: 1rem;
@@ -523,4 +524,18 @@ select.settings_widget {
 .dual_button {
     display: flex;
     flex-direction: row;
+}
+
+.dual_button .aero_button, .aero_button_2 {
+    border-radius: 0;
+}
+
+.dual_button .aero_button:first-of-type {
+    border-top-left-radius: var(--button_border_radius);;
+    border-bottom-left-radius: var(--button_border_radius);;
+}
+
+.dual_button .aero_button_2:last-of-type {
+    border-top-right-radius: var(--button_border_radius);;
+    border-bottom-right-radius: var(--button_border_radius);;
 }
