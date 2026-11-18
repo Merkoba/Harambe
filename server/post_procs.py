@@ -100,10 +100,14 @@ class Post:
             sample_icon = config.media_icons["any"]
 
         media_type_str = media_type
+        media_type_raw = media_type
+
+        if media_type_raw == "unknown":
+            media_type_raw = ""
 
         if obj:
             if media_type:
-                media_type_str = media_type or post.ext or "?"
+                media_type_str = media_type_raw or obj.ext or "?"
                 obj.media_type = media_type
                 obj.media_type_str = media_type_str
 

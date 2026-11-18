@@ -1340,7 +1340,16 @@ App.doc_click = (e, mode) => {
   }
   else if (e.target.classList.contains(`media_type`)) {
     let media_type = item.dataset.media_type
-    App.do_search(`media_type::${media_type}`, false, mode === `auxclick`)
+    let query
+
+    if (media_type === `unknown`) {
+      query = item.dataset.mtype_str
+    }
+    else {
+      query = `media_type::${media_type}`
+    }
+
+    App.do_search(query, false, mode === `auxclick`)
   }
   else if (e.target.closest(`.sample`)) {
     App.show_sample(item)
