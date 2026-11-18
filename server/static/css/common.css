@@ -270,7 +270,9 @@ a.linkbutton:hover {
     user-select: none;
 }
 
-.aero_button:hover {
+.aero_button:hover,
+.aero_button_2:hover
+{
     background: linear-gradient(to bottom,
     var(--button_background_color_1),
     var(--button_background_color_3));
