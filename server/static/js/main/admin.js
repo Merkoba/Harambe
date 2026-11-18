@@ -305,9 +305,15 @@ App.do_search = (query = ``, use_media_type = true, new_tab = false) => {
   }
 
   let url = new URL(window.location.href)
+  let media_type
 
-  if (use_media_type) {
-    let media_type = App.get_media_type()
+  if (query.startsWith(`media_type::`)) {
+    media_type = query.split(`media_type::`).at(-1).trim()
+    query = ``
+  }
+
+  if (use_media_type || media_type) {
+    media_type = media_type || App.get_media_type()
 
     if (media_type) {
       url.searchParams.set(`media_type`, media_type)
@@ -1332,9 +1338,9 @@ App.doc_click = (e, mode) => {
     App.user_opts_user_id = item.dataset.user_id
     App.msg_show(`user`)
   }
-  else if (e.target.classList.contains(`mtype`)) {
-    let mtype = e.target.textContent
-    App.do_search(mtype, false, mode === `auxclick`)
+  else if (e.target.classList.contains(`media_type`)) {
+    let media_type = item.dataset.media_type
+    App.do_search(`media_type::${media_type}`, false, mode === `auxclick`)
   }
   else if (e.target.closest(`.sample`)) {
     App.show_sample(item)

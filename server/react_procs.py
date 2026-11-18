@@ -33,6 +33,7 @@ class Reaction:
     pfull: str
     poriginal: str
     media_type: str
+    media_type_str: str
     sample_icon: str
 
     def to_dict(self) -> dict[str, Any]:
@@ -72,7 +73,7 @@ def make_reaction(reaction: DbReaction, now: int) -> Reaction:
     sample_icon = config.media_icons["any"]
 
     if reaction.parent and reaction.parent.mtype:
-        media_type, sample_icon = post_procs.Post.check_media(reaction.parent.mtype)
+        media_type, sample_icon, media_type_str = post_procs.Post.check_media(reaction.parent.mtype)
 
     return Reaction(
         reaction.id,
@@ -93,6 +94,7 @@ def make_reaction(reaction: DbReaction, now: int) -> Reaction:
         pfull,
         poriginal,
         media_type,
+        media_type_str,
         sample_icon,
     )
 
@@ -159,6 +161,7 @@ def get_reactions(
     max_reactions: int = 0,
     only_listed: bool = False,
     media_type: str | None = None,
+    media_type_str: str | None = None,
     random: bool = False,
 ) -> tuple[list[Reaction], str, bool]:
     psize = 0

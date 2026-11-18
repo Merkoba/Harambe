@@ -64,7 +64,7 @@ class Post:
     @staticmethod
     def check_media(
         mtype: str, obj: Post | None = None, file_path: str | None = None
-    ) -> tuple[str, str]:
+    ) -> tuple[str, str, str]:
         media_type: str = ""
         sample_icon: str = ""
 
@@ -98,14 +98,18 @@ class Post:
         else:
             media_type = "unknown"
             sample_icon = config.media_icons["any"]
+
+        media_type_str = media_type or post.ext or "?"
+
         if obj:
             if media_type:
                 obj.media_type = media_type
+                obj.media_type_str = media_type_str
 
             if sample_icon:
                 obj.sample_icon = sample_icon
 
-        return media_type, sample_icon
+        return media_type, sample_icon, media_type_str
 
     id: int
     user_id: int
@@ -152,6 +156,7 @@ class Post:
     has_url: bool
     youtube_id: str
     media_type: str = ""
+    media_type_str: str = ""
     sample_icon: str = ""
 
 
