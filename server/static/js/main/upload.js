@@ -792,7 +792,7 @@ App.setup_image = () => {
   if (image) {
     DOM.ev(image, `click`, (e) => {
       if (!App.is_user) {
-        App.popmsg(`Login or register first`)
+        App.login_feedback()
         return
       }
 
