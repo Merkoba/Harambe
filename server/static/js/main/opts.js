@@ -159,6 +159,28 @@ App.setup_menu_opts = (show = false) => {
   }, show)
 }
 
+App.setup_upload_opts = (show = false) => {
+  let name = `upload`
+
+  App.make_opts(name, () => {
+    App.bind_button({
+      what: `${name}_opts_sort`,
+      func: () => {
+        App.sort_files()
+      },
+      icon: App.icon(`sort`),
+    })
+
+    App.bind_button({
+      what: `${name}_opts_magic`,
+      func: () => {
+        App.submit_form(true, {check_magic: true})
+      },
+      icon: App.icon(`magic`),
+    })
+  }, show)
+}
+
 App.setup_you_opts = (user_id, show = false, parent = ``) => {
   let name = `you`
 

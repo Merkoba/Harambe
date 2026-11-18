@@ -175,6 +175,12 @@ def fill_icons(config: Config) -> None:
     # Icon for text
     config.icons["text"] = "📝"
 
+    # Icon for magic
+    config.icons["magic"] = "🔮"
+
+    # Icon for sort
+    config.icons["sort"] = "🧬"
+
 
 def fill_media_icons(config: Config) -> None:
     # Sample icon for admin pages

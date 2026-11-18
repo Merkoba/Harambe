@@ -12,6 +12,7 @@ App.init = () => {
   App.setup_menu()
   App.setup_non_user()
   App.setup_submit()
+  App.setup_actions()
   App.setup_zip()
   App.setup_pickers()
   App.setup_keys()
@@ -23,6 +24,7 @@ App.init = () => {
 App.validate = (args = {}) => {
   let def_args = {
     make_file: true,
+    check_magic: false,
   }
 
   App.fill_def_args(def_args, args)
@@ -92,7 +94,7 @@ App.validate = (args = {}) => {
 
   App.clicked = true
 
-  if (App.is_mage) {
+  if (App.is_mage && args.check_magic) {
     App.clicked = false
     return App.check_magic()
   }
@@ -1210,4 +1212,50 @@ App.check_max_files = () => {
   let num_pickers = App.num_pickers()
   let num_pastebins = App.num_pastebins()
   return (num_pickers + num_pastebins) >= App.max_upload_files
+}
+
+App.setup_actions = () => {
+  let actions_btn = DOM.el(`#actions_btn`)
+
+  DOM.ev(actions_btn, `click`, (e) => {
+    App.msg_show(`upload`)
+  })
+
+  App.setup_upload_opts()
+}
+
+App.sort_files = () => {
+  let c = DOM.el(`#pickers`)
+  let pickers = DOM.els(`.picker`)
+  let used = []
+  let empty = []
+
+  for (let picker of pickers) {
+    let input = DOM.el(`.picker_file`, picker)
+
+    if (App.is_empty_input(input)) {
+      empty.push(picker)
+    }
+    else {
+      used.push({
+        el: picker,
+        name: input.files[0].name,
+      })
+    }
+  }
+
+  used.sort((a, b) => {
+    return a.name.localeCompare(b.name, undefined, {
+      numeric: true,
+      sensitivity: `base`,
+    })
+  })
+
+  for (let item of used) {
+    c.appendChild(item.el)
+  }
+
+  for (let picker of empty) {
+    c.appendChild(picker)
+  }
 }
