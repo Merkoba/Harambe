@@ -176,7 +176,10 @@
         <template id="template_upload_opts">
             <div class="dialog_container">
                 <div id="upload_opts_sort" class="aero_button">Sort</div>
+
+                {% if is_mage %}
                 <div id="upload_opts_magic" class="aero_button">Magic</div>
+                {% endif %}
             </div>
         </template>
 
