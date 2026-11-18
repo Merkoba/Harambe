@@ -585,6 +585,7 @@ def random_post() -> Any:
 @app.route("/random/<string:post_type>", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
+@reader_required
 def random_by_type(post_type: str) -> Any:
     if post_type not in [
         "video",
