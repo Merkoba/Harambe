@@ -243,7 +243,8 @@ a.linkbutton:hover {
     font-size: var(--font_size) !important;
 }
 
-.aero_button {
+.aero_button, .aero_button_2
+{
     display: flex;
     padding: 0.38em 0.8em;
     font-size: 1em;
