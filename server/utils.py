@@ -895,3 +895,12 @@ def read_archive(
     except Exception as e:
         error(e)
         return None
+
+
+def get_favicon() -> str:
+    custom_path = Path("static/img/custom_favicon.png")
+
+    if custom_path.exists():
+        return "custom_favicon.png"
+
+    return "favicon.png"

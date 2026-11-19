@@ -300,6 +300,8 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
     if not font_size.isdigit():
         font_size = re.sub(r"[^\d]", "", font_size)
 
+    favicon = utils.get_favicon()
+
     return {
         "is_user": bool(user),
         "is_admin": user and user.admin,
@@ -324,6 +326,7 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         "theme": config.theme,
         "max_title_length": config.max_title_length,
         "show_links": config.show_links,
+        "favicon": favicon,
     }
 
 
