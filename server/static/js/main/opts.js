@@ -563,7 +563,7 @@ App.setup_link_opts = (show = false, parent = ``) => {
           App.open_tab(link.url)
         },
         icon: link.icon,
-        title: link.url
+        title: link.url,
       })
     }
   }, show, parent)
