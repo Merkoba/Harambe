@@ -437,6 +437,13 @@ App.setup_list_opts = (show = false, parent = ``) => {
 App.setup_next_buttons = () => {
   function make(type) {
     let el = DOM.el(`#next_btn_${type}`)
+    let label = type
+
+    if (type === `any`) {
+      label = `post`
+    }
+
+    el.title = `Go to the next ${label} chronologically`
 
     DOM.ev(el, `click`, () => {
       App.next_action(type)
@@ -464,16 +471,23 @@ App.setup_random_opts = (show = false, parent = ``, name = `random`) => {
       cls = `button_highlight`
     }
 
+    let label = type
+
+    if (type === `any`) {
+      label = `post`
+    }
+
     App.bind_button({
       what: `${name}_opts_${type}`,
       func: () => {
         App.random_action(type)
       },
-      mfunc:() => {
+      mfunc: () => {
         App.random_action(type, true)
       },
       icon: App.media_icon(type),
       class: cls,
+      title: `Go to a random ${label}`,
     })
 
     if (name === `random`) {

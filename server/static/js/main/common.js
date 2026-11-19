@@ -655,6 +655,7 @@ App.bind_button = (args = {}) => {
     close: true,
     mclose: true,
     class: ``,
+    title: ``,
   }
 
   App.fill_def_args(def_args, args)
@@ -708,6 +709,10 @@ App.bind_button = (args = {}) => {
 
   text.append(text_label)
   el.appendChild(text)
+
+  if (args.title) {
+    el.title = args.title
+  }
 
   if (btn_cls) {
     for (let cls of btn_cls) {
@@ -1814,6 +1819,16 @@ App.setup_overview = () => {
 
   for (let btn of DOM.els(`.random_button`, `#random_main`)) {
     let media_type = btn.id.split(`_`).at(-1)
+    let what
+
+    if (media_type === `any`) {
+      what = `posts`
+    }
+    else {
+      what = `${media_type} posts`
+    }
+
+    btn.title = `Roll random ${what}`
 
     DOM.ev(btn, `click`, () => {
       App.load_random_overview(media_type)
