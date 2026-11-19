@@ -53,13 +53,13 @@ def get_secret_key() -> str:
     path = Path(".secret_key")
 
     if path.exists():
-        saved = path.read_text().strip()
+        saved = path.read_text("utf-8").strip()
 
         if saved:
             return saved
 
     key = secrets.token_hex(32)
-    path.write_text(key)
+    path.write_text(key, "utf-8")
 
     try:
         path.chmod(0o600)

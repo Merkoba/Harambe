@@ -41,6 +41,7 @@ ignore = [
     "unnecessary-lambda",
     "try-consider-else",
     "too-many-statements-in-try-clause",
+    "raise-vanilla-args",
 ]
 
 exclude = [
