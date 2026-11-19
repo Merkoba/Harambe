@@ -485,6 +485,12 @@ def mod_user(
         if (len(ids) != 1) or (ids[0] != user.id):
             return utils.bad("Forbidden")
 
+        # SECURITY: Non-admins may only edit harmless profile fields on themselves.
+        # Previously any logged-in user could set admin/reader/poster/max_size/etc
+        # on their own account (privilege escalation).
+        if what not in ["name", "password"]:
+            return utils.bad("Forbidden")
+
     new_value: Any = None
 
     if vtype == "int":

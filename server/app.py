@@ -2,6 +2,8 @@ from __future__ import annotations
 
 # Standard
 import re
+import secrets
+from pathlib import Path
 from typing import Any
 from functools import wraps
 from datetime import timedelta
@@ -37,8 +39,42 @@ USED_IDS = "used_ids"
 ICONS = utils.load_icons()
 app = Flask(__name__)
 app.url_map.strict_slashes = False
-app.secret_key = config.app_key
+
+
+def get_secret_key() -> str:
+    # SECURITY: The default key "fixthis" is public (it's in the source), which
+    # lets anyone forge a session cookie like {"user_id": 1} and become admin.
+    # If no real key is configured, generate one and persist it to a local file.
+    key = (config.app_key or "").strip()
+
+    if key and (key != "fixthis"):
+        return key
+
+    path = Path(".secret_key")
+
+    if path.exists():
+        saved = path.read_text().strip()
+
+        if saved:
+            return saved
+
+    key = secrets.token_hex(32)
+    path.write_text(key)
+
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+    return key
+
+
+app.secret_key = get_secret_key()
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=config.session_days)
+
+# SECURITY: Basic cookie hardening (Lax blocks cross-site POSTs = basic CSRF protection)
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 
 # Enable all cross origin requests
@@ -200,6 +236,8 @@ def stay() -> tuple[str, int]:
 
 
 def fill_session(user: User) -> None:
+    # SECURITY: Start from a clean session on login (avoid carrying over old state)
+    session.clear()
     session["user_id"] = user.id
     session.permanent = True
 

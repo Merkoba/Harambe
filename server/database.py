@@ -596,7 +596,17 @@ def delete_normal_users() -> None:
     conn.close()
 
 
+MOD_USER_COLUMNS = {
+    col for col in schemas["users"] if col != "id" and not col.startswith("foreign")
+}
+
+
 def mod_user(ids: list[int], what: str, value: Any) -> None:
+    # SECURITY: `what` is interpolated into the SQL as a column name,
+    # so it must be validated against a whitelist of real columns.
+    if what not in MOD_USER_COLUMNS:
+        raise ValueError(f"Invalid user column: {what}")
+
     connection = get_conn()
     conn, c = connection.tuple()
     placeholders = ", ".join("?" for _ in ids)
@@ -617,7 +627,7 @@ def update_user_last_date(user_id: int) -> None:
 def get_random_post(ignore_ids: list[int]) -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
-    query = "select * from posts p join users u on p.user = u.id where p.id not in ({}) and u.lister = 1 and p.privacy = 'public' order by random() limit 1"
+    query = "select p.* from posts p join users u on p.user = u.id where p.id not in ({}) and u.lister = 1 and p.privacy = 'public' order by random() limit 1"
     placeholders = ", ".join("?" for _ in ignore_ids)
     c.execute(query.format(placeholders), ignore_ids)
     row = c.fetchone()
@@ -646,7 +656,7 @@ def get_random_post_by_ext(
         ignore_ids = [-1]
 
     ph_ignore = ", ".join("?" for _ in ignore_ids)
-    query = f"select * from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.ext in ({ph_exts}) and p.privacy = 'public'{no_mode_str}order by random() limit 1"
+    query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.ext in ({ph_exts}) and p.privacy = 'public'{no_mode_str}order by random() limit 1"
     params = ignore_ids + exts
     c.execute(query, params)
     row = c.fetchone()
@@ -691,7 +701,7 @@ def get_random_by_mtype(mtype: str, ignore_ids: list[int]) -> Post | None:
         ignore_ids = [-1]
 
     ph_ignore = ", ".join("?" for _ in ignore_ids)
-    query = f"select * from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.mtype = ? and p.privacy = 'public' order by random() limit 1"
+    query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.mtype = ? and p.privacy = 'public' order by random() limit 1"
     params = [*ignore_ids, mtype]
     c.execute(query, params)
     row = c.fetchone()
@@ -712,7 +722,7 @@ def get_next_post(post_id: int) -> Post | None:
         conn.close()
         return None
 
-    query = "select * from posts p join users u on p.user = u.id where u.lister = 1 and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
+    query = "select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
     c.execute(query, (post.date,))
     row = c.fetchone()
     conn.close()
@@ -739,7 +749,7 @@ def get_next_post_by_ext(
     else:
         no_mode_str = " "
 
-    query = f"select * from posts p join users u on p.user = u.id where u.lister = 1 and p.ext in ({{}}) and p.date < ? and p.privacy = 'public'{no_mode_str}order by p.date desc limit 1"
+    query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.ext in ({{}}) and p.date < ? and p.privacy = 'public'{no_mode_str}order by p.date desc limit 1"
     placeholders = ", ".join("?" for _ in exts)
     params = [*exts, post.date]
     c.execute(query.format(placeholders), params)
@@ -762,7 +772,7 @@ def get_next_post_by_mtype(post_id: int, mtype: str) -> Post | None:
         conn.close()
         return None
 
-    query = "select * from posts p join users u on p.user = u.id where u.lister = 1 and p.mtype = ? and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
+    query = "select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.mtype = ? and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
     c.execute(query, (mtype, post.date))
 
     row = c.fetchone()
@@ -1079,7 +1089,7 @@ def get_latest_post() -> Post | None:
     conn, c = connection.tuple()
 
     c.execute(
-        "select * from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 order by date desc limit 1"
+        "select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 order by date desc limit 1"
     )
 
     row = c.fetchone()
@@ -1102,7 +1112,7 @@ def get_latest_post_by_ext(exts: list[str], no_mode: bool = False) -> Post | Non
         no_mode_str = " "
 
     c.execute(
-        f"select * from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.ext in ({ph_exts}) {no_mode_str}order by date desc limit 1",
+        f"select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.ext in ({ph_exts}) {no_mode_str}order by date desc limit 1",
         exts,
     )
 
@@ -1119,7 +1129,7 @@ def get_latest_post_by_mtype(mtype: str) -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
 
-    query = "select * from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.mtype = ? and order by date desc limit 1"
+    query = "select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.mtype = ? order by date desc limit 1"
     c.execute(query, (mtype,))
 
     row = c.fetchone()
