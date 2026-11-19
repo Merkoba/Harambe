@@ -163,7 +163,7 @@
 
     {% if post.flash_embed %}
         <div id="flash_container" class="embed"></div>
-    {% elif post.pdf_embed %}
+    {% elif post.ext == "pdf" %}
         <div class="embed">
             <iframe id="pdf" src="/{{file_path}}/{{post.name}}/{{post.original_full}}"></iframe>
         </div>

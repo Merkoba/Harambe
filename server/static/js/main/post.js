@@ -618,6 +618,10 @@ App.start_editor = async () => {
     return
   }
 
+  if ([`doc`].includes(App.post.media_type)) {
+    return
+  }
+
   let scripts = [
     `/static/ace/ace.js`,
     `/static/ace/ext-modelist.js`,

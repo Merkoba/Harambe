@@ -160,7 +160,7 @@ audio_exts = ["mp3", "ogg", "flac", "wav"]
 video_exts = ["mp4", "webm"]
 flash_exts = ["swf"]
 zip_exts = ["zip"]
-doc_exts = ["pdf"]
+doc_exts = ["pdf", "epub"]
 talk_mtype = "mode/talk"
 
 
