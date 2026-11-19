@@ -433,7 +433,7 @@ a.link:hover,
     max-height: var(--max_height);
 }
 
-#pdf {
+#iframe {
     min-width: 100%;
     max-width: 100%;
     height: var(--max_media_height);
@@ -443,7 +443,7 @@ a.link:hover,
     object-position: left;
 }
 
-#pdf.max {
+#iframe.max {
     width: var(--max_width);
     height: var(--max_height);
     max-width: var(--max_width);

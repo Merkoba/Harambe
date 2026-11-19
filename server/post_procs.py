@@ -43,6 +43,10 @@ class Post:
         return mtype.startswith(("application/pdf", "application/epub"))
 
     @staticmethod
+    def is_pdf(mtype: str) -> bool:
+        return mtype.startswith(("application/pdf"))
+
+    @staticmethod
     def is_text(mtype: str) -> bool:
         return mtype.startswith("text/") or (mtype == "application/json")
 
@@ -147,7 +151,7 @@ class Post:
     video_embed: bool
     audio_embed: bool
     flash_embed: bool
-    pdf_embed: bool
+    iframe_embed: bool
     markdown_embed: bool
     zip_embed: bool
     last_reaction: str
@@ -251,7 +255,7 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
     video_embed = Post.is_video(mtype) and embed_size("video")
     audio_embed = Post.is_audio(mtype) and embed_size("audio")
     flash_embed = Post.is_flash(mtype) and embed_size("flash")
-    pdf_embed = Post.is_doc(mtype) and embed_size("pdf")
+    iframe_embed = Post.is_pdf(mtype) and embed_size("pdf")
     is_text = Post.is_text(mtype)
 
     if is_text:
@@ -322,7 +326,7 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
         video_embed,
         audio_embed,
         flash_embed,
-        pdf_embed,
+        iframe_embed,
         markdown_embed,
         zip_embed,
         last_reaction,

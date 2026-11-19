@@ -42,11 +42,11 @@
                 <div class="rowitem nowrap">
                     <div id="max" data-max_type="flash" class="button" title="Maximize the flash player">Max</div>
                 </div>
-            {% elif post.pdf_embed %}
+            {% elif post.iframe_embed %}
                 <div class="sep">|</div>
 
                 <div class="rowitem nowrap">
-                    <div id="max" data-max_type="pdf" class="button" title="Maximize the pdf document">Max</div>
+                    <div id="max" data-max_type="iframe" class="button" title="Maximize the iframe">Max</div>
                 </div>
             {% elif post.text %}
                 {% if post.youtube_id %}
@@ -163,9 +163,9 @@
 
     {% if post.flash_embed %}
         <div id="flash_container" class="embed"></div>
-    {% elif post.ext == "pdf" %}
+    {% elif post.iframe_embed %}
         <div class="embed">
-            <iframe id="pdf" src="/{{file_path}}/{{post.name}}/{{post.original_full}}"></iframe>
+            <iframe id="iframe" src="/{{file_path}}/{{post.name}}/{{post.original_full}}"></iframe>
         </div>
     {% elif post.text %}
         {% if post.has_url %}
