@@ -2,13 +2,11 @@
     --color_1: rgb(67 130 137);
     --border_color: #ddd;
     --button_border_radius: 5px;
-    color-scheme: dark;
 }
 
 body, html {
     font-size: var(--font_size);
     font-family: var(--font_family);
-    color-scheme: light;
 }
 
 .hidden {
