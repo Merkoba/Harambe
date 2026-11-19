@@ -69,6 +69,12 @@ def make_reaction(reaction: DbReaction, now: int) -> Reaction:
         uname = "Anon"
         listed = False
 
+    # SECURITY: The public reaction list showed reactions on *private* posts,
+    # which leaked the private post's name (= its URL). Only list reactions
+    # whose parent post is public.
+    if (not reaction.parent) or (reaction.parent.privacy != "public"):
+        listed = False
+
     media_type = "unknown"
     media_type_str = media_type
     sample_icon = config.media_icons["any"]

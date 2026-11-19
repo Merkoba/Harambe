@@ -346,6 +346,15 @@ def upload() -> Any:
         if (not config.web_uploads_enabled) or (not user.poster):
             return over()
 
+        # SECURITY: Reject oversized bodies before the form is parsed. Before,
+        # Werkzeug spooled the full upload to disk first and only afterwards
+        # check_user_max() rejected it (disk/bandwidth DoS). +2MB for form overhead.
+        max_mb = user.max_size if user.max_size > 0 else config.max_size_user
+        max_body = (max_mb * 1_000_000) + (config.max_pastebin_length * 4) + 2_000_000
+
+        if (request.content_length is None) or (request.content_length > max_body):
+            return "Upload too big", 413
+
         try:
             ok, ans = upload_procs.upload(request, user)
 
@@ -513,7 +522,7 @@ def post(name: str) -> Any:
 @payload_check()
 @limiter.limit(rate_limit(config.rate_limit))
 def refresh() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     post_id = data.get("post_id", None)
 
     if not post_id:
@@ -737,7 +746,7 @@ def get_sample(name: str) -> Any:
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_sample_2() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     name = data.get("name", "")
 
     if not name:
@@ -877,7 +886,7 @@ def admin(what: str) -> Any:
 @payload_check()
 @admin_required
 def delete_posts() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
     return post_procs.delete_posts(ids)
 
@@ -895,7 +904,7 @@ def delete_all_posts() -> Any:
 @payload_check()
 @login_required
 def delete_post() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     post_id = data.get("post_id", None)
     user = get_user()
 
@@ -910,7 +919,7 @@ def delete_post() -> Any:
 @payload_check()
 @login_required
 def edit_title() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
 
     if not ids:
@@ -930,7 +939,7 @@ def edit_title() -> Any:
 @payload_check(max_post=50148)
 @login_required
 def edit_description() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
 
     if not ids:
@@ -950,7 +959,7 @@ def edit_description() -> Any:
 @payload_check()
 @login_required
 def edit_filename() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
 
     if not ids:
@@ -970,7 +979,7 @@ def edit_filename() -> Any:
 @payload_check()
 @login_required
 def edit_privacy() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
 
     if not ids:
@@ -1284,7 +1293,7 @@ def edit_user(user_id: int = 0) -> Any:
 @payload_check()
 @admin_required
 def delete_users() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
 
     if not ids:
@@ -1316,7 +1325,7 @@ def mod_user() -> Any:
     if not user:
         return error_json
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
     what = data.get("what", None)
     value = data.get("value", None)
@@ -1352,7 +1361,7 @@ def add_reaction() -> Any:
     if not user:
         return error_json
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     post_id = int(data.get("post_id", 0))
     text = str(data.get("text", ""))
     return react_procs.add_reaction(post_id, text, user)
@@ -1363,7 +1372,7 @@ def add_reaction() -> Any:
 @payload_check()
 @admin_required
 def delete_reactions() -> Any:
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
     return react_procs.delete_reactions(ids)
 
@@ -1378,7 +1387,7 @@ def delete_reaction() -> Any:
     if not user:
         return error_json
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     id_ = data.get("id", None)
     return react_procs.delete_reaction(id_, user)
 
@@ -1393,7 +1402,7 @@ def edit_reaction() -> Any:
     if not user:
         return error_json
 
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     id_ = int(data.get("id", 0))
 
     if id_ <= 0:

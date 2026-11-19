@@ -795,10 +795,13 @@ def read_archive(
     filename: str,
     max_file_size: int = 10 * 1024 * 1024,
     max_total_size: int = 50 * 1024 * 1024,
+    max_entries: int = 10_000,
+    max_seconds: float = 10.0,
 ) -> list[tuple[str, bytes, int]] | None:
     lower_name = filename.lower()
 
-    if not any(lower_name.endswith(ext) for ext in archive_extensions):
+    # Compare lowercased on both sides (".tar.Z" / ".tZ" could never match before)
+    if not any(lower_name.endswith(ext.lower()) for ext in archive_extensions):
         return None
 
     try:
@@ -815,9 +818,22 @@ def read_archive(
 
         files_list: list[tuple[str, bytes, int]] = []
         total_bytes = 0
+        num_entries = 0
+        deadline = time.monotonic() + max_seconds
 
         with reader as archive:
             for entry in archive:
+                # Count *every* entry (dirs + skipped ones too). Before, skipped
+                # entries didn't count, so an archive with millions of oversized
+                # or empty-dir entries would loop (and decompress) forever.
+                num_entries += 1
+
+                if num_entries > max_entries:
+                    break
+
+                if time.monotonic() > deadline:
+                    break
+
                 if len(files_list) >= config.max_archive_files:
                     break
 
@@ -839,6 +855,7 @@ def read_archive(
                 try:
                     chunks = bytearray()
                     exceeded = False
+                    total_exceeded = False
 
                     for block in entry.get_blocks():
                         if len(chunks) + len(block) > max_file_size:
@@ -846,10 +863,20 @@ def read_archive(
                             break
 
                         if total_bytes + len(chunks) + len(block) > max_total_size:
-                            exceeded = True
+                            total_exceeded = True
+                            break
+
+                        # A single huge entry (e.g. highly compressed zeros)
+                        # can take a long time even under the byte caps
+                        if time.monotonic() > deadline:
+                            total_exceeded = True
                             break
 
                         chunks.extend(block)
+
+                    if total_exceeded:
+                        # Total budget is gone, no point in reading further entries
+                        break
 
                     if exceeded:
                         continue
