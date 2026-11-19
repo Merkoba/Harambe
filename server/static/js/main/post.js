@@ -833,7 +833,8 @@ App.start_markdown = async () => {
       if (marked.use) {
         marked.use({
           renderer: {
-            html: (html) => {
+            html: (token) => {
+              let html = typeof token === `string` ? token : token.text
               return App.safe_html(html)
             },
           },
