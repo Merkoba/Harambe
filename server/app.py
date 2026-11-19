@@ -888,6 +888,10 @@ def admin(what: str) -> Any:
 def delete_posts() -> Any:
     data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
+
+    if not ids:
+        return error_json
+
     return post_procs.delete_posts(ids)
 
 
@@ -906,6 +910,10 @@ def delete_all_posts() -> Any:
 def delete_post() -> Any:
     data = request.get_json(silent=True) or {}
     post_id = data.get("post_id", None)
+
+    if not post_id:
+        return error_json
+
     user = get_user()
 
     if not user:
@@ -985,13 +993,13 @@ def edit_privacy() -> Any:
     if not ids:
         return error_json
 
-    title = data.get("privacy", None)
+    privacy = data.get("privacy", "")
     user = get_user()
 
     if not user:
         return error_json
 
-    return post_procs.edit_post_privacy(ids, title, user=user)
+    return post_procs.edit_post_privacy(ids, privacy, user=user)
 
 
 # AUTH
@@ -1374,6 +1382,10 @@ def add_reaction() -> Any:
 def delete_reactions() -> Any:
     data = request.get_json(silent=True) or {}
     ids = data.get("ids", None)
+
+    if not ids:
+        return error_json
+
     return react_procs.delete_reactions(ids)
 
 
@@ -1389,6 +1401,10 @@ def delete_reaction() -> Any:
 
     data = request.get_json(silent=True) or {}
     id_ = data.get("id", None)
+
+    if not id_:
+        return error_json
+
     return react_procs.delete_reaction(id_, user)
 
 
