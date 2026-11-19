@@ -14,6 +14,18 @@ App.double_tap_delay = 300
 
 App.LETTERS = [`a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, `j`, `k`, `l`, `m`, `n`, `o`, `p`, `q`, `r`, `s`, `t`, `u`, `v`, `w`, `x`, `y`, `z`]
 
+App.media_types = [
+    "video",
+    "image",
+    "audio",
+    "text",
+    "pdf",
+    "talk",
+    "url",
+    "flash",
+    "zip",
+]
+
 App.startup = () => {
   App.get_storage()
   App.setup_keyboard()

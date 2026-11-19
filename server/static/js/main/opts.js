@@ -450,14 +450,10 @@ App.setup_next_buttons = () => {
   }
 
   make(`any`)
-  make(`video`)
-  make(`audio`)
-  make(`image`)
-  make(`text`)
-  make(`talk`)
-  make(`flash`)
-  make(`zip`)
-  make(`url`)
+
+  for (let m_type of App.media_types) {
+    make(m_type)
+  }
 }
 
 App.setup_random_opts = (show = false, parent = ``, name = `random`) => {
@@ -487,15 +483,10 @@ App.setup_random_opts = (show = false, parent = ``, name = `random`) => {
 
   App.make_opts(name, () => {
     make(`any`)
-    make(`video`)
-    make(`audio`)
-    make(`image`)
-    make(`text`)
-    make(`pdf`)
-    make(`talk`)
-    make(`flash`)
-    make(`zip`)
-    make(`url`)
+
+    for (let m_type of App.media_types) {
+      make(m_type)
+    }
   }, show, parent)
 }
 

@@ -96,6 +96,18 @@ def harden_file_response(response: Any) -> Any:
 # Enable all cross origin requests
 CORS(app)
 
+media_types = [
+    "video",
+    "image",
+    "audio",
+    "text",
+    "pdf",
+    "talk",
+    "url",
+    "flash",
+    "zip",
+]
+
 
 def limit_used_ids(used_ids: list[int]) -> list[int]:
     return used_ids[-MAX_USED_IDS:]
@@ -579,16 +591,7 @@ def next_post() -> Any:
 @payload_check()
 @reader_required
 def next_by_type(post_type: str) -> Any:
-    if post_type not in [
-        "video",
-        "image",
-        "audio",
-        "text",
-        "talk",
-        "url",
-        "flash",
-        "zip",
-    ]:
+    if post_type not in media_types:
         return over()
 
     def action() -> Post | None:
@@ -655,16 +658,7 @@ def random_post() -> Any:
 @payload_check()
 @reader_required
 def random_by_type(post_type: str) -> Any:
-    if post_type not in [
-        "video",
-        "image",
-        "audio",
-        "text",
-        "talk",
-        "url",
-        "flash",
-        "zip",
-    ]:
+    if post_type not in media_types:
         return over()
 
     def action() -> Any:
@@ -1208,16 +1202,7 @@ def fresh_post() -> Any:
 @payload_check()
 @reader_required
 def fresh_by_type(post_type: str) -> Any:
-    if post_type not in [
-        "video",
-        "image",
-        "audio",
-        "text",
-        "talk",
-        "url",
-        "flash",
-        "zip",
-    ]:
+    if post_type not in media_types:
         return over()
 
     def action() -> Post | None:

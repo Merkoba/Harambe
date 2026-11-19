@@ -160,6 +160,7 @@ audio_exts = ["mp3", "ogg", "flac", "wav"]
 video_exts = ["mp4", "webm"]
 flash_exts = ["swf"]
 zip_exts = ["zip"]
+pdf_exts = ["pdf"]
 talk_mtype = "mode/talk"
 
 
@@ -813,6 +814,16 @@ def get_random_text_post(ignore_ids: list[int]) -> Post | None:
     )
 
 
+def get_random_pdf_post(ignore_ids: list[int]) -> Post | None:
+    exts = pdf_exts
+
+    return get_random_post_by_ext(
+        exts,
+        ignore_ids,
+        no_mode=True,
+    )
+
+
 def get_random_talk_post(ignore_ids: list[int]) -> Post | None:
     return get_random_by_mtype(talk_mtype, ignore_ids)
 
@@ -851,6 +862,11 @@ def get_next_text_post(post_id: int) -> Post | None:
     return get_next_post_by_ext(post_id, exts, no_mode=True)
 
 
+def get_next_pdf_post(post_id: int) -> Post | None:
+    exts = pdf_exts
+    return get_next_post_by_ext(post_id, exts, no_mode=True)
+
+
 def get_next_talk_post(post_id: int) -> Post | None:
     return get_next_post_by_mtype(post_id, talk_mtype)
 
@@ -886,6 +902,11 @@ def get_latest_image_post() -> Post | None:
 
 def get_latest_text_post() -> Post | None:
     exts = text_exts
+    return get_latest_post_by_ext(exts, no_mode=True)
+
+
+def get_latest_pdf_post() -> Post | None:
+    exts = pdf_exts
     return get_latest_post_by_ext(exts, no_mode=True)
 
 
