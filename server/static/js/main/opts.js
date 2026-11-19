@@ -552,7 +552,6 @@ App.setup_link_opts = (show = false, parent = ``) => {
     for (let [i, link] of App.links.entries()) {
       let item = DOM.create(`div`, `aero_button`, `${name}_opts_${i}`)
       item.textContent = link.name
-      item.title = link.url
       c.appendChild(item)
 
       App.bind_button({
@@ -564,6 +563,7 @@ App.setup_link_opts = (show = false, parent = ``) => {
           App.open_tab(link.url)
         },
         icon: link.icon,
+        title: link.url
       })
     }
   }, show, parent)
