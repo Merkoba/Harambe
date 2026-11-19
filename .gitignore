@@ -28,3 +28,4 @@ database.json
 debug.log
 *.sqlite3
 server/.secret_key
+custom_favicon.png
