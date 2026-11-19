@@ -250,15 +250,8 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
     image_embed = Post.is_image(mtype) and embed_size("image")
     video_embed = Post.is_video(mtype) and embed_size("video")
     audio_embed = Post.is_audio(mtype) and embed_size("audio")
-
-    flash_embed = (
-        Post.is_flash(mtype) and embed_size("flash")
-    )
-
-    pdf_embed = (
-        Post.is_doc(mtype) and embed_size("pdf")
-    )
-
+    flash_embed = Post.is_flash(mtype) and embed_size("flash")
+    pdf_embed = Post.is_doc(mtype) and embed_size("pdf")
     is_text = Post.is_text(mtype)
 
     if is_text:
