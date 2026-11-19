@@ -646,9 +646,39 @@ def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
     return None
 
 
+def is_public_url(url: str) -> bool:
+    # SECURITY: Block SSRF. Without this, posting a URL like
+    # http://127.0.0.1:xxxx/ or http://169.254.169.254/ made the server fetch
+    # internal services and leak their <title>/description into a public post.
+    import socket
+    import ipaddress
+
+    try:
+        parsed = urllib.parse.urlparse(url)
+
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+
+        infos = socket.getaddrinfo(parsed.hostname, parsed.port or None)
+
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+
+            if not ip.is_global:
+                return False
+
+        return True
+    except Exception:
+        return False
+
+
 def get_url_info(url: str) -> tuple[str, str] | None:
     try:
-        response = requests.get(url, timeout=5)
+        if not is_public_url(url):
+            return None
+
+        # Redirects disabled so a public URL can't bounce to an internal one
+        response = requests.get(url, timeout=5, allow_redirects=False)
 
         if response.status_code == 200:
             title = ""

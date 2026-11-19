@@ -76,6 +76,22 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=config.session_days)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
+# SECURITY: Flask only auto-escapes .html/.htm/.xml/.svg templates.
+# All templates here are .jinja, so {{post.title}}, {{item.description}}, etc.
+# were rendered raw -> stored XSS from any user-controlled text. Force autoescape.
+app.jinja_env.autoescape = True
+
+
+def harden_file_response(response: Any) -> Any:
+    # SECURITY: User-uploaded files are served from the same origin as the app.
+    # An uploaded .html/.svg would otherwise run JS with the victim's session
+    # (e.g. an admin opening the link). "sandbox" gives the document an opaque
+    # origin so scripts can't touch cookies or call the API; nosniff stops the
+    # browser from guessing an HTML type for e.g. a .txt file.
+    response.headers["Content-Security-Policy"] = "sandbox"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
 
 # Enable all cross origin requests
 CORS(app)
@@ -323,6 +339,11 @@ def upload() -> Any:
 
     if request.method == "POST":
         if not user:
+            return over()
+
+        # SECURITY: These were only used to hide the upload form in the UI,
+        # the POST itself was never blocked.
+        if (not config.web_uploads_enabled) or (not user.poster):
             return over()
 
         try:
@@ -687,8 +708,8 @@ def get_file(name: str, original: str | None = None) -> Any:
 
     rootdir = utils.files_dir()
 
-    return send_file(
-        rootdir / post.full, download_name=original, max_age=config.max_age
+    return harden_file_response(
+        send_file(rootdir / post.full, download_name=original, max_age=config.max_age)
     )
 
 
@@ -709,7 +730,7 @@ def get_sample(name: str) -> Any:
         return over()
 
     rootdir = utils.samples_dir()
-    return send_file(rootdir / file, max_age=config.max_age)
+    return harden_file_response(send_file(rootdir / file, max_age=config.max_age))
 
 
 @app.route("/get_sample", methods=["POST"])

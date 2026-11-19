@@ -109,6 +109,13 @@ def add_reaction(post_id: int, text: str, user: User) -> tuple[str, int]:
     if not post_id:
         return utils.bad("Missing values")
 
+    # SECURITY: These were only checked in the UI (can_react), not on the endpoint
+    if (not config.reactions_enabled) or (not user.reacter):
+        return utils.bad("You can't react")
+
+    if database.get_reaction_count(post_id) >= config.post_reaction_limit:
+        return utils.bad("Reaction limit reached")
+
     text = text.strip()
     text = utils.remove_multiple_lines(text)
 

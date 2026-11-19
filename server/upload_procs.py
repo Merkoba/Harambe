@@ -212,6 +212,10 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     if not user:
         return error("No user")
 
+    # SECURITY: Enforce the "poster" permission server-side (also covers API uploads)
+    if not user.poster:
+        return error("You are not allowed to upload")
+
     u_ok, u_msg = user_procs.check_user_limit(user)
 
     if not u_ok:
