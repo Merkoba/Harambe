@@ -11,6 +11,9 @@ body, html {
     background-repeat: no-repeat;
     height: 100%;
     width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 #form {
@@ -19,6 +22,7 @@ body, html {
     gap: 0.5rem;
     padding: 0.8rem;
     width: 16rem;
+    background-color: rgba(94, 116, 150, 0.9);
 }
 
 input[type="text"], input[type="password"] {
