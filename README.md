@@ -1,66 +1,99 @@
 ![](screenshot.jpg)
 
-This is a simple file uploader that is configurable and has an admin page.
+A configurable, self-hosted file uploader and media-sharing platform built with Python (Flask) and vanilla JavaScript.
 
-It's made entirely in python using flask.
+It supports embedding images, video, audio, text/code/Markdown, PDFs, Flash (via Ruffle), archives, YouTube links, and text-only talk posts, with an admin panel, reactions, samples, media conversions, and customizable themes.
 
-It supports embedding media (images, video, audio, text/code/markdown, flash, zips).
+See more screenshots [here](docs/main.md).
 
 ---
 
-See screenshots of it ![here](docs/main.md)
+## Features
+
+- **Rich Media Embeds**: Images, video, audio, syntax-highlighted text/code (Ace), Markdown, PDFs, Flash (Ruffle), archives (`.zip`, `.tar.*`, `.7z`, `.rar`, etc.), and YouTube videos.
+- **Multiple Post Modes**: Single files, multi-file zip bundles, Pastebin (multiple text files), URL/bookmark posts (with automatic metadata & YouTube thumbnail fetching), and text-only Talk posts.
+- **Browsing & Discovery**: Searchable/sortable post and reaction lists (`/list/posts`, `/list/reactions`), `/fresh`, `/random`, and `/next` navigation filterable by media type, plus sample previews and random overview rolls.
+- **Reactions**: Emoji/icon and text reactions on posts with live auto-refresh.
+- **Magic Conversions**: Optional server-side `ffmpeg` conversions (image to JPG, audio to MP3, video to MP4, audio album merging, image+audio to MP4, and multi-image GIF creation).
+- **Media Commands**: In-browser playback effects for audio/video (speed, pitch, reverb, bass/treble, fade, jump, rewind, auto-play) and rotation for images.
+- **User System & Admin Panel**: Role-based permissions, self-registration with optional invite code and CAPTCHA, per-user upload limits and rate limits, and admin management for posts, users, and reactions.
+- **Privacy & Storage Controls**: Public/unlisted posts, SHA-256 deduplication, hotlink control, metadata stripping (`exiftool`), and automatic cleanup when post count or storage limits are reached.
+- **Hot-Reloadable Config & Themes**: Edit `server/config.toml` without restarting the server, and choose from 16 built-in themes.
+
+---
+
+## Requirements
+
+- **Python 3.11+**
+- **Redis** (required for rate limiting and registration CAPTCHAs)
+- **libarchive** (system library required by `libarchive-c` to inspect archives)
+- **ffmpeg** and **ffprobe** (required for sample generation and Magic conversions)
+- **exiftool** *(optional)* — required for stripping file metadata (`perl-image-exiftool` / `libimage-exiftool-perl`)
+
+> Nix users can enter a dev shell with all Python and system dependencies using `nix develop` (see [flake.nix](flake.nix)).
 
 ---
 
 ## Installation
 
-Pick a location and clone this repo.
+1. Clone the repository and enter the `server` directory:
 
-This can be done with `git clone --depth=1 https://github.com/Merkoba/Harambe harambe`.
+   ```bash
+   git clone --depth=1 https://github.com/Merkoba/Harambe harambe
+   cd harambe/server
+   ```
 
-Go inside the new dir, then go inside `server`.
+2. Create a virtual environment and install the Python dependencies:
 
-This can be done with `cd harambe/server`.
+   ```bash
+   python3 -m venv venv
+   venv/bin/pip install -r requirements.txt
+   ```
 
-Make a `virtual env`.
+3. Make sure **Redis** is installed and running (default port `6379`).
 
-This can be done with `python -m venv venv`.
+4. Create `server/config.toml` (an empty file is fine to start with defaults; see [Configuration](#config)):
 
-Install the requirements.
+   ```bash
+   touch config.toml
+   ```
 
-This can be done with `venv/bin/pip install -r requirements.txt`.
+5. Initialize the SQLite database and create the first admin user:
 
-Run `venv/bin/python schema.py` to prepare the database.
+   ```bash
+   venv/bin/python schema.py
+   venv/bin/python add_admin.py username password
+   ```
 
-Run `venv/bin/python add_admin.py username password` to add yourself as the first admin.
+6. Test locally in development mode:
 
-Read [this](#config) to see how to configure it.
+   ```bash
+   venv/bin/python -m flask run --debug --port 4040
+   ```
 
-Test that it runs locally in `dev` mode.
+### Production (systemd + Apache)
 
-This can be done with `venv/bin/python -m flask run --debug --port 4040`.
+Example `systemd` service using `gunicorn`:
 
-To run in `production` with `gunicorn` use this this `systemd service`:
-
-```
+```ini
 [Unit]
 Description=Gunicorn instance to serve harambe
-After=network.target
+After=network.target redis.service
 
 [Service]
 User=someuser
 Group=www-data
 WorkingDirectory=/home/someuser/harambe/server
-ExecStart=/home/someuser/harambe/server/venv/bin/python -m gunicorn -w 4 "app:app" --bind 0.0.0.0:4040 --timeout 600 --keep-alive 5 --error-logfile /home/me/error_harambe.log
+ExecStart=/home/someuser/harambe/server/venv/bin/python -m gunicorn -w 4 "app:app" --bind 0.0.0.0:4040 --timeout 600 --keep-alive 5 --error-logfile /home/someuser/error_harambe.log
 TimeoutStopSec=3
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-In apache conf:
+Example Apache reverse proxy configuration:
 
-```
+```apache
 ProxyPreserveHost On
 ProxyPass / http://localhost:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
 ProxyPassReverse / http://localhost:4040/
@@ -69,285 +102,206 @@ LimitRequestBody 522144000
 
 ---
 
-## Config <a name="config"></a>
+## Configuration <a name="config"></a>
 
-Configs are set in `server/config.toml` which you must create.
+Settings are configured in `server/config.toml`, which must exist before starting the server. Check [server/config.py](server/config.py) for all available options and their default values.
 
-You can check the default values in [config.py](server/config.py) and redefine what you need.
-
-The `toml` format looks like:
+Example `server/config.toml`:
 
 ```toml
 files_dir = "/mnt/drive/harambe"
-
-uppercase_ids = false
-
+samples_dir = "/mnt/drive/harambe_samples"
+uppercase_names = false
 post_reaction_limit = 250
+max_storage = 50
 ```
 
-The config file is automatically reloaded when the file is modified.
+Changes to `server/config.toml` are automatically reloaded at runtime using `watchdog`, so most settings take effect without restarting the server.
 
-This is done by using the `watchdog` library.
+A few startup-only settings require a server restart to take effect:
+- `app_key` (if left unset or `"fixthis"`, a random secret key is automatically generated and saved to `server/.secret_key`)
+- `redis_port`
+- `session_days`
+- `file_path`
+- `api_upload_endpoint`
 
-So there's no need to restart the server on config changes.
-
-There are some exceptions like `app_key` which can't be changed at runtime.
-
----
-
-## Admin
-
-There are admin pages to view and delete files and users.
-
-Admins can create more users, but you need to create the first admin.
-
-You can do it with `venv/bin/python add_admin.py username password`.
+Notable options include storage and retention caps (`max_posts`, `max_storage`), deduplication (`allow_same_hash`, `allow_same_value`, `allow_same_talk`), hotlink protection (`allow_hotlinks`), registration controls (`register_enabled`, `register_code`, `captcha_enabled`), and YouTube metadata fetching (`youtube_key`, `fetch_youtube`).
 
 ---
 
-## Users
+## Admin & Users
 
-Users can be added by admins in the admin page.
+Admins have access to management pages for posts (`/admin/posts`), users (`/admin/users`), and reactions (`/admin/reactions`).
 
-`username` is the main id of the user, it can't change.
+Create the first admin from the command line:
 
-`password` password used to authenticate.
-
-`name` is the public name to be displayed in posts.
-
-If `name` is empty, no name will be displayed.
-
-`admin` defines if a user has admin rights or not.
-
-`rpm` the amount of requests per minute it can do.
-
-`max_size` is the max file size permitted to that user.
-
-If `max_size` is set to 0, it will use the default max file size config.
-
-If `reader` is true, the user can view the file list page.
-
-If `lister` is true, the users's post get to be listed.
-
-If `reacter` is true, the users can react to posts.
-
-If `mage` is true, the user can perform magic actions.
-
-`mark` is a string that is appended to urls on uploads from that user.
-
-For example: `site.com/01jkxsxp4k_wlk` instead of `site.com/01jkxsxp4k`.
-
-It could be useful to keep track of who uploaded who based on urls and file names.
-
-If empty, it won't use a mark.
-
----
-
-## Links
-
-Links can be shown in the main page if you create them in the config:
-
-```toml
-[[links]]
-name = "About"
-url = "/page/about"
-
-[[links]]
-name = "Recipes"
-url = "/page/recipes"
-target = "_blank"
+```bash
+venv/bin/python add_admin.py username password
 ```
 
-`target` is optional. `_blank` means to open them in a new tab.
+Additional users can be created by admins in the admin panel, or self-registered at `/register` when `register_enabled = true` (optionally gated by `register_code` and a Redis-backed image CAPTCHA).
+
+### User Fields & Permissions
+
+| Field | Description |
+| --- | --- |
+| `username` | Unique login identifier (cannot be changed). |
+| `password` | Password used to authenticate. |
+| `name` | Public display name shown on posts and reactions. If empty, no name is displayed. |
+| `admin` | Grants access to admin pages and moderation actions. |
+| `rpm` | Upload requests per minute allowed for this user (`0` uses the global `requests_per_minute`). |
+| `max_size` | Maximum upload size in MB for this user (`0` uses `max_size_user`). |
+| `reader` | Allows viewing the post/reaction lists and browsing endpoints (`/list`, `/fresh`, `/random`, `/next`). |
+| `poster` | Allows uploading files and creating posts (via both web UI and API). |
+| `lister` | Allows the user's `public` posts to appear in public lists and random/next/fresh rolls. |
+| `reacter` | Allows reacting to posts. |
+| `mage` | Allows using Magic conversion actions. |
+| `mark` | Optional suffix appended to post names uploaded by this user (e.g., `site.com/post/01jkxsxp4k_wlk` instead of `site.com/post/01jkxsxp4k`). Useful for identifying uploaders from URLs/filenames. |
 
 ---
 
-## Assets
+## Post Types & Uploading
 
-There is a directory called `assets` inside `static`.
-
-This directoy is not version controlled so you can add anything you want.
-
-You can use this to host html pages which you can link in the main page.
-
-Just make sure to not delete the `.gitignore` file that is inside.
+- **Single & Multiple Files**: Each post holds one file. Uploading multiple files at once automatically bundles them into a `.zip` archive (unless a multi-file Magic spell is applied). Uploaded archives (`.zip`, `.tar.*`, `.7z`, `.rar`, etc.) are inspected using `libarchive` so their contents can be previewed.
+- **Pastebin**: The web interface includes a Pastebin widget to paste text directly (multiple pastes per upload are supported). Specifying a filename with an extension enables syntax highlighting.
+- **URL Posts**: Entering a URL as the post title creates a URL/bookmark post. When enabled (`fetch_url`, `fetch_youtube`), Harambe fetches the page title/description — or YouTube title, description, and thumbnail (with an optional `youtube_key`) — and embeds YouTube videos directly.
+- **Talk Posts**: Submitting a title and description without any files creates a text-only discussion post.
+- **Privacy & Editing**: Posts can be set to `public` or `private` (unlisted). Optionally, private post URLs can be tagged with a query parameter (`mark_private_posts`). Uploaders (when `allow_edit = true`) and admins can edit a post's title, description, filename, and privacy, or delete it.
 
 ---
 
-## Database
+## Browsing, Reactions & Media Commands
 
-There is an `sqlite3` database that holds some data about the files.
+### Browsing & Discovery
+- `/list/posts` and `/list/reactions` — searchable, sortable, filterable lists with sample previews.
+- `/fresh`, `/random`, and `/next` — jump to the latest, a random, or the next post. All three accept an optional media type filter (e.g., `/random/video`, `/fresh/image`, `/next/audio`).
+- **Overview Rolls** (`/get_overview`) — displays a grid of random post samples by media type when `show_overview = true`.
 
-This includes the creation date, the title, and views.
+### Reactions
+Users with the `reacter` permission can add icon/emoji or text reactions to posts. Post pages periodically refresh to show new reactions (`post_refresh_interval`, `post_refresh_times`), and users/admins can edit or delete reactions.
 
-This is located in `server/database.sqlite3`.
-
-To create and update the database run `schema.py`.
-
----
-
-## Script
-
-There is [this script](upload.rb) which you can use to upload if you are a user.
-
-Just change `url`, `username`, and `password`, and you might also need to change `endpoint`.
-
-Optional flag `--prompt` triggers a `zenity` prompt for the title.
-
-Optional flag `--zip` makes a zip file on the server.
-
-Optional flag `--private` will make an unlisted post.
-
-Optional flag `--image-magic` to perform image magic if possible.
-
-Optional flag `--audio-magic` to perform audio magic if possible.
-
-Optional flag `--video-magic` to perform video magic if possible.
-
-Optional flag `--album-magic` to perform album magic if possible.
-
-Optional flag `--gif-magic` to perform gif magic if possible.
-
----
-
-## Zip Archives
-
-Multiple files can be uploaded at the same time.
-
-When multiple files are uploaded, a zip archive is created as the file.
-
-As each post contains only one file.
-
-The web interface makes it easy to pick multiple files quickly.
+### Media Commands
+Posts with embedded media include a `Cmd` button at the top:
+- **Video & Audio**: Jump (random timestamp), Rewind, Speed, Pitch, Reverb, Bass boost/cut, Treble boost/cut, Fade in/out, and Auto-play.
+- **Images**: Rotate clockwise and counterclockwise.
 
 ---
 
 ## Samples
 
-Samples are used to quickly check what a post is about in lists like `/list/posts`.
+Samples provide quick previews in lists like `/list/posts` and overview rolls:
+- **Video**: Extracts a frame (from the midpoint by default) as a `.jpg`.
+- **Image / GIF**: Generates a resized `.jpg` (first frame for GIFs).
+- **Audio**: Creates a 10-second `.mp3` clip.
+- **Text**: Saves the first portion of the file (controlled by `sample_text_bytes`).
+- **Archives**: Creates a text listing of contained filenames and sizes.
+- **URL & Talk Posts**: Uses the fetched YouTube thumbnail or text summary (URL/title/description).
 
-When a video is uploaded, 1 frame is extracted as the the sample.
+Clicking a sample icon opens a floating preview popup in the top-right corner. You can navigate previous/next samples with the arrow buttons or keyboard arrow keys, and click the title to open the post.
 
-If it's an image, a lite version is used as the sample.
+To generate missing samples for existing posts, run:
 
-If it's an audio file, a 10 second clip is created as the sample.
-
-If it's a text file, a portion of the file is created as the sample.
-
-If it's a zip archive, a text file with its file names is created as the sample.
-
-There are various configurations for sample creation.
-
-When a sample icon is clicked, it shows a popup window in the top right.
-
-It supports moving to prev or next samples using arrow buttons, or keyboard arrows.
-
-It has a title with the file name, which when clicked opens the post.
+```bash
+venv/bin/python genthumbs.py
+```
 
 ---
 
 ## Magic
 
-Harambe knows some magic spells that convert or create files.
+Harambe includes server-side `ffmpeg` conversion actions ("spells"). In the web interface, users with the `mage` permission are prompted when their selected files match a spell. Conversions run via `ffmpeg` and can be slow on large files without fast hardware.
 
-To use these, a user must have the `mage` permission.
+File types ignored by single-file spells can be customized via `magic_image_ignore`, `magic_audio_ignore`, and `magic_video_ignore` in `config.toml`.
 
-On the web interface, if the file combination matches, the user is asked if they want to apply the magic action, which is basically `ffmpeg` and it can take a long time to complete, unless you have nice `gpu` support for it.
+### Image Magic
+Converts a single image to `.jpg`. Ignores `jpeg`/`jpg` and `gif` by default.
 
----
+### Audio Magic
+Converts a single audio file to `.mp3`. Ignores `mp3`, `ogg`, and `opus` by default.
 
-The current spells are:
+### Video Magic
+Converts a single video file to `.mp4` (`libx264` + `libmp3lame`). Ignores `mp4` and `webm` by default.
 
-## Image Magic
+### Album Magic
+Concatenates multiple audio files into a single `.mp3`.
 
-Convert images to `jpg`.
+### Visual Magic
+Combines one image and one or more audio files into an `.mp4` video.
 
-Triggers when a single image is going to be uploaded.
-
-Ignores `jpg` and `gif`.
-
-## Audio Magic
-
-Convert audio to `mp3`.
-
-Triggers when a single audio is going to be uploaded.
-
-Ignores `mp3`, `ogg`, and `opus`.
-
-## Video Magic
-
-Convert video to `mp4`.
-
-Triggers when a single video is going to be uploaded.
-
-Ignores `mp4` and `webm`.
-
-## Album Magic
-
-Join multiple audio files into an `mp3`.
-
-Triggers when multiple audio files are going to be uploaded.
-
-## Visual Magic
-
-Join an image and one or more audio files into an `mp4`.
-
-Triggers when an image and one or more audio files are going to be uploaded.
-
-## Gif Magic
-
-Join multiple images into a `gif`.
-
-Triggers when multiple images are going to be uploaded.
-
-Ignores `gif`.
-
----
-
-## Pastebin
-
-There is a widget in the web interface to create text files.
-
-User can specify filename with extension which aids on syntax highlighting.
-
-There's a textarea to paste text quicky.
-
-The uploader script accepts `--pastebin some text` and `--pastebin-filename file.py`.
+### Gif Magic
+Combines multiple non-GIF images into an animated `.gif`.
 
 ---
 
 ## Metadata
 
-Install `exiftool` in your system to allow metadata removal to work.
+When `remove_metadata = true` (enabled by default), Harambe uses `exiftool` to strip metadata from uploaded files while preserving `orientation` and `rotation`.
 
-The package is usually called `perl-image-exiftool` or `libimage-exiftool-perl`.
-
-This strips all metadata from files except `rotation`.
+Install `exiftool` on your system (`perl-image-exiftool` on Arch/Fedora, `libimage-exiftool-perl` on Debian/Ubuntu) for this to work.
 
 ---
 
-## Themes
+## Themes, Links & Custom Assets
 
-There are multiple color themes to choose from.
+### Themes
+Harambe ships with multiple color themes in [server/themes/](server/themes/). Set the default theme with `theme = "blossom"` in `server/config.toml`. Users can also switch their own theme from the UI menu.
 
-To change it, change the `theme` config.
+### Links
+Custom links shown in the main page/menu can be defined in `server/config.toml`:
 
-To see all the defined themes check the [themes directory](server/themes/).
+```toml
+[[links]]
+name = "About"
+url = "/static/pages/about.html"
+icon = "📚"
 
-Users can change their own theme using the menu.
+[[links]]
+name = "Recipes"
+url = "/static/pages/recipes.html"
+icon = "👽"
+target = "_blank"
+```
+
+`icon` and `target` are optional (`target = "_blank"` opens in a new tab).
+
+### Static Assets & Pages
+You can place custom HTML pages or static files in `server/static/assets/` or `server/static/pages/` and link to them from `[[links]]`. Keep the `.gitkeep` files inside them intact.
 
 ---
 
-## Commands
+## Database
 
-There are some commands for media under the `Cmd` button at the top.
+Harambe uses an SQLite database at `server/database.sqlite3` with three tables: `posts`, `users`, and `reactions`.
 
-For videos these include speed and pitch changes, reverb, bass/treble boost/cut, and fade in/out.
+Run `venv/bin/python schema.py` to initialize the database or migrate schema updates after pulling new changes.
 
-For images there are commands to rotate clockwise and counterclockwise.
+---
+
+## Upload Script
+
+[upload.rb](upload.rb) is a Ruby CLI script for uploading files or pastebins via the API endpoint (and includes a commented KDE Dolphin service menu `.desktop` entry at the top).
+
+Edit `url`, `username`, `password`, and `endpoint` (matching `api_upload_endpoint` in `config.toml`) at the top of the script.
+
+**Script dependencies**: Ruby, the `mime-types` gem (`gem install mime-types`), `zenity` (for `--prompt`), and `xclip` (Xorg) or `wl-copy` (Wayland) for copying the resulting post URL to the clipboard.
+
+### Options
+
+| Flag | Description |
+| --- | --- |
+| `--prompt` | Opens `zenity` dialogs to enter a title and description. |
+| `--zip` | Compresses uploaded file(s) into a zip archive on the server. |
+| `--private` | Creates a private (unlisted) post. |
+| `--image-magic` | Applies Image Magic if applicable. |
+| `--audio-magic` | Applies Audio Magic if applicable. |
+| `--video-magic` | Applies Video Magic if applicable. |
+| `--album-magic` | Applies Album Magic (or Visual Magic when uploading 1 image + audio). |
+| `--gif-magic` | Applies Gif Magic if applicable. |
+| `--pastebin TEXT` | Creates a text file from `TEXT` (can be repeated). |
+| `--pastebin-filename NAME` | Sets the filename for the corresponding `--pastebin` entry. |
 
 ---
 
 ## Also
 
-The cool reaction icons was an idea by `fourdrey`.
+The reaction icons were an idea by `fourdrey`.
