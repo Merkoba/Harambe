@@ -101,7 +101,7 @@ media_types = [
     "image",
     "audio",
     "text",
-    "pdf",
+    "doc",
     "talk",
     "url",
     "flash",

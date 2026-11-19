@@ -207,8 +207,8 @@ def fill_media_icons(config: Config) -> None:
     # Sample icon for flash
     config.media_icons["flash"] = "💥"
 
-    # Sample icon for pdf
-    config.media_icons["pdf"] = "📑"
+    # Sample icon for doc
+    config.media_icons["doc"] = "📑"
 
     # Sample icon for talk
     config.media_icons["talk"] = "💬"

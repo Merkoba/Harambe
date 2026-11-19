@@ -84,8 +84,8 @@ class Post:
             media_type = "flash"
             sample_icon = config.media_icons["flash"]
         elif Post.is_pdf(mtype):
-            media_type = "pdf"
-            sample_icon = config.media_icons["pdf"]
+            media_type = "doc"
+            sample_icon = config.media_icons["doc"]
         elif Post.is_talk(mtype):
             media_type = "talk"
             sample_icon = config.media_icons["talk"]

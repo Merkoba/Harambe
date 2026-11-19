@@ -154,13 +154,13 @@ class Connection:
 
 
 db_path = "database.sqlite3"
-text_exts = ["txt", "md", "pdf"]
+text_exts = ["txt", "md"]
 image_exts = ["jpg", "jpeg", "png", "gif", "webp"]
 audio_exts = ["mp3", "ogg", "flac", "wav"]
 video_exts = ["mp4", "webm"]
 flash_exts = ["swf"]
 zip_exts = ["zip"]
-pdf_exts = ["pdf"]
+doc_exts = ["pdf"]
 talk_mtype = "mode/talk"
 
 
@@ -814,8 +814,8 @@ def get_random_text_post(ignore_ids: list[int]) -> Post | None:
     )
 
 
-def get_random_pdf_post(ignore_ids: list[int]) -> Post | None:
-    exts = pdf_exts
+def get_random_doc_post(ignore_ids: list[int]) -> Post | None:
+    exts = doc_exts
 
     return get_random_post_by_ext(
         exts,
@@ -862,8 +862,8 @@ def get_next_text_post(post_id: int) -> Post | None:
     return get_next_post_by_ext(post_id, exts, no_mode=True)
 
 
-def get_next_pdf_post(post_id: int) -> Post | None:
-    exts = pdf_exts
+def get_next_doc_post(post_id: int) -> Post | None:
+    exts = doc_exts
     return get_next_post_by_ext(post_id, exts, no_mode=True)
 
 
@@ -905,8 +905,8 @@ def get_latest_text_post() -> Post | None:
     return get_latest_post_by_ext(exts, no_mode=True)
 
 
-def get_latest_pdf_post() -> Post | None:
-    exts = pdf_exts
+def get_latest_doc_post() -> Post | None:
+    exts = doc_exts
     return get_latest_post_by_ext(exts, no_mode=True)
 
 
