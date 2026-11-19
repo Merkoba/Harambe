@@ -25,7 +25,12 @@ set -euo pipefail
 
 # 1. Configuration & Target File
 # ------------------------------------------------------------------------------
-TARGET_FILE="${1:-./marked.js}"
+if [[ -n "${1:-}" ]]; then
+  TARGET_FILE="$1"
+else
+  TARGET_FILE=$(find ./static/js/libs -maxdepth 2 -type f -name 'marked*.js' 2>/dev/null | head -n 1 || true)
+  TARGET_FILE="${TARGET_FILE:-./static/js/libs/marked.js}"
+fi
 NPM_REGISTRY_URL="https://registry.npmjs.org/marked/latest"
 TEMP_DIR="$(mktemp -d -t marked-update-XXXXXX)"
 

@@ -1464,6 +1464,10 @@ App.render_random_overview = (items = []) => {
 }
 
 App.load_random_overview = async (media_type) => {
+  if (!App.show_overview) {
+    return
+  }
+
   if (!media_type) {
     if (App.post) {
       media_type = App.post.media_type
@@ -1813,11 +1817,11 @@ App.text_selected = () => {
 }
 
 App.setup_overview = () => {
-  if (App.overview_done) {
+  if (App.overview_done || !App.show_overview) {
     return
   }
 
-  for (let btn of DOM.els(`.random_button`, `#random_main`)) {
+  for (let btn of DOM.els(`.roll_button`, `#random_main`)) {
     let media_type = btn.id.split(`_`).at(-1)
     let what
 

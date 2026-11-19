@@ -490,6 +490,9 @@ class Config:
         # Show Links in the main menu
         self.show_links = True
 
+        # Enable the random overview for rolls
+        self.show_overview = True
+
     # --- Methods ---
 
     def get_max_storage(self) -> int:

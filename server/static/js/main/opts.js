@@ -436,7 +436,7 @@ App.setup_list_opts = (show = false, parent = ``) => {
 
 App.setup_next_buttons = () => {
   function make(type) {
-    let el = DOM.el(`#next_btn_${type}`)
+    let el = DOM.el(`#random_next_${type}`)
     let label = type
 
     if (type === `any`) {

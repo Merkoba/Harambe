@@ -327,6 +327,7 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         "max_title_length": config.max_title_length,
         "show_links": config.show_links,
         "favicon": favicon,
+        "show_overview": config.show_overview,
     }
 
 
@@ -768,6 +769,9 @@ def get_sample_2() -> Any:
 @payload_check()
 @reader_required_over
 def get_overview() -> Any:
+    if not config.show_overview:
+        return over()
+
     media_type = request.args.get("media_type", "video")
     samples = post_procs.get_overview(media_type)
     return jsonify({"items": samples})
