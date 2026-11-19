@@ -491,6 +491,7 @@ App.setup_random_opts = (show = false, parent = ``, name = `random`) => {
     make(`audio`)
     make(`image`)
     make(`text`)
+    make(`pdf`)
     make(`talk`)
     make(`flash`)
     make(`zip`)
