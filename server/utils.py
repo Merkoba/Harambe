@@ -791,74 +791,80 @@ def shuffle(items: Items) -> None:
 
 
 def read_archive(
-    source: str | Path | bytes, filename: str
+    source: str | Path | bytes,
+    filename: str,
+    max_file_size: int = 10 * 1024 * 1024,
+    max_total_size: int = 50 * 1024 * 1024,
 ) -> list[tuple[str, bytes, int]] | None:
-    if not any(filename.endswith(ext) for ext in archive_extensions):
+    lower_name = filename.lower()
+
+    if not any(lower_name.endswith(ext) for ext in archive_extensions):
         return None
 
     try:
-        files_list: list[tuple[str, bytes, int]] = []
-
-        # Try to open with libarchive
+        # Select the appropriate libarchive reader
         if isinstance(source, bytes):
-            # Handle bytes input
-            with libarchive.memory_reader(source) as archive:
-                for entry in archive:
-                    if len(files_list) >= config.max_archive_files:
-                        break
-
-                    # Skip directories
-                    if entry.isdir:
-                        continue
-
-                    filename = entry.name
-                    file_size = entry.size
-
-                    # Read file content
-                    try:
-                        file_content = b""
-
-                        for block in entry.get_blocks():
-                            file_content += block
-
-                        files_list.append((filename, file_content, file_size or 0))
-                    except Exception:
-                        # If we can't read the content, skip this file
-                        continue
+            reader = libarchive.memory_reader(source)
         else:
-            # Handle file path input
             file_path = Path(source)
 
-            # Check if file exists
             if not file_path.exists():
                 return None
 
-            with libarchive.file_reader(str(file_path)) as archive:
-                for entry in archive:
-                    if len(files_list) >= config.max_archive_files:
-                        break
+            reader = libarchive.file_reader(str(file_path))
 
-                    # Skip directories
-                    if entry.isdir:
+        files_list: list[tuple[str, bytes, int]] = []
+        total_bytes = 0
+
+        with reader as archive:
+            for entry in archive:
+                if len(files_list) >= config.max_archive_files:
+                    break
+
+                if total_bytes >= max_total_size:
+                    break
+
+                # Skip directories
+                if entry.isdir:
+                    continue
+
+                entry_name = entry.name
+                entry_size = entry.size or 0
+
+                # Fast-fail if declared size is already over the limit
+                if entry_size > max_file_size:
+                    continue
+
+                # Read file content safely with hard byte caps
+                try:
+                    chunks = bytearray()
+                    exceeded = False
+
+                    for block in entry.get_blocks():
+                        if len(chunks) + len(block) > max_file_size:
+                            exceeded = True
+                            break
+
+                        if total_bytes + len(chunks) + len(block) > max_total_size:
+                            exceeded = True
+                            break
+
+                        chunks.extend(block)
+
+                    if exceeded:
                         continue
 
-                    filename = entry.name
-                    file_size = entry.size
+                    file_content = bytes(chunks)
+                    total_bytes += len(file_content)
+                    files_list.append((entry_name, file_content, len(file_content)))
+                except Exception:
+                    # If we can't read the content, skip this file
+                    continue
 
-                    # Read file content
-                    try:
-                        file_content = b""
+        if not files_list:
+            return None
 
-                        for block in entry.get_blocks():
-                            file_content += block
-
-                        files_list.append((filename, file_content, file_size or 0))
-                    except Exception:
-                        # If we can't read the content, skip this file
-                        continue
-
-        return files_list if files_list else None
-
+        return files_list
     except Exception as e:
         error(e)
         return None
