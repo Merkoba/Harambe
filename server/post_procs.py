@@ -44,7 +44,7 @@ class Post:
 
     @staticmethod
     def is_pdf(mtype: str) -> bool:
-        return mtype.startswith(("application/pdf"))
+        return mtype.startswith("application/pdf")
 
     @staticmethod
     def is_text(mtype: str) -> bool:
