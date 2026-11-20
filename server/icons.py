@@ -103,8 +103,8 @@ def fill_icons(config: Config) -> None:
     # Icon for confirm: cancel
     config.icons["confirm_no"] = "❌"
 
-    # Icon for list
-    config.icons["list"] = "📚"
+    # Icon for browse
+    config.icons["browse"] = "📚"
 
     # Icon for admin
     config.icons["admin"] = "👁️"

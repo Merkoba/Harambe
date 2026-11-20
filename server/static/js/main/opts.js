@@ -96,11 +96,11 @@ App.setup_menu_opts = (show = false) => {
     })
 
     App.bind_button({
-      what: `${name}_opts_list`,
+      what: `${name}_opts_browse`,
       func: () => {
-        App.setup_list_opts(true, name)
+        App.setup_browse_opts(true, name)
       },
-      icon: App.icon(`list`),
+      icon: App.icon(`browse`),
     })
 
     App.bind_button({
@@ -410,8 +410,8 @@ App.setup_reaction_opts = (show = false) => {
   }, show)
 }
 
-App.setup_list_opts = (show = false, parent = ``) => {
-  let name = `list`
+App.setup_browse_opts = (show = false, parent = ``) => {
+  let name = `browse`
 
   App.make_opts(name, () => {
     App.bind_button({

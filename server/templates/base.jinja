@@ -148,7 +148,7 @@
                 {% if is_reader or (not list_private) %}
                 {# <div id="menu_opts_fresh" class="aero_button">Fresh</div> #}
                 <div id="menu_opts_explore" class="aero_button" title="Ctrl + Shift + Right">Explore</div>
-                <div id="menu_opts_list" class="aero_button">Lists</div>
+                <div id="menu_opts_browse" class="aero_button">Browse</div>
                 {% endif %}
 
                 {% if is_admin or is_reader or (not list_private) %}
@@ -405,10 +405,10 @@
             </div>
         </template>
 
-        <template id="template_list_opts">
+        <template id="template_browse_opts">
             <div class="dialog_container">
-                <div id="list_opts_posts" class="aero_button">Posts</div>
-                <div id="list_opts_reactions" class="aero_button">Reactions</div>
+                <div id="browse_opts_posts" class="aero_button">Posts</div>
+                <div id="browse_opts_reactions" class="aero_button">Reactions</div>
             </div>
         </template>
 
