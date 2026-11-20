@@ -1226,6 +1226,10 @@ App.check_max_files = () => {
 App.setup_actions = () => {
   let actions_btn = DOM.el(`#actions_btn`)
 
+  if (!actions_btn) {
+    return
+  }
+
   DOM.ev(actions_btn, `click`, (e) => {
     App.msg_show(`upload`)
   })
