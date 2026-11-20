@@ -509,9 +509,9 @@ def edit_user(
         if not user:
             return error("User not found")
 
-        if (n_args["username"].lower() != user.username.lower()) and database.username_exists(
-            n_args["username"]
-        ):
+        if (
+            n_args["username"].lower() != user.username.lower()
+        ) and database.username_exists(n_args["username"]):
             return error("Username already exists")
 
     try:

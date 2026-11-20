@@ -169,7 +169,7 @@ App.setup_upload_opts = (show = false) => {
         App.sort_files()
       },
       icon: App.icon(`sort`),
-      title: `Sort files alphabetically`
+      title: `Sort files alphabetically`,
     })
 
     App.bind_button({
@@ -180,7 +180,7 @@ App.setup_upload_opts = (show = false) => {
         }
       },
       icon: App.icon(`magic`),
-      title: `Upload and perform some conversions on the file(s)`
+      title: `Upload and perform some conversions on the file(s)`,
     })
   }, show)
 }

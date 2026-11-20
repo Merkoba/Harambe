@@ -1208,8 +1208,12 @@ def edit_reaction(reaction_id: int, value: str) -> None:
 def username_exists(username: str) -> bool:
     connection = get_conn()
     conn, c = connection.tuple()
+
     # SECURITY: Case-insensitive uniqueness prevents 'Admin' / 'admin' spoofing
-    c.execute("select username from users where lower(username) = lower(?)", (username,))
+    c.execute(
+        "select username from users where lower(username) = lower(?)", (username,)
+    )
+
     result = c.fetchone()
     conn.close()
     return result is not None
