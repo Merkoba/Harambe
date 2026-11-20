@@ -383,6 +383,28 @@ class Config:
         # Enable all kinds of magic
         self.magic_enabled = True
 
+        # Max seconds a single ffmpeg/ffprobe magic command may run
+        self.magic_timeout = 600
+
+        # Max number of magic jobs running at the same time
+        self.magic_max_jobs = 2
+
+        # Max seconds to wait for a free magic slot before failing
+        self.magic_queue_timeout = 30
+
+        # Threads each ffmpeg magic process may use (0 = all cores)
+        self.magic_threads = 2
+
+        # Max pixels (width * height) of a decoded frame for magic inputs
+        self.magic_max_pixels = 50_000_000
+
+        # Max output duration in seconds for visual magic
+        self.visual_magic_max_duration = 3 * 60 * 60
+
+        # Directory for magic temp files (empty = system default)
+        # Use a disk-backed dir if /tmp is a tmpfs
+        self.magic_temp_dir = ""
+
         # Show privacy options in the web interface
         self.show_privacy_select = True
 

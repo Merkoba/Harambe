@@ -2,8 +2,9 @@ from __future__ import annotations
 
 # Standard
 import time
-import tempfile
 import shutil
+import tempfile
+import threading
 from pathlib import Path
 
 # Libraries
@@ -15,7 +16,117 @@ from config import config
 import utils
 
 
+# Demuxers ffmpeg may use for each kind of input.
+# Never allow playlist/script demuxers (hls, concat, dash, ...): they
+# let a crafted upload make ffmpeg read local files or fetch URLs.
+IMAGE_FORMATS = ",".join(
+    [
+        "image2",
+        "png_pipe",
+        "jpeg_pipe",
+        "webp_pipe",
+        "bmp_pipe",
+        "tiff_pipe",
+        "qoi_pipe",
+        "jpegxl_pipe",
+        "psd_pipe",
+        "apng",
+        "gif",
+        "gif_pipe",
+        "ico",
+        "mov",  # avif / heic
+    ]
+)
+
+AUDIO_FORMATS = ",".join(
+    [
+        "mp3",
+        "flac",
+        "wav",
+        "w64",
+        "ogg",
+        "aiff",
+        "caf",
+        "mov",  # m4a / alac
+        "matroska",  # mka / webm
+        "aac",
+        "ac3",
+        "eac3",
+        "dts",
+        "truehd",
+        "mlp",
+        "loas",
+        "wv",
+        "ape",
+        "tta",
+        "tak",
+        "shn",
+        "amr",
+        "au",
+        "dsf",
+        "mpc",
+        "mpc8",
+        "asf",  # wma
+    ]
+)
+
+VIDEO_FORMATS = ",".join(
+    [
+        "mov",
+        "matroska",
+        "avi",
+        "asf",
+        "flv",
+        "mpegts",
+        "mpeg",
+        "mpegvideo",
+        "m4v",
+        "h264",
+        "hevc",
+        "ogg",
+        "ivf",
+        "obu",
+        "nut",
+        "rm",
+        "mxf",
+    ]
+)
+
+# Concurrency limit for magic jobs (re-reads config so hot reload works)
+jobs_cond = threading.Condition()
+jobs_running = 0
+
+
+def acquire_job() -> bool:
+    global jobs_running
+    deadline = time.monotonic() + max(0, config.magic_queue_timeout)
+
+    with jobs_cond:
+        while jobs_running >= max(1, config.magic_max_jobs):
+            remaining = deadline - time.monotonic()
+
+            if remaining <= 0:
+                return False
+
+            jobs_cond.wait(remaining)
+
+        jobs_running += 1
+        return True
+
+
+def release_job() -> None:
+    global jobs_running
+
+    with jobs_cond:
+        jobs_running -= 1
+        jobs_cond.notify()
+
+
 def do_magic(what: str, files: list[FileStorage]) -> tuple[bytes, str] | None:
+    if not acquire_job():
+        utils.error(f"{what} magic: too many jobs running")
+        return None
+
     try:
         start = time.time()
 
@@ -46,6 +157,8 @@ def do_magic(what: str, files: list[FileStorage]) -> tuple[bytes, str] | None:
     except Exception as e:
         utils.error(e)
         return None
+    finally:
+        release_job()
 
     if not result:
         return None
@@ -139,325 +252,268 @@ def is_gif_magic(request: Request, files: list[FileStorage]) -> bool:
     return img_count >= 2
 
 
+# --- Helpers ---
+
+
+def temp_dir() -> tempfile.TemporaryDirectory[str]:
+    return tempfile.TemporaryDirectory(
+        prefix="magic_", dir=config.magic_temp_dir or None
+    )
+
+
+def save(file: FileStorage, path: Path) -> Path:
+    # Stream to disk instead of loading the whole upload in memory
+    file.stream.seek(0)
+
+    with path.open("wb") as f:
+        shutil.copyfileobj(file.stream, f, 1024 * 1024)
+
+    file.stream.seek(0)
+    return path
+
+
+def get_input(path: Path, formats: str, extra: list[str] | None = None) -> list[str]:
+    # Input options apply only to the -i that follows them
+    return [
+        "-protocol_whitelist",
+        "file",
+        "-format_whitelist",
+        formats,
+        "-max_pixels",
+        str(config.magic_max_pixels),
+        *(extra or []),
+        "-i",
+        str(path),
+    ]
+
+
+def ffmpeg(args: list[str], output: Path) -> bytes | None:
+    utils.run_cmd(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-nostdin",
+            "-loglevel",
+            "error",
+            *args,
+            "-threads",
+            str(config.magic_threads),
+            "-y",
+            str(output),
+        ],
+        timeout=config.magic_timeout,
+    )
+
+    if (not output.exists()) or (output.stat().st_size == 0):
+        return None
+
+    return output.read_bytes()
+
+
+def fit(w: str, h: str, bg: str) -> str:
+    return (
+        f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
+        f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color={bg},setsar=1"
+    )
+
+
+def audio_concat(n: int, out: str) -> str:
+    # Normalize every input so files with different codecs,
+    # sample rates or channel counts can be joined safely
+    norm = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo"
+    chains = [f"[{i}:a:0]{norm}[a{i}]" for i in range(n)]
+    joined = "".join(f"[a{i}]" for i in range(n))
+    return ";".join([*chains, f"{joined}concat=n={n}:v=0:a=1[{out}]"])
+
+
+# --- Magic ---
+
+
 def do_image_magic(file: FileStorage) -> bytes | None:
-    content = file.read()
+    with temp_dir() as d:
+        src = save(file, Path(d) / "input.bin")
 
-    with (
-        tempfile.NamedTemporaryFile(suffix=".jpg") as img_temp,
-        tempfile.NamedTemporaryFile(suffix=".jpg") as output_temp,
-    ):
-        img_temp.write(content)
-        img_temp.flush()
-        quality = str(config.image_magic_quality)
-
-        utils.run_cmd(
+        return ffmpeg(
             [
-                "ffmpeg",
-                "-i",
-                img_temp.name,
+                *get_input(src, IMAGE_FORMATS),
+                "-frames:v",
+                "1",
                 "-qscale:v",
-                quality,
-                "-y",
-                output_temp.name,
+                str(config.image_magic_quality),
             ],
+            Path(d) / "output.jpg",
         )
-
-        output_temp.seek(0)
-        return output_temp.read()
 
 
 def do_audio_magic(file: FileStorage) -> bytes | None:
-    content = file.read()
+    with temp_dir() as d:
+        src = save(file, Path(d) / "input.bin")
 
-    with (
-        tempfile.NamedTemporaryFile(suffix=".audio") as audio_temp,
-        tempfile.NamedTemporaryFile(suffix=".mp3") as output_temp,
-    ):
-        audio_temp.write(content)
-        audio_temp.flush()
-        aq = str(config.audio_magic_quality)
-
-        utils.run_cmd(
+        return ffmpeg(
             [
-                "ffmpeg",
-                "-i",
-                audio_temp.name,
+                *get_input(src, AUDIO_FORMATS),
                 "-c:a",
                 "libmp3lame",
                 "-q:a",
-                aq,
-                "-threads",
-                "0",
-                "-y",
-                output_temp.name,
+                str(config.audio_magic_quality),
             ],
+            Path(d) / "output.mp3",
         )
-
-        output_temp.seek(0)
-        return output_temp.read()
 
 
 def do_video_magic(file: FileStorage) -> bytes | None:
-    content = file.read()
+    with temp_dir() as d:
+        src = save(file, Path(d) / "input.bin")
 
-    with (
-        tempfile.NamedTemporaryFile(suffix=".video") as video_temp,
-        tempfile.NamedTemporaryFile(suffix=".mp4") as output_temp,
-    ):
-        video_temp.write(content)
-        video_temp.flush()
-        crf = str(config.video_magic_quality)
-        aq = str(config.video_magic_audio_quality)
-
-        utils.run_cmd(
+        return ffmpeg(
             [
-                "ffmpeg",
-                "-i",
-                video_temp.name,
+                *get_input(src, VIDEO_FORMATS),
                 "-c:v",
                 "libx264",
                 "-preset",
                 "medium",
                 "-crf",
-                crf,
+                str(config.video_magic_quality),
                 "-c:a",
                 "libmp3lame",
                 "-q:a",
-                aq,
+                str(config.video_magic_audio_quality),
                 "-movflags",
                 "+faststart",
-                "-threads",
-                "0",
-                "-y",
-                output_temp.name,
             ],
+            Path(d) / "output.mp4",
         )
-
-        output_temp.seek(0)
-        return output_temp.read()
 
 
 def do_album_magic(files: list[FileStorage]) -> bytes | None:
-    temp_files = []
+    if not files:
+        return None
 
-    try:
-        for file in files:
-            temp = tempfile.NamedTemporaryFile(suffix=".audio", delete=False)
-            temp.write(file.read())
-            temp.close()
-            file.seek(0)
-            temp_files.append(temp.name)
+    with temp_dir() as d:
+        inputs: list[str] = []
 
-        if not temp_files:
-            return None
+        for i, file in enumerate(files):
+            src = save(file, Path(d) / f"input_{i}.bin")
+            inputs += get_input(src, AUDIO_FORMATS)
 
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".txt", encoding="utf-8"
-        ) as list_file:
-            for temp_file in temp_files:
-                list_file.write(f"file '{temp_file}'\n")
-
-            list_file.flush()
-            aq = str(config.audio_magic_quality)
-
-            with tempfile.NamedTemporaryFile(suffix=".mp3") as output_temp:
-                utils.run_cmd(
-                    [
-                        "ffmpeg",
-                        "-f",
-                        "concat",
-                        "-safe",
-                        "0",
-                        "-i",
-                        list_file.name,
-                        "-c:a",
-                        "libmp3lame",
-                        "-q:a",
-                        aq,
-                        "-threads",
-                        "0",
-                        "-y",
-                        output_temp.name,
-                    ],
-                )
-
-                output_temp.seek(0)
-                return output_temp.read()
-    finally:
-        for temp_file in temp_files:
-            Path(temp_file).unlink(missing_ok=True)
+        return ffmpeg(
+            [
+                *inputs,
+                "-filter_complex",
+                audio_concat(len(files), "a"),
+                "-map",
+                "[a]",
+                "-c:a",
+                "libmp3lame",
+                "-q:a",
+                str(config.album_magic_quality),
+            ],
+            Path(d) / "output.mp3",
+        )
 
 
 def do_visual_magic(files: list[FileStorage]) -> bytes | None:
-    temp_files = []
-    image_file = None
+    image = next((f for f in files if utils.is_image_file(f)), None)
+    audios = [f for f in files if utils.is_audio_file(f)]
 
-    try:
-        for file in files:
-            if utils.is_image_file(file):
-                image_temp = tempfile.NamedTemporaryFile(suffix=".image", delete=False)
-                image_temp.write(file.read())
-                image_temp.close()
-                file.seek(0)
-                image_file = image_temp.name
-                break
+    if (not image) or (not audios):
+        return None
 
-        for file in files:
-            if utils.is_audio_file(file):
-                temp = tempfile.NamedTemporaryFile(suffix=".audio", delete=False)
-                temp.write(file.read())
-                temp.close()
-                file.seek(0)
-                temp_files.append(temp.name)
+    with temp_dir() as d:
+        inputs: list[str] = []
 
-        if (not image_file) or (not temp_files):
-            return None
+        for i, file in enumerate(audios):
+            src = save(file, Path(d) / f"audio_{i}.bin")
+            inputs += get_input(src, AUDIO_FORMATS)
 
-        total_duration = 0.0
+        img = save(image, Path(d) / "image.bin")
+        inputs += get_input(img, IMAGE_FORMATS)
 
-        for temp_file in temp_files:
-            result = utils.run_cmd(
-                [
-                    "ffprobe",
-                    "-v",
-                    "error",
-                    "-show_entries",
-                    "format=duration",
-                    "-of",
-                    "default=noprint_wrappers=1:nokey=1",
-                    temp_file,
-                ],
-            )
+        n = len(audios)
+        w = str(config.visual_magic_width)
+        h = str(config.visual_magic_height)
+        bg = str(config.visual_magic_color)
 
-            duration = float(result.stdout.strip())
-            total_duration += duration
+        # Scale the still image once, then repeat that frame at 1 fps.
+        # The output ends with the real audio (-shortest), never with a
+        # duration read from a (spoofable) file header; -t is a hard cap.
+        video = (
+            f"[{n}:v:0]trim=end_frame=1,{fit(w, h, bg)},format=yuv420p,"
+            "loop=loop=-1:size=1,fps=1[v]"
+        )
 
-        if not total_duration:
-            return None
-
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".txt", encoding="utf-8"
-        ) as list_file:
-            for temp_file in temp_files:
-                list_file.write(f"file '{temp_file}'\n")
-
-            list_file.flush()
-
-            with tempfile.NamedTemporaryFile(suffix=".mp4") as output_temp:
-                w = str(config.visual_magic_width)
-                h = str(config.visual_magic_height)
-                crf = str(config.visual_magic_video_quality)
-                bg = str(config.visual_magic_color)
-                aq = str(config.visual_magic_audio_quality)
-
-                utils.run_cmd(
-                    [
-                        "ffmpeg",
-                        "-f",
-                        "concat",
-                        "-safe",
-                        "0",
-                        "-i",
-                        list_file.name,
-                        "-loop",
-                        "1",
-                        "-i",
-                        image_file,
-                        "-map",
-                        "0:a",
-                        "-map",
-                        "1:v",
-                        "-c:v",
-                        "libx264",
-                        "-c:v",
-                        "libx264",
-                        "-preset",
-                        "medium",
-                        "-tune",
-                        "stillimage",
-                        "-crf",
-                        f"{crf}",
-                        "-c:a",
-                        "libmp3lame",
-                        "-q:a",
-                        aq,
-                        "-pix_fmt",
-                        "yuv420p",
-                        "-vf",
-                        f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color={bg}",
-                        "-t",
-                        str(total_duration),
-                        "-threads",
-                        "0",
-                        "-y",
-                        output_temp.name,
-                    ],
-                )
-
-                output_temp.seek(0)
-                return output_temp.read()
-    finally:
-        for temp_file in temp_files:
-            Path(temp_file).unlink(missing_ok=True)
-        if image_file:
-            Path(image_file).unlink(missing_ok=True)
+        return ffmpeg(
+            [
+                *inputs,
+                "-filter_complex",
+                f"{audio_concat(n, 'a')};{video}",
+                "-map",
+                "[v]",
+                "-map",
+                "[a]",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "medium",
+                "-tune",
+                "stillimage",
+                "-crf",
+                str(config.visual_magic_video_quality),
+                "-c:a",
+                "libmp3lame",
+                "-q:a",
+                str(config.visual_magic_audio_quality),
+                "-shortest",
+                "-t",
+                str(config.visual_magic_max_duration),
+                "-movflags",
+                "+faststart",
+            ],
+            Path(d) / "output.mp4",
+        )
 
 
 def do_gif_magic(files: list[FileStorage]) -> bytes | None:
-    temp_dir = tempfile.mkdtemp()
+    # Same rule as is_gif_magic: existing GIFs are not used as frames
+    images = [f for f in files if not utils.is_gif_file(f)]
 
-    try:
-        for i, file in enumerate(files):
-            content = file.read()
-            file.seek(0)
+    if len(images) < 2:
+        return None
 
-            input_path = Path(temp_dir) / f"input_{i}.tmp"
-            output_path = Path(temp_dir) / f"frame_{i:04d}.png"
+    with temp_dir() as d:
+        inputs: list[str] = []
 
-            # Write content to temp file
-            with input_path.open("wb") as f:
-                f.write(content)
+        for i, file in enumerate(images):
+            src = save(file, Path(d) / f"input_{i}.bin")
+            inputs += get_input(src, IMAGE_FORMATS)
 
-            # Convert to PNG
-            utils.run_cmd(
-                [
-                    "ffmpeg",
-                    "-i",
-                    str(input_path),
-                    "-frames:v",
-                    "1",
-                    "-y",
-                    str(output_path),
-                ]
-            )
-
-            # Clean up temporary input file
-            input_path.unlink()
-
-        # Create GIF from PNG files
-        gif_path = Path(temp_dir) / "output.gif"
+        n = len(images)
         w = str(config.gif_magic_width)
         h = str(config.gif_magic_height)
         fps = str(config.gif_magic_fps)
         bg = str(config.gif_magic_color)
 
-        utils.run_cmd(
+        # One ffmpeg run: first frame of each image -> same size ->
+        # concat -> fixed frame rate -> palette for better GIF colors
+        chains = [
+            f"[{i}:v:0]trim=end_frame=1,setpts=PTS-STARTPTS,"
+            f"{fit(w, h, bg)},format=rgb24[f{i}]"
+            for i in range(n)
+        ]
+
+        joined = "".join(f"[f{i}]" for i in range(n))
+
+        graph = ";".join(
             [
-                "ffmpeg",
-                "-framerate",
-                fps,
-                "-i",
-                str(Path(temp_dir) / "frame_%04d.png"),
-                "-vf",
-                f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color={bg}",
-                "-y",
-                str(gif_path),
+                *chains,
+                f"{joined}concat=n={n}:v=1:a=0,settb=1/1000,"
+                f"setpts=N/({fps}*TB),split[s0][s1]",
+                "[s0]palettegen=stats_mode=full[p]",
+                "[s1][p]paletteuse",
             ]
         )
 
-        # Read the GIF content
-        with gif_path.open("rb") as gif_file:
-            return gif_file.read()
-    finally:
-        # Clean up temporary directory
-        shutil.rmtree(temp_dir)
+        return ffmpeg(
+            [*inputs, "-filter_complex", graph, "-r", fps],
+            Path(d) / "output.gif",
+        )

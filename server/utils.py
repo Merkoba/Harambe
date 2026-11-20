@@ -417,11 +417,18 @@ def get_checkbox(request: Request, key: str) -> bool:
     return str(request.form.get(key, "off")) == "on"
 
 
-def run_cmd(command: list[str]) -> subprocess.CompletedProcess[str]:
+def run_cmd(
+    command: list[str], timeout: float | None = None
+) -> subprocess.CompletedProcess[str]:
     try:
-        return subprocess.run(command, check=True, capture_output=True, text=True)
+        return subprocess.run(
+            command, check=True, capture_output=True, text=True, timeout=timeout
+        )
     except subprocess.CalledProcessError as e:
         error(f"Error: {e.stderr.strip()}")
+        raise
+    except subprocess.TimeoutExpired:
+        error(f"Error: command timed out after {timeout}s: {command[0]}")
         raise
 
 
@@ -504,8 +511,9 @@ def is_media_file(what: str, file: FileStorage, ignore: list[str]) -> bool:
 def is_image_file(
     file: FileStorage, lossless: bool = False, ignore_gif: bool = False
 ) -> bool:
+    # Copy so the config list is never mutated
     if lossless:
-        ignore = config.magic_image_ignore
+        ignore = list(config.magic_image_ignore)
     else:
         ignore = []
 
@@ -534,7 +542,7 @@ def is_video_file(file: FileStorage, lossless: bool = False) -> bool:
 
 
 def is_gif_file(file: FileStorage) -> bool:
-    return is_media_file("gif", file, [])
+    return get_content_type(file) == "image/gif"
 
 
 def fix_filename(name: str) -> str:
