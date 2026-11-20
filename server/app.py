@@ -37,6 +37,19 @@ database.check_db()
 MAX_USED_IDS = 10
 USED_IDS = "used_ids"
 ICONS = utils.load_icons()
+
+MEDIA_TYPES = [
+    "video",
+    "image",
+    "audio",
+    "text",
+    "doc",
+    "talk",
+    "url",
+    "flash",
+    "zip",
+]
+
 app = Flask(__name__)
 app.url_map.strict_slashes = False
 
@@ -95,18 +108,6 @@ def harden_file_response(response: Any) -> Any:
 
 # Enable all cross origin requests
 CORS(app)
-
-media_types = [
-    "video",
-    "image",
-    "audio",
-    "text",
-    "doc",
-    "talk",
-    "url",
-    "flash",
-    "zip",
-]
 
 
 def limit_used_ids(used_ids: list[int]) -> list[int]:
@@ -595,7 +596,7 @@ def next_post() -> Any:
 @payload_check()
 @reader_required
 def next_by_type(post_type: str) -> Any:
-    if post_type not in media_types:
+    if post_type not in MEDIA_TYPES:
         return over()
 
     def action() -> Post | None:
@@ -662,7 +663,7 @@ def random_post() -> Any:
 @payload_check()
 @reader_required
 def random_by_type(post_type: str) -> Any:
-    if post_type not in media_types:
+    if post_type not in MEDIA_TYPES:
         return over()
 
     def action() -> Any:
@@ -1209,7 +1210,7 @@ def fresh_post() -> Any:
 @payload_check()
 @reader_required
 def fresh_by_type(post_type: str) -> Any:
-    if post_type not in media_types:
+    if post_type not in MEDIA_TYPES:
         return over()
 
     def action() -> Post | None:

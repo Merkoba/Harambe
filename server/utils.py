@@ -6,6 +6,7 @@ import time
 import json
 import string
 import random
+import secrets
 import urllib.parse
 import unicodedata
 import subprocess
@@ -32,7 +33,11 @@ from user_procs import User
 
 
 Items = list[Post] | list[Reaction] | list[User]
-redis_client = redis.Redis()
+# SECURITY: Keep app/captcha keys in Redis DB 1 so they are isolated from
+# rate-limiter counters in DB 0, and respect config.redis_port.
+CAPTCHA_KEY_PREFIX = "captcha_"
+CAPTCHA_KEY_RE = re.compile(r"^captcha_[0-9a-f]{32}$")
+redis_client = redis.Redis(host="localhost", port=config.redis_port, db=1)
 
 captcha_generator = ImageCaptcha(
     width=420,
@@ -457,19 +462,42 @@ def random_string(n: int) -> str:
 
 
 def get_captcha() -> tuple[BytesIO, str]:
-    a = random_int(11, 99)
-    b = random_int(11, 99)
-    c = random_int(11, 99)
-    d = random_int(11, 99)
+    a = secrets.randbelow(89) + 11
+    b = secrets.randbelow(89) + 11
+    c = secrets.randbelow(89) + 11
+    d = secrets.randbelow(89) + 11
 
     n = now()
     answer = a + b + c + d
     question = f"{a}+{b}+{c}+{d}"
-    key = f"captcha_{n}"
+    # SECURITY: Use a random key so captcha keys can't be predicted or collide
+    key = f"{CAPTCHA_KEY_PREFIX}{secrets.token_hex(16)}"
     redis_save(key, {"answer": answer, "time": n}, config.max_captcha_time)
     image = captcha_generator.generate(question)
     image.seek(0)
     return image, key
+
+
+def valid_captcha_key(key: str) -> bool:
+    return bool(CAPTCHA_KEY_RE.fullmatch(key))
+
+
+def consume_captcha(key: str) -> dict[str, Any] | None:
+    # SECURITY: Only allow keys in the captcha namespace so untrusted input
+    # cannot read or delete arbitrary Redis keys.
+    if not valid_captcha_key(key):
+        return None
+
+    try:
+        value = redis_get(key, delete=True)
+    except Exception as e:
+        error(e)
+        return None
+
+    if (not isinstance(value, dict)) or (not value):
+        return None
+
+    return value
 
 
 def redis_save(key: str, value: dict[str, Any], expire: int | None = None) -> None:
@@ -482,10 +510,11 @@ def redis_save(key: str, value: dict[str, Any], expire: int | None = None) -> No
 
 
 def redis_get(key: str, delete: bool = False) -> Any:
-    value = redis_client.get(key)
-
     if delete:
-        redis_delete(key)
+        # SECURITY: Atomic GETDEL prevents TOCTOU replay races
+        value = redis_client.getdel(key)
+    else:
+        value = redis_client.get(key)
 
     if value is not None:
         try:

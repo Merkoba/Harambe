@@ -624,8 +624,8 @@ def register(request: Request) -> tuple[bool, str, User | None]:
 
     # Captcha
     if config.captcha_enabled:
-        solution = request.form.get("solution", "")
-        captcha_key = request.form.get("captcha_key", "")
+        solution = request.form.get("solution", "").strip()
+        captcha_key = request.form.get("captcha_key", "").strip()
 
         if not solution:
             return False, "Missing solution", None
@@ -638,13 +638,21 @@ def register(request: Request) -> tuple[bool, str, User | None]:
         except ValueError:
             return False, "Invalid solution", None
 
-        captcha_value = utils.redis_get(captcha_key, True)
+        captcha_value = utils.consume_captcha(captcha_key)
 
         if not captcha_value:
             return False, "Invalid captcha", None
 
         captcha_answer = captcha_value.get("answer", 0)
         captcha_time = captcha_value.get("time", 0)
+
+        if (
+            isinstance(captcha_answer, bool)
+            or (not isinstance(captcha_answer, int))
+            or isinstance(captcha_time, bool)
+            or (not isinstance(captcha_time, int))
+        ):
+            return False, "Invalid captcha", None
 
         if (not captcha_answer) or (not captcha_time):
             return False, "Invalid captcha", None
