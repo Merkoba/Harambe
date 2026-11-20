@@ -239,7 +239,10 @@ class Config:
         # Max length for user username
         self.max_user_username_length = 240
 
-        # Max length for user password
+        # Min length for user passwords
+        self.min_user_password_length = 3
+
+        # Max length for user passwords
         self.max_user_password_length = 240
 
         # Max length for user name

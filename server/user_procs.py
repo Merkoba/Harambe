@@ -2,10 +2,9 @@ from __future__ import annotations
 
 # Standard
 import hmac
-import time
 import hashlib
+import sqlite3
 from dataclasses import dataclass
-from collections import deque
 from functools import cache
 from typing import Any
 
@@ -22,24 +21,6 @@ import utils
 from config import config
 import database
 from database import User as DbUser
-
-
-class UserData:
-    def __init__(self, rpm: int) -> None:
-        self.timestamps: deque[float] = deque()
-        self.rpm = rpm
-        self.window = 60
-
-    def increment(self) -> None:
-        now = time.time()
-        self.timestamps.append(now)
-
-        while self.timestamps and (self.timestamps[0] < (now - self.window)):
-            self.timestamps.popleft()
-
-    def blocked(self) -> bool:
-        self.increment()
-        return len(self.timestamps) > self.rpm
 
 
 @dataclass
@@ -95,18 +76,38 @@ user_types = {
     "mage": "bool",
 }
 
-
-user_data: dict[str, UserData] = {}
+USER_SORT_FIELDS = {
+    "id",
+    "username",
+    "name",
+    "rpm",
+    "rpm_fill",
+    "max_size",
+    "max_size_fill",
+    "admin",
+    "poster",
+    "reacter",
+    "lister",
+    "reader",
+    "mage",
+    "mark",
+    "num_posts",
+    "num_reactions",
+    "register_date",
+    "last_date",
+}
 
 # Precomputed once so check_auth() can run constant-cost password verification
 # even when a username does not exist (mitigates timing username enumeration).
-_DUMMY_PASSWORD_HASH = hashpass("dummy-password-for-timing")
+DUMMY_PASSWORD_HASH = hashpass("dummy-password-for-timing")
 
-_DECR_IF_POSITIVE_LUA = """
+DECR_IF_POSITIVE_LUA = """
 local cur = tonumber(redis.call("get", KEYS[1]) or "0")
+
 if cur > 0 then
     return redis.call("decr", KEYS[1])
 end
+
 return 0
 """
 
@@ -221,6 +222,19 @@ def get_userlist(user_id: int | None = None) -> list[User]:
     return [make_user(user, now) for user in users]
 
 
+def valid_user_sort(sort: str) -> str:
+    parts = sort.split("_") if isinstance(sort, str) else []
+
+    if len(parts) >= 2:
+        key = "_".join(parts[:-1])
+        order = parts[-1]
+
+        if (key in USER_SORT_FIELDS) and (order in ("asc", "desc")):
+            return sort
+
+    return "register_date_desc"
+
+
 def get_users(
     page: int = 1,
     page_size: str = "default",
@@ -230,6 +244,7 @@ def get_users(
     user_id: int | None = None,
     random: bool = False,
 ) -> tuple[list[User], str, bool]:
+    page = max(1, page)
     psize = 0
 
     if page_size == "default":
@@ -237,7 +252,13 @@ def get_users(
     elif page_size == "all":
         pass  # Don't slice later
     else:
-        psize = int(page_size)
+        try:
+            psize = int(page_size)
+        except (TypeError, ValueError):
+            psize = config.admin_page_size
+
+        if psize <= 0:
+            psize = config.admin_page_size
 
     users = []
     query = utils.decode(query)
@@ -271,7 +292,8 @@ def get_users(
     if random:
         utils.shuffle(users)
     else:
-        utils.do_sort(users, sort, ["register_date", "last_date"])
+        safe_sort = valid_user_sort(sort)
+        utils.do_sort(users, safe_sort, ["register_date", "last_date"])
 
     if psize > 0:
         start_index = (page - 1) * psize
@@ -304,6 +326,9 @@ def check_value(user: User | None, what: str, value: Any) -> tuple[bool, Any]:
         return False, None
 
     if what == "username":
+        if not isinstance(value, str):
+            return False, None
+
         value = value.strip()
 
         if not value:
@@ -316,7 +341,12 @@ def check_value(user: User | None, what: str, value: Any) -> tuple[bool, Any]:
             return False, None
     elif what == "password":
         if value:
-            if len(value) > config.max_user_password_length:
+            if not isinstance(value, str):
+                return False, None
+
+            if (len(value) < config.min_user_password_length) or (
+                len(value) > config.max_user_password_length
+            ):
                 return False, None
 
             value = hashpass(value)
@@ -325,6 +355,11 @@ def check_value(user: User | None, what: str, value: Any) -> tuple[bool, Any]:
         else:
             return False, None
     elif what == "name":
+        if value is None:
+            value = ""
+        elif not isinstance(value, str):
+            return False, None
+
         value = value.strip()
 
         if not value:
@@ -337,6 +372,11 @@ def check_value(user: User | None, what: str, value: Any) -> tuple[bool, Any]:
             if len(value) > config.max_user_name_length:
                 return False, None
     elif what == "mark":
+        if value is None:
+            value = ""
+        elif not isinstance(value, str):
+            return False, None
+
         value = value.strip()
 
         if not value:
@@ -349,13 +389,22 @@ def check_value(user: User | None, what: str, value: Any) -> tuple[bool, Any]:
 
             if len(value) > config.max_mark_length:
                 return False, None
-    elif value:
-        if vtype == "int":
+    elif vtype == "int":
+        if (value is None) or (value == ""):
+            value = 0
+        elif isinstance(value, bool):
+            return False, None
+        else:
             try:
                 value = min(9_000_000, max(0, int(value)))
-            except ValueError:
+            except (TypeError, ValueError):
                 value = 0
-        elif vtype == "string":
+    elif vtype == "string":
+        if value is None:
+            value = ""
+        elif not isinstance(value, str):
+            return False, None
+        else:
             value = "".join(
                 [
                     c
@@ -366,8 +415,13 @@ def check_value(user: User | None, what: str, value: Any) -> tuple[bool, Any]:
 
             value = utils.single_line(value)
             value = str(value)[:200]
-        elif vtype == "bool":
-            value = bool(value)
+    elif vtype == "bool":
+        ok_bool, parsed_bool = parse_bool(value)
+
+        if not ok_bool:
+            return False, None
+
+        value = parsed_bool
 
     return True, value
 
@@ -390,12 +444,12 @@ def edit_user(
             return error("User not found")
 
     args: dict[str, Any] = {}
-    args["username"] = request.form.get("username")
-    args["password"] = request.form.get("password")
-    args["name"] = request.form.get("name")
-    args["rpm"] = request.form.get("rpm")
-    args["max_size"] = request.form.get("max_size")
-    args["mark"] = request.form.get("mark")
+    args["username"] = request.form.get("username", "")
+    args["password"] = request.form.get("password", "")
+    args["name"] = request.form.get("name", "")
+    args["rpm"] = request.form.get("rpm", "0")
+    args["max_size"] = request.form.get("max_size", "0")
+    args["mark"] = request.form.get("mark", "")
 
     if request.form.get("reader") is None:
         args["reader"] = False
@@ -427,19 +481,6 @@ def edit_user(
     else:
         args["mage"] = True
 
-    if request.form.get("rpm") is None:
-        args["rpm"] = 0
-
-    if request.form.get("max_size") is None:
-        args["max_size"] = 0
-
-    if mode == "add":
-        if args.get("username") and database.username_exists(str(args["username"])):
-            return error("Username already exists")
-    elif mode == "edit":
-        if not user:
-            return error("User not found")
-
     n_args = {}
 
     for key in args:
@@ -458,22 +499,37 @@ def edit_user(
     if not all(n_args.get(key) for key in required):
         return error("Missing Required")
 
-    user_id = database.add_user(
-        mode,
-        n_args["username"],
-        n_args["password"],
-        n_args["admin"],
-        n_args["name"],
-        n_args["rpm"],
-        n_args["max_size"],
-        n_args["reader"],
-        n_args["mark"],
-        n_args["lister"],
-        n_args["poster"],
-        n_args["reacter"],
-        n_args["mage"],
-        user_id=user_id,
-    )
+    if mode == "add":
+        if database.username_exists(n_args["username"]):
+            return error("Username already exists")
+    elif mode == "edit":
+        if not user:
+            return error("User not found")
+
+        if (n_args["username"] != user.username) and database.username_exists(
+            n_args["username"]
+        ):
+            return error("Username already exists")
+
+    try:
+        user_id = database.add_user(
+            mode,
+            n_args["username"],
+            n_args["password"],
+            n_args["admin"],
+            n_args["name"],
+            n_args["rpm"],
+            n_args["max_size"],
+            n_args["reader"],
+            n_args["mark"],
+            n_args["lister"],
+            n_args["poster"],
+            n_args["reacter"],
+            n_args["mage"],
+            user_id=user_id,
+        )
+    except sqlite3.IntegrityError:
+        return error("Username already exists")
 
     return True, "Ok", user_id
 
@@ -507,7 +563,7 @@ def _decr_limit(
 ) -> None:
     storage: Any = limiter.storage
     full_key = storage.prefixed_key(item.key_for(key))
-    storage.get_connection().eval(_DECR_IF_POSITIVE_LUA, 1, full_key)
+    storage.get_connection().eval(DECR_IF_POSITIVE_LUA, 1, full_key)
 
 
 def auth_blocked(username: str) -> bool:
@@ -586,7 +642,7 @@ def check_auth(username: str, password: str) -> User | None:
             return user
     else:
         # SECURITY: Equalize timing when username does not exist
-        checkpass(_DUMMY_PASSWORD_HASH, password)
+        checkpass(DUMMY_PASSWORD_HASH, password)
 
     return None
 
@@ -634,23 +690,30 @@ def delete_normal_users() -> tuple[str, int]:
 
 
 def check_user_limit(user: User) -> tuple[bool, str]:
-    if user.username not in user_data:
-        rpm = user.rpm or config.requests_per_minute
-        user_data[user.username] = UserData(rpm)
+    # SECURITY: Enforce upload RPM in Redis using the user's current limit so
+    # changes take effect immediately across all workers without memory leaks.
+    rpm = max(1, user.rpm or config.requests_per_minute)
+    item = RateLimitItemPerMinute(rpm, 1)
+    key = f"upload:user:{user.id}"
 
-    if user_data[user.username].blocked():
+    try:
+        limiter = get_auth_limiter()
+
+        if not limiter.hit(item, key):
+            return False, "Rate limit exceeded"
+    except Exception as e:
+        utils.error(e)
         return False, "Rate limit exceeded"
 
     return True, "ok"
 
 
 def check_user_max(user: User, size: int) -> bool:
-    megas = int(size / 1000 / 1000)
+    if size < 0:
+        return False
 
-    if user.max_size > 0:
-        return megas <= user.max_size
-
-    return megas <= config.max_size_user
+    limit_mb = user.max_size if user.max_size > 0 else config.max_size_user
+    return size <= (limit_mb * 1_000_000)
 
 
 def mod_user(
@@ -742,7 +805,11 @@ def mod_user(
         if database.username_exists(checked_value):
             return utils.bad("Username already exists")
 
-    database.mod_user(clean_ids, what, checked_value)
+    try:
+        database.mod_user(clean_ids, what, checked_value)
+    except sqlite3.IntegrityError:
+        return utils.bad("Username already exists")
+
     return utils.ok()
 
 
@@ -858,9 +925,12 @@ def register(request: Request) -> tuple[bool, str, User | None]:
         return False, "Invalid name", None
 
     # Database
-    user_id = database.add_user(
-        "add", username=username, password=password, name=name, mage=config.default_mage
-    )
+    try:
+        user_id = database.add_user(
+            "add", username=username, password=password, name=name, mage=config.default_mage
+        )
+    except sqlite3.IntegrityError:
+        return False, "User already exists", None
 
     user = get_user(user_id)
 
