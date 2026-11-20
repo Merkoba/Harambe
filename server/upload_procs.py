@@ -74,7 +74,9 @@ def check_hash(content: bytes) -> tuple[str, str]:
     file_hash = hashlib.sha256(content).hexdigest()
 
     if not config.allow_same_hash:
-        existing = database.get_posts(file_hash=file_hash)
+        # SECURITY: only dedupe against public posts, otherwise uploading the
+        # same file would reveal the name (and URL) of someone's private post
+        existing = database.get_posts(file_hash=file_hash, only_public=True)
 
         if existing:
             return file_hash, existing[0].name
@@ -193,7 +195,8 @@ def make_text_files(
         if len(text) > config.max_pastebin_length:
             continue
 
-        filename = request.form.getlist("pastebin_filename")[index].strip()
+        pfilenames = request.form.getlist("pastebin_filename")
+        filename = pfilenames[index].strip() if index < len(pfilenames) else ""
 
         if not filename:
             if len(pastebins) == 1:
@@ -246,7 +249,8 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
 
     if utils.is_url(title):
         if not config.allow_same_value:
-            eposts = database.get_posts(value=title)
+            # SECURITY: don't leak private posts with the same URL
+            eposts = database.get_posts(value=title, only_public=True)
             epost = eposts[0] if eposts else None
 
             if epost and (privacy == "public"):
@@ -322,10 +326,11 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     total_size = 0
 
     for file in files:
-        if not file.name:
+        # file.name is the form field name; the real filename is file.filename
+        if not file.filename:
             return error("No file name")
 
-        if len(file.name) > 255:
+        if len(file.filename) > 255:
             return error("File name is too long")
 
         if not hasattr(file, "read"):
