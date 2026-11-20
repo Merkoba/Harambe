@@ -147,7 +147,7 @@
 
                 {% if is_reader or (not list_private) %}
                 {# <div id="menu_opts_fresh" class="aero_button">Fresh</div> #}
-                <div id="menu_opts_random" class="aero_button" title="Ctrl + Shift + Right">Random</div>
+                <div id="menu_opts_explore" class="aero_button" title="Ctrl + Shift + Right">Explore</div>
                 <div id="menu_opts_list" class="aero_button">List</div>
                 {% endif %}
 
@@ -300,108 +300,108 @@
         </template>
         {% endif %}
 
-        <template id="template_random_opts">
-            <div class="dialog_main" id="random_main">
+        <template id="template_explore_opts">
+            <div class="dialog_main" id="explore_main">
                 <div class="dialog_container">
                     <div class="dual_button">
-                        <div id="random_opts_any" class="aero_button smaller_button">Any</div>
-                        <div id="random_next_any" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_any" class="aero_button smaller_button">Any</div>
+                        <div id="explore_next_any" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_any" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_any" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
 
                     <div class="dual_button">
-                        <div id="random_opts_image" class="aero_button smaller_button">Image</div>
-                        <div id="random_next_image" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_image" class="aero_button smaller_button">Image</div>
+                        <div id="explore_next_image" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_image" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_image" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
 
                     <div class="dual_button">
-                        <div id="random_opts_video" class="aero_button smaller_button">Video</div>
-                        <div id="random_next_video" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_video" class="aero_button smaller_button">Video</div>
+                        <div id="explore_next_video" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_video" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_video" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
 
                     <div class="dual_button">
-                        <div id="random_opts_audio" class="aero_button smaller_button">Audio</div>
-                        <div id="random_next_audio" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_audio" class="aero_button smaller_button">Audio</div>
+                        <div id="explore_next_audio" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_audio" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_audio" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
 
                     <div class="dual_button">
-                        <div id="random_opts_text" class="aero_button smaller_button">Text</div>
-                        <div id="random_next_text" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_text" class="aero_button smaller_button">Text</div>
+                        <div id="explore_next_text" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_text" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_text" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
 
                     <div class="dual_button">
-                        <div id="random_opts_doc" class="aero_button smaller_button">Doc</div>
-                        <div id="random_next_doc" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_doc" class="aero_button smaller_button">Doc</div>
+                        <div id="explore_next_doc" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_doc" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_doc" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
 
                     <div class="dual_button">
-                        <div id="random_opts_talk" class="aero_button smaller_button">Talk</div>
-                        <div id="random_next_talk" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_talk" class="aero_button smaller_button">Talk</div>
+                        <div id="explore_next_talk" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_talk" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_talk" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
 
                     <div class="dual_button">
-                        <div id="random_opts_url" class="aero_button smaller_button">URL</div>
-                        <div id="random_next_url" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_url" class="aero_button smaller_button">URL</div>
+                        <div id="explore_next_url" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_url" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_url" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
 
                     <div class="dual_button">
-                        <div id="random_opts_flash" class="aero_button smaller_button">Flash</div>
-                        <div id="random_next_flash" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_flash" class="aero_button smaller_button">Flash</div>
+                        <div id="explore_next_flash" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_flash" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_flash" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
 
                     <div class="dual_button">
-                        <div id="random_opts_zip" class="aero_button smaller_button">Zip</div>
-                        <div id="random_next_zip" class="aero_button_2 button_fit">Next</div>
+                        <div id="explore_opts_zip" class="aero_button smaller_button">Zip</div>
+                        <div id="explore_next_zip" class="aero_button_2 button_fit">Next</div>
                         {% if show_overview %}
-                        <div id="random_roll_zip" class="aero_button_2 button_fit roll_button">Roll</div>
+                        <div id="explore_roll_zip" class="aero_button_2 button_fit roll_button">Roll</div>
                         {% endif %}
                     </div>
                 </div>
 
                 {% if show_overview %}
-                <div class="dialog_overview" id="random_overview"></div>
+                <div class="dialog_overview" id="explore_overview"></div>
                 {% endif %}
             </div>
         </template>
 
-        <template id="template_random2_opts">
+        <template id="template_random_opts">
             <div class="dialog_container">
-                <div id="random2_opts_any" class="aero_button">Any</div>
-                <div id="random2_opts_image" class="aero_button">Image</div>
-                <div id="random2_opts_video" class="aero_button">Video</div>
-                <div id="random2_opts_audio" class="aero_button">Audio</div>
-                <div id="random2_opts_text" class="aero_button">Text</div>
-                <div id="random2_opts_doc" class="aero_button">Doc</div>
-                <div id="random2_opts_talk" class="aero_button">Talk</div>
-                <div id="random2_opts_url" class="aero_button">URL</div>
-                <div id="random2_opts_flash" class="aero_button">Flash</div>
-                <div id="random2_opts_zip" class="aero_button">Zip</div>
+                <div id="random_opts_any" class="aero_button">Any</div>
+                <div id="random_opts_image" class="aero_button">Image</div>
+                <div id="random_opts_video" class="aero_button">Video</div>
+                <div id="random_opts_audio" class="aero_button">Audio</div>
+                <div id="random_opts_text" class="aero_button">Text</div>
+                <div id="random_opts_doc" class="aero_button">Doc</div>
+                <div id="random_opts_talk" class="aero_button">Talk</div>
+                <div id="random_opts_url" class="aero_button">URL</div>
+                <div id="random_opts_flash" class="aero_button">Flash</div>
+                <div id="random_opts_zip" class="aero_button">Zip</div>
             </div>
         </template>
 

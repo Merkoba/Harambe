@@ -126,7 +126,7 @@ a.linkbutton:hover {
     margin-left: 1rem;
 }
 
-.random_overview_item {
+.explore_overview_item {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
@@ -137,7 +137,7 @@ a.linkbutton:hover {
     padding: 0.5rem;
 }
 
-.random_overview_thumb {
+.explore_overview_thumb {
     position: relative;
     width: 9rem;
     aspect-ratio: 16 / 9;
@@ -147,18 +147,18 @@ a.linkbutton:hover {
     border: 1px solid var(--frame_color);
 }
 
-.random_overview_item:hover .random_overview_thumb {
+.explore_overview_item:hover .explore_overview_thumb {
     outline: 5px solid rgb(133, 159, 238);
 }
 
-.random_overview_title {
+.explore_overview_title {
     font-size: 0.8rem;
     max-width: 9rem;
     overflow: hidden;
     white-space: nowrap;
 }
 
-.random_overview_status {
+.explore_overview_status {
     font-size: 0.8rem;
     max-width: 9rem;
     overflow: hidden;

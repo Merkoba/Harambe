@@ -94,21 +94,21 @@ App.init = () => {
     })
   }
 
-  let random_btn = DOM.el(`#random`)
+  let explore_btn = DOM.el(`#explore`)
 
-  if (random_btn) {
-    DOM.ev(random_btn, `click`, () => {
-      App.show_random(`menu`, false)
+  if (explore_btn) {
+    DOM.ev(explore_btn, `click`, () => {
+      App.show_explore(`menu`, false)
     })
 
-    DOM.ev(random_btn, `auxclick`, (e) => {
+    DOM.ev(explore_btn, `auxclick`, (e) => {
       if (e.button === 1) {
         App.random_action(`any`)
       }
     })
 
-    DOM.ev(random_btn, `contextmenu`, (e) => {
-      App.show_random(`menu`, false)
+    DOM.ev(explore_btn, `contextmenu`, (e) => {
+      App.show_explore(`menu`, false)
       e.preventDefault()
     })
   }

@@ -1399,8 +1399,8 @@ App.clear_cookie = (name) => {
   document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
 }
 
-App.random_overview_status = (text) => {
-  let container = DOM.el(`#random_overview`)
+App.explore_overview_status = (text) => {
+  let container = DOM.el(`#explore_overview`)
 
   if (!container) {
     return
@@ -1408,13 +1408,13 @@ App.random_overview_status = (text) => {
 
   container.innerHTML = ``
 
-  let status = DOM.create(`div`, `random_overview_status`)
+  let status = DOM.create(`div`, `explore_overview_status`)
   status.textContent = text
   container.appendChild(status)
 }
 
-App.render_random_overview = (items = []) => {
-  let container = DOM.el(`#random_overview`)
+App.render_explore_overview = (items = []) => {
+  let container = DOM.el(`#explore_overview`)
 
   if (!container) {
     return
@@ -1423,7 +1423,7 @@ App.render_random_overview = (items = []) => {
   container.innerHTML = ``
 
   if (!items.length) {
-    App.random_overview_status(`No results`)
+    App.explore_overview_status(`No results`)
     return
   }
 
@@ -1432,11 +1432,11 @@ App.render_random_overview = (items = []) => {
       continue
     }
 
-    let card = DOM.create(`div`, `random_overview_item`)
+    let card = DOM.create(`div`, `explore_overview_item`)
     card.dataset.post = item.name
     card.title = item.title || item.name
 
-    let thumb = DOM.create(`div`, `random_overview_thumb`)
+    let thumb = DOM.create(`div`, `explore_overview_thumb`)
 
     DOM.ev(thumb, `error`, () => {
       thumb.style.backgroundImage = `/static/img/cover.jpg`
@@ -1444,7 +1444,7 @@ App.render_random_overview = (items = []) => {
 
     thumb.style.backgroundImage = `url(${item.sample})`
 
-    let title = DOM.create(`div`, `random_overview_title`)
+    let title = DOM.create(`div`, `explore_overview_title`)
     title.textContent = item.title || item.name
 
     card.appendChild(thumb)
@@ -1463,7 +1463,7 @@ App.render_random_overview = (items = []) => {
   }
 }
 
-App.load_random_overview = async (media_type) => {
+App.load_explore_overview = async (media_type) => {
   if (!App.show_overview) {
     return
   }
@@ -1477,43 +1477,42 @@ App.load_random_overview = async (media_type) => {
     }
   }
 
-  let container = DOM.el(`#random_overview`)
+  let container = DOM.el(`#explore_overview`)
 
   if (!container) {
     return
   }
 
-  App.random_overview_status(`Loading`)
+  App.explore_overview_status(`Loading`)
 
   try {
     let response = await fetch(`/get_overview?media_type=${media_type}`)
     let json = await App.json(response)
 
     if (!response.ok) {
-      App.random_overview_status(`No results`)
+      App.explore_overview_status(`No results`)
       return
     }
 
-    App.render_random_overview(json.items || [])
+    App.render_explore_overview(json.items || [])
   }
   catch (error) {
-    App.random_overview_status(`No results`)
+    App.explore_overview_status(`No results`)
   }
+}
+
+App.show_explore = (what = `menu`, back_button = false) => {
+  App.random_mode = what
+  App.setup_random_opts(false, `menu`, `explore`)
+  App.setup_next_buttons()
+  App.msg_show(`explore`, back_button)
+  App.load_explore_overview()
 }
 
 App.show_random = (what = `menu`, back_button = false) => {
   App.random_mode = what
-
-  if (what === `menu`) {
-    App.setup_random_opts(false, `menu`)
-    App.setup_next_buttons()
-    App.msg_show(`random`, back_button)
-    App.load_random_overview()
-  }
-  else {
-    App.setup_random_opts(false, `menu`, `random2`)
-    App.msg_show(`random2`, back_button)
-  }
+  App.setup_random_opts(false, `menu`, `random`)
+  App.msg_show(`random`, back_button)
 }
 
 App.any_modal_open = (what = `all`) => {
@@ -1821,7 +1820,7 @@ App.setup_overview = () => {
     return
   }
 
-  for (let btn of DOM.els(`.roll_button`, `#random_main`)) {
+  for (let btn of DOM.els(`.roll_button`, `#explore_main`)) {
     let media_type = btn.id.split(`_`).at(-1)
     let what
 
@@ -1835,7 +1834,7 @@ App.setup_overview = () => {
     btn.title = `Roll random ${what}`
 
     DOM.ev(btn, `click`, () => {
-      App.load_random_overview(media_type)
+      App.load_explore_overview(media_type)
     })
   }
 

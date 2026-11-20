@@ -34,6 +34,9 @@ def fill_icons(config: Config) -> None:
     # Icon for random
     config.icons["random"] = "🎲"
 
+    # Icon for explore
+    config.icons["explore"] = "🎲"
+
     # Icon for upload
     config.icons["upload"] = "💾"
 

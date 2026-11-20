@@ -85,14 +85,14 @@ App.setup_menu_opts = (show = false) => {
     })
 
     App.bind_button({
-      what: `${name}_opts_random`,
+      what: `${name}_opts_explore`,
       func: () => {
-        App.show_random()
+        App.show_explore()
       },
       mfunc: () => {
         App.random_post()
       },
-      icon: App.icon(`random`),
+      icon: App.icon(`explore`),
     })
 
     App.bind_button({
@@ -440,7 +440,7 @@ App.setup_list_opts = (show = false, parent = ``) => {
 
 App.setup_next_buttons = () => {
   function make(type) {
-    let el = DOM.el(`#random_next_${type}`)
+    let el = DOM.el(`#explore_next_${type}`)
     let label = type
 
     if (type === `any`) {
@@ -467,7 +467,7 @@ App.setup_next_buttons = () => {
   }
 }
 
-App.setup_random_opts = (show = false, parent = ``, name = `random`) => {
+App.setup_random_opts = (show = false, parent = ``, name = `explore`) => {
   function make(type) {
     let cls = ``
 
@@ -494,7 +494,7 @@ App.setup_random_opts = (show = false, parent = ``, name = `random`) => {
       title: `Go to a random ${label}`,
     })
 
-    if (name === `random`) {
+    if (name === `explore`) {
       App.setup_overview()
     }
   }
