@@ -148,15 +148,15 @@
                 {% if is_reader or (not list_private) %}
                 {# <div id="menu_opts_fresh" class="aero_button">Fresh</div> #}
                 <div id="menu_opts_explore" class="aero_button" title="Ctrl + Shift + Right">Explore</div>
-                <div id="menu_opts_list" class="aero_button">List</div>
-                {% endif %}
-
-                {% if is_admin %}
-                <div id="menu_opts_admin" class="aero_button">Admin</div>
+                <div id="menu_opts_list" class="aero_button">Lists</div>
                 {% endif %}
 
                 {% if is_admin or is_reader or (not list_private) %}
                 <div id="menu_opts_search" class="aero_button">Search</div>
+                {% endif %}
+
+                {% if is_admin %}
+                <div id="menu_opts_admin" class="aero_button">Admin</div>
                 {% endif %}
 
                 {% if is_user %}
