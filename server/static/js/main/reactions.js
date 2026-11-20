@@ -345,8 +345,10 @@ App.react_prompt = (id) => {
       },
     ],
     on_input: () => {
-      App.login_feedback()
-      return ``
+      if (!App.can_react) {
+        App.login_feedback()
+        return ``
+      }
     },
   }
 
