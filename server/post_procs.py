@@ -257,6 +257,7 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
     flash_embed = Post.is_flash(mtype) and embed_size("flash")
     iframe_embed = Post.is_pdf(mtype) and embed_size("pdf")
     is_text = Post.is_text(mtype)
+    is_doc = Post.is_doc(mtype)
 
     if is_text:
         markdown_embed = ("markdown" in mtype) and embed_size("markdown")
@@ -269,7 +270,7 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
     file_hash = post.file_hash
     text = ""
 
-    if all_data:
+    if all_data and (not is_doc):
         text_file: Path | None = None
 
         if is_text:

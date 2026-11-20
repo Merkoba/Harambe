@@ -175,8 +175,9 @@ App.setup_upload_opts = (show = false) => {
     App.bind_button({
       what: `${name}_opts_magic`,
       func: () => {
-
-        App.submit_form(true, {check_magic: true})
+        if (App.check_all_magic()) {
+          App.submit_form(true, {check_magic: true})
+        }
       },
       icon: App.icon(`magic`),
       title: `Upload and perform some conversions on the file(s)`

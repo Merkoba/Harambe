@@ -569,6 +569,15 @@ App.check_gif_magic = () => {
   return image_count >= 2
 }
 
+App.check_all_magic = () => {
+  return App.check_album_magic() ||
+    App.check_visual_magic() ||
+    App.check_gif_magic() ||
+    App.check_media_magic(`image`) ||
+    App.check_media_magic(`audio`) ||
+    App.check_media_magic(`video`)
+}
+
 App.check_magic = () => {
   if (!App.magic_enabled || !App.is_mage) {
     return true
