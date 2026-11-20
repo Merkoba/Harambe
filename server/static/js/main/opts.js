@@ -169,14 +169,17 @@ App.setup_upload_opts = (show = false) => {
         App.sort_files()
       },
       icon: App.icon(`sort`),
+      title: `Sort files alphabetically`
     })
 
     App.bind_button({
       what: `${name}_opts_magic`,
       func: () => {
+
         App.submit_form(true, {check_magic: true})
       },
       icon: App.icon(`magic`),
+      title: `Upload and perform some conversions on the file(s)`
     })
   }, show)
 }
