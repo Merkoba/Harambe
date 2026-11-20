@@ -7,7 +7,10 @@ from collections import deque
 from typing import Any
 
 # Libraries
-from flask import Request
+from flask import Request, request, has_request_context
+from limits import RateLimitItemPerMinute
+from limits.storage import storage_from_string
+from limits.strategies import FixedWindowRateLimiter
 from werkzeug.security import generate_password_hash as hashpass
 from werkzeug.security import check_password_hash as checkpass
 
@@ -406,16 +409,68 @@ def edit_user(
     return True, "Ok", user_id
 
 
-def check_auth(username: str, password: str) -> User | None:
-    user = get_user(username=username)
+auth_limiter: FixedWindowRateLimiter | None = None
 
-    if not user:
+
+def get_auth_limiter() -> FixedWindowRateLimiter:
+    global auth_limiter
+
+    if auth_limiter is None:
+        storage = storage_from_string(f"redis://localhost:{config.redis_port}")
+        auth_limiter = FixedWindowRateLimiter(storage)
+
+    return auth_limiter
+
+
+def auth_limits(username: str) -> list[tuple[RateLimitItemPerMinute, str]]:
+    window = max(1, config.auth_fail_window)
+    ip = (request.remote_addr or "unknown") if has_request_context() else "local"
+
+    return [
+        (
+            RateLimitItemPerMinute(config.auth_fails_per_user, window),
+            f"authfail:user:{username.lower()}",
+        ),
+        (
+            RateLimitItemPerMinute(config.auth_fails_per_ip, window),
+            f"authfail:ip:{ip}",
+        ),
+    ]
+
+
+def auth_blocked(username: str) -> bool:
+    """True if this username or the client IP has too many failed logins."""
+    try:
+        limiter = get_auth_limiter()
+        return any(not limiter.test(item, key) for item, key in auth_limits(username))
+    except Exception as e:
+        # Fail closed: if redis is down, don't allow unlimited guessing
+        utils.error(e)
+        return True
+
+
+def register_auth_fail(username: str) -> None:
+    try:
+        limiter = get_auth_limiter()
+
+        for item, key in auth_limits(username):
+            limiter.hit(item, key)
+    except Exception as e:
+        utils.error(e)
+
+
+def check_auth(username: str, password: str) -> User | None:
+    # SECURITY: Limit failed attempts per username and per IP
+    if auth_blocked(username):
         return None
 
-    if user.username == username:
+    user = get_user(username=username)
+
+    if user and (user.username == username):
         if checkpass(user.password, password):
             return user
 
+    register_auth_fail(username)
     return None
 
 
@@ -537,6 +592,9 @@ def login(request: Request) -> tuple[bool, str, User | None]:
 
     if (not username) or (not password):
         return False, "Missing details", None
+
+    if auth_blocked(username):
+        return False, "Too many failed attempts, try again later", None
 
     user = check_auth(username, password)
 

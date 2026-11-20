@@ -112,6 +112,15 @@ class Config:
         # Requests per minute limit for most endpoints
         self.rate_limit: int = 60
 
+        # Failed login attempts allowed per username in the auth window
+        self.auth_fails_per_user: int = 5
+
+        # Failed login attempts allowed per IP address in the auth window
+        self.auth_fails_per_ip: int = 20
+
+        # Window (in minutes) for counting failed login attempts
+        self.auth_fail_window: int = 15
+
         # Font family for the web interface
         self.font_family: str = "sans-serif"
 

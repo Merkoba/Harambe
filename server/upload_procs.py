@@ -540,6 +540,9 @@ def api_upload(request: Request) -> tuple[bool, str]:
     if (len(username) > 255) or (len(password) > 255):
         return error("Invalid username or password")
 
+    if user_procs.auth_blocked(username):
+        return error("Too many failed attempts, try again later")
+
     user = user_procs.check_auth(username, password)
 
     if not user:
