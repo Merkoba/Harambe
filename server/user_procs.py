@@ -4,6 +4,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass
 from collections import deque
+from functools import cache
 from typing import Any
 
 # Libraries
@@ -409,17 +410,10 @@ def edit_user(
     return True, "Ok", user_id
 
 
-auth_limiter: FixedWindowRateLimiter | None = None
-
-
+@cache
 def get_auth_limiter() -> FixedWindowRateLimiter:
-    global auth_limiter
-
-    if auth_limiter is None:
-        storage = storage_from_string(f"redis://localhost:{config.redis_port}")
-        auth_limiter = FixedWindowRateLimiter(storage)
-
-    return auth_limiter
+    storage = storage_from_string(f"redis://localhost:{config.redis_port}")
+    return FixedWindowRateLimiter(storage)
 
 
 def auth_limits(username: str) -> list[tuple[RateLimitItemPerMinute, str]]:
