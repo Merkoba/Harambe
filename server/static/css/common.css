@@ -539,3 +539,8 @@ select.settings_widget {
     border-top-right-radius: var(--button_border_radius);;
     border-bottom-right-radius: var(--button_border_radius);;
 }
+
+select option {
+    color: FieldText;
+    background-color: Field;
+}
