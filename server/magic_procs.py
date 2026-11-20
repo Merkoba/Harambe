@@ -19,111 +19,106 @@ import utils
 # Demuxers ffmpeg may use for each kind of input.
 # Never allow playlist/script demuxers (hls, concat, dash, ...): they
 # let a crafted upload make ffmpeg read local files or fetch URLs.
-IMAGE_FORMATS = ",".join(
-    [
-        "image2",
-        "png_pipe",
-        "jpeg_pipe",
-        "webp_pipe",
-        "bmp_pipe",
-        "tiff_pipe",
-        "qoi_pipe",
-        "jpegxl_pipe",
-        "psd_pipe",
-        "apng",
-        "gif",
-        "gif_pipe",
-        "ico",
-        "mov",  # avif / heic
-    ]
+IMAGE_FORMATS = (
+    "image2",
+    "png_pipe",
+    "jpeg_pipe",
+    "webp_pipe",
+    "bmp_pipe",
+    "tiff_pipe",
+    "qoi_pipe",
+    "jpegxl_pipe",
+    "psd_pipe",
+    "apng",
+    "gif",
+    "gif_pipe",
+    "ico",
+    "mov",  # avif / heic
 )
 
-AUDIO_FORMATS = ",".join(
-    [
-        "mp3",
-        "flac",
-        "wav",
-        "w64",
-        "ogg",
-        "aiff",
-        "caf",
-        "mov",  # m4a / alac
-        "matroska",  # mka / webm
-        "aac",
-        "ac3",
-        "eac3",
-        "dts",
-        "truehd",
-        "mlp",
-        "loas",
-        "wv",
-        "ape",
-        "tta",
-        "tak",
-        "shn",
-        "amr",
-        "au",
-        "dsf",
-        "mpc",
-        "mpc8",
-        "asf",  # wma
-    ]
+AUDIO_FORMATS = (
+    "mp3",
+    "flac",
+    "wav",
+    "w64",
+    "ogg",
+    "aiff",
+    "caf",
+    "mov",  # m4a / alac
+    "matroska",  # mka / webm
+    "aac",
+    "ac3",
+    "eac3",
+    "dts",
+    "truehd",
+    "mlp",
+    "loas",
+    "wv",
+    "ape",
+    "tta",
+    "tak",
+    "shn",
+    "amr",
+    "au",
+    "dsf",
+    "mpc",
+    "mpc8",
+    "asf",  # wma
 )
 
-VIDEO_FORMATS = ",".join(
-    [
-        "mov",
-        "matroska",
-        "avi",
-        "asf",
-        "flv",
-        "mpegts",
-        "mpeg",
-        "mpegvideo",
-        "m4v",
-        "h264",
-        "hevc",
-        "ogg",
-        "ivf",
-        "obu",
-        "nut",
-        "rm",
-        "mxf",
-    ]
+VIDEO_FORMATS = (
+    "mov",
+    "matroska",
+    "avi",
+    "asf",
+    "flv",
+    "mpegts",
+    "mpeg",
+    "mpegvideo",
+    "m4v",
+    "h264",
+    "hevc",
+    "ogg",
+    "ivf",
+    "obu",
+    "nut",
+    "rm",
+    "mxf",
 )
+
 
 # Concurrency limit for magic jobs (re-reads config so hot reload works)
-jobs_cond = threading.Condition()
-jobs_running = 0
+class JobLimiter:
+    def __init__(self) -> None:
+        self.cond = threading.Condition()
+        self.running = 0
+
+    def acquire(self) -> bool:
+        deadline = time.monotonic() + max(0, config.magic_queue_timeout)
+
+        with self.cond:
+            while self.running >= max(1, config.magic_max_jobs):
+                remaining = deadline - time.monotonic()
+
+                if remaining <= 0:
+                    return False
+
+                self.cond.wait(remaining)
+
+            self.running += 1
+            return True
+
+    def release(self) -> None:
+        with self.cond:
+            self.running -= 1
+            self.cond.notify()
 
 
-def acquire_job() -> bool:
-    global jobs_running
-    deadline = time.monotonic() + max(0, config.magic_queue_timeout)
-
-    with jobs_cond:
-        while jobs_running >= max(1, config.magic_max_jobs):
-            remaining = deadline - time.monotonic()
-
-            if remaining <= 0:
-                return False
-
-            jobs_cond.wait(remaining)
-
-        jobs_running += 1
-        return True
-
-
-def release_job() -> None:
-    global jobs_running
-
-    with jobs_cond:
-        jobs_running -= 1
-        jobs_cond.notify()
+jobs = JobLimiter()
 
 
 def do_magic(what: str, files: list[FileStorage]) -> tuple[bytes, str] | None:
-    if not acquire_job():
+    if not jobs.acquire():
         utils.error(f"{what} magic: too many jobs running")
         return None
 
@@ -158,7 +153,7 @@ def do_magic(what: str, files: list[FileStorage]) -> tuple[bytes, str] | None:
         utils.error(e)
         return None
     finally:
-        release_job()
+        jobs.release()
 
     if not result:
         return None
@@ -272,13 +267,15 @@ def save(file: FileStorage, path: Path) -> Path:
     return path
 
 
-def get_input(path: Path, formats: str, extra: list[str] | None = None) -> list[str]:
+def get_input(
+    path: Path, formats: tuple[str, ...], extra: list[str] | None = None
+) -> list[str]:
     # Input options apply only to the -i that follows them
     return [
         "-protocol_whitelist",
         "file",
         "-format_whitelist",
-        formats,
+        ",".join(formats),
         "-max_pixels",
         str(config.magic_max_pixels),
         *(extra or []),
