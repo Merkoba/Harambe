@@ -464,14 +464,20 @@ def add_user(
     max_size: int = 0,
     reader: bool = True,
     mark: str = "",
-    lister: bool = config.default_lister,
-    poster: bool = config.default_poster,
-    reacter: bool = config.default_reacter,
-    mage: bool = config.default_mage,
+    lister: bool | None = None,
+    poster: bool | None = None,
+    reacter: bool | None = None,
+    mage: bool | None = None,
     user_id: int | None = None,
 ) -> int | None:
     if (not username) or (not password):
         return None
+
+    # Resolve defaults at call time so hot-reloaded config.toml changes apply
+    lister_val = config.default_lister if lister is None else lister
+    poster_val = config.default_poster if poster is None else poster
+    reacter_val = config.default_reacter if reacter is None else reacter
+    mage_val = config.default_mage if mage is None else mage
 
     connection = get_conn()
     conn, c = connection.tuple()
@@ -486,10 +492,10 @@ def add_user(
         max_size,
         reader,
         mark,
-        lister,
-        poster,
-        reacter,
-        mage,
+        lister_val,
+        poster_val,
+        reacter_val,
+        mage_val,
     ]
 
     columns = [
@@ -1202,7 +1208,8 @@ def edit_reaction(reaction_id: int, value: str) -> None:
 def username_exists(username: str) -> bool:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("select username from users where username = ?", (username,))
+    # SECURITY: Case-insensitive uniqueness prevents 'Admin' / 'admin' spoofing
+    c.execute("select username from users where lower(username) = lower(?)", (username,))
     result = c.fetchone()
     conn.close()
     return result is not None

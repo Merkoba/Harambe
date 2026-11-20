@@ -334,7 +334,7 @@ def check_value(user: User | None, what: str, value: Any) -> tuple[bool, Any]:
         if not value:
             return False, None
 
-        if not value.isalnum():
+        if not (value.isascii() and value.isalnum()):
             return False, None
 
         if len(value) > config.max_user_username_length:
@@ -435,6 +435,9 @@ def edit_user(
     if not request:
         return error("No Request")
 
+    if (not admin) or (not admin.admin):
+        return error("Forbidden")
+
     user = None
 
     if mode == "edit":
@@ -506,7 +509,7 @@ def edit_user(
         if not user:
             return error("User not found")
 
-        if (n_args["username"] != user.username) and database.username_exists(
+        if (n_args["username"].lower() != user.username.lower()) and database.username_exists(
             n_args["username"]
         ):
             return error("Username already exists")
@@ -647,13 +650,16 @@ def check_auth(username: str, password: str) -> User | None:
     return None
 
 
-def delete_users(ids: list[int], admin_id: int) -> tuple[str, int]:
+def delete_users(ids: list[int], admin: User) -> tuple[str, int]:
+    if (not admin) or (not admin.admin):
+        return utils.bad("Forbidden")
+
     clean_ids = parse_user_ids(ids)
 
     if not clean_ids:
         return utils.bad("User ids were not provided")
 
-    if admin_id in clean_ids:
+    if admin.id in clean_ids:
         return utils.bad("You can't delete yourself")
 
     for user_id in clean_ids:
@@ -662,7 +668,10 @@ def delete_users(ids: list[int], admin_id: int) -> tuple[str, int]:
     return utils.ok("User deleted successfully")
 
 
-def delete_user(user_id: int, admin_id: int) -> tuple[str, int]:
+def delete_user(user_id: int, admin: User) -> tuple[str, int]:
+    if (not admin) or (not admin.admin):
+        return utils.bad("Forbidden")
+
     clean_ids = parse_user_ids([user_id])
 
     if not clean_ids:
@@ -670,7 +679,7 @@ def delete_user(user_id: int, admin_id: int) -> tuple[str, int]:
 
     uid = clean_ids[0]
 
-    if uid == admin_id:
+    if uid == admin.id:
         return utils.bad("You can't delete yourself")
 
     do_delete_user(uid)
@@ -684,7 +693,10 @@ def do_delete_user(user_id: int) -> None:
     database.delete_user(user_id)
 
 
-def delete_normal_users() -> tuple[str, int]:
+def delete_normal_users(admin: User) -> tuple[str, int]:
+    if (not admin) or (not admin.admin):
+        return utils.bad("Forbidden")
+
     database.delete_normal_users()
     return utils.ok("Normal users deleted")
 
@@ -802,7 +814,11 @@ def mod_user(
         if len(clean_ids) != 1:
             return utils.bad("Only one user can be changed at a time")
 
-        if database.username_exists(checked_value):
+        target = get_user(clean_ids[0])
+
+        if (
+            (not target) or (checked_value.lower() != target.username.lower())
+        ) and database.username_exists(checked_value):
             return utils.bad("Username already exists")
 
     try:
@@ -855,7 +871,7 @@ def register(request: Request) -> tuple[bool, str, User | None]:
     if config.register_code:
         code = request.form.get("code", "")
 
-        if code != config.register_code:
+        if not hmac.compare_digest(code, config.register_code):
             return False, "Invalid code", None
 
     # Captcha
@@ -927,7 +943,14 @@ def register(request: Request) -> tuple[bool, str, User | None]:
     # Database
     try:
         user_id = database.add_user(
-            "add", username=username, password=password, name=name, mage=config.default_mage
+            "add",
+            username=username,
+            password=password,
+            name=name,
+            lister=config.default_lister,
+            poster=config.default_poster,
+            reacter=config.default_reacter,
+            mage=config.default_mage,
         )
     except sqlite3.IntegrityError:
         return False, "User already exists", None

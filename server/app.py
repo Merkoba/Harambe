@@ -1329,7 +1329,7 @@ def delete_users() -> Any:
     if not user:
         return error_json
 
-    return user_procs.delete_users(ids, user.id)
+    return user_procs.delete_users(ids, user)
 
 
 @app.route("/delete_normal_users", methods=["POST"])
@@ -1337,7 +1337,12 @@ def delete_users() -> Any:
 @payload_check()
 @admin_required
 def delete_normal_users() -> Any:
-    return user_procs.delete_normal_users()
+    user = get_user()
+
+    if not user:
+        return error_json
+
+    return user_procs.delete_normal_users(user)
 
 
 @app.route("/mod_user", methods=["POST"])
