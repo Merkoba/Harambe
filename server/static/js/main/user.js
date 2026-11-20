@@ -74,12 +74,25 @@ App.edit_name = () => {
 }
 
 App.edit_password = () => {
-  App.user_mod_input(`password`, ``, `password`, (what, value, vtype) => {
-    App.do_user_edit(what, value, vtype, `Password`)
+  App.prompt_text({
+    placeholder: `Type your current password`,
+    max: App.max_reaction_length,
+    password: true,
+    callback: (current_password) => {
+      if (!current_password) {
+        return
+      }
+
+      App.user_mod_input(`password`, ``, `password`, (what, value, vtype) => {
+        App.do_user_edit(what, value, vtype, `Password`, null, {
+          current_password,
+        })
+      })
+    },
   })
 }
 
-App.do_user_edit = async (what, value, vtype, title, callback) => {
+App.do_user_edit = async (what, value, vtype, title, callback, extra = {}) => {
   let ids = [App.user_id]
 
   let response = await fetch(`/mod_user`, {
@@ -87,7 +100,7 @@ App.do_user_edit = async (what, value, vtype, title, callback) => {
     headers: {
       "Content-Type": `application/json`,
     },
-    body: JSON.stringify({ids, what, value, vtype}),
+    body: JSON.stringify({ids, what, value, vtype, ...extra}),
   })
 
   if (response.ok) {

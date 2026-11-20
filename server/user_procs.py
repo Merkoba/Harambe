@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 # Standard
+import hmac
 import time
+import hashlib
 from dataclasses import dataclass
 from collections import deque
 from functools import cache
@@ -95,6 +97,72 @@ user_types = {
 
 
 user_data: dict[str, UserData] = {}
+
+# Precomputed once so check_auth() can run constant-cost password verification
+# even when a username does not exist (mitigates timing username enumeration).
+_DUMMY_PASSWORD_HASH = hashpass("dummy-password-for-timing")
+
+_DECR_IF_POSITIVE_LUA = """
+local cur = tonumber(redis.call("get", KEYS[1]) or "0")
+if cur > 0 then
+    return redis.call("decr", KEYS[1])
+end
+return 0
+"""
+
+
+def session_token(user: User, secret: str) -> str:
+    """Derive a session token bound to the user's password hash."""
+    msg = f"{user.id}:{user.password}".encode()
+    return hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()
+
+
+def parse_user_ids(ids: Any) -> list[int] | None:
+    if (not isinstance(ids, list)) or (not ids):
+        return None
+
+    clean: list[int] = []
+    seen: set[int] = set()
+
+    for raw_id in ids:
+        if isinstance(raw_id, bool):
+            return None
+
+        try:
+            uid = int(raw_id)
+        except (TypeError, ValueError):
+            return None
+
+        if uid <= 0:
+            return None
+
+        if uid not in seen:
+            seen.add(uid)
+            clean.append(uid)
+
+    return clean
+
+
+def parse_bool(value: Any) -> tuple[bool, bool]:
+    if isinstance(value, bool):
+        return True, value
+
+    if isinstance(value, int):
+        if value in (0, 1):
+            return True, bool(value)
+
+        return False, False
+
+    if isinstance(value, str):
+        low = value.strip().lower()
+
+        if low in ("1", "true", "yes", "on"):
+            return True, True
+
+        if low in ("0", "false", "no", "off"):
+            return True, False
+
+    return False, False
 
 
 def make_user(user: DbUser, now: int) -> User:
@@ -383,7 +451,7 @@ def edit_user(
         n_args[key] = value
 
     if user and (user.id == admin.id):
-        args["admin"] = True
+        n_args["admin"] = True
 
     required = ["username", "password"]
 
@@ -421,9 +489,11 @@ def auth_limits(username: str) -> list[tuple[RateLimitItemPerMinute, str]]:
     ip = (request.remote_addr or "unknown") if has_request_context() else "local"
 
     return [
+        # SECURITY: Scope per-user throttling to (ip, username) so an external
+        # attacker cannot globally lock out legitimate users from other IPs.
         (
             RateLimitItemPerMinute(config.auth_fails_per_user, window),
-            f"authfail:user:{username.lower()}",
+            f"authfail:user:{ip}:{username.lower()}",
         ),
         (
             RateLimitItemPerMinute(config.auth_fails_per_ip, window),
@@ -432,8 +502,16 @@ def auth_limits(username: str) -> list[tuple[RateLimitItemPerMinute, str]]:
     ]
 
 
+def _decr_limit(
+    limiter: FixedWindowRateLimiter, item: RateLimitItemPerMinute, key: str
+) -> None:
+    storage: Any = limiter.storage
+    full_key = storage.prefixed_key(item.key_for(key))
+    storage.get_connection().eval(_DECR_IF_POSITIVE_LUA, 1, full_key)
+
+
 def auth_blocked(username: str) -> bool:
-    """True if this username or the client IP has too many failed logins."""
+    """True if this (IP, username) or client IP has too many failed logins."""
     try:
         limiter = get_auth_limiter()
         return any(not limiter.test(item, key) for item, key in auth_limits(username))
@@ -441,6 +519,47 @@ def auth_blocked(username: str) -> bool:
         # Fail closed: if redis is down, don't allow unlimited guessing
         utils.error(e)
         return True
+
+
+def consume_auth_attempt(username: str) -> bool:
+    """Atomically reserve an auth attempt slot before password hashing."""
+    try:
+        limiter = get_auth_limiter()
+        user_limit, ip_limit = auth_limits(username)
+        user_item, user_key = user_limit
+        ip_item, ip_key = ip_limit
+
+        if (not limiter.test(user_item, user_key)) or (
+            not limiter.test(ip_item, ip_key)
+        ):
+            return False
+
+        if not limiter.hit(user_item, user_key):
+            return False
+
+        if not limiter.hit(ip_item, ip_key):
+            _decr_limit(limiter, user_item, user_key)
+            return False
+
+        return True
+    except Exception as e:
+        # Fail closed: if redis is down, don't allow unlimited guessing
+        utils.error(e)
+        return False
+
+
+def refund_auth_attempt(username: str) -> None:
+    """Clear (IP, username) failures and refund this attempt's IP slot on success."""
+    try:
+        limiter = get_auth_limiter()
+        user_limit, ip_limit = auth_limits(username)
+        user_item, user_key = user_limit
+        ip_item, ip_key = ip_limit
+
+        limiter.clear(user_item, user_key)
+        _decr_limit(limiter, ip_item, ip_key)
+    except Exception as e:
+        utils.error(e)
 
 
 def register_auth_fail(username: str) -> None:
@@ -454,41 +573,51 @@ def register_auth_fail(username: str) -> None:
 
 
 def check_auth(username: str, password: str) -> User | None:
-    # SECURITY: Limit failed attempts per username and per IP
-    if auth_blocked(username):
+    # SECURITY: Consume attempt atomically before slow password hashing
+    # to prevent concurrent TOCTOU brute-force bursts.
+    if not consume_auth_attempt(username):
         return None
 
     user = get_user(username=username)
 
     if user and (user.username == username):
         if checkpass(user.password, password):
+            refund_auth_attempt(username)
             return user
+    else:
+        # SECURITY: Equalize timing when username does not exist
+        checkpass(_DUMMY_PASSWORD_HASH, password)
 
-    register_auth_fail(username)
     return None
 
 
 def delete_users(ids: list[int], admin_id: int) -> tuple[str, int]:
-    if not ids:
-        return utils.bad("Usernames were not provided")
+    clean_ids = parse_user_ids(ids)
 
-    if admin_id in ids:
+    if not clean_ids:
+        return utils.bad("User ids were not provided")
+
+    if admin_id in clean_ids:
         return utils.bad("You can't delete yourself")
 
-    for username in ids:
-        do_delete_user(username)
+    for user_id in clean_ids:
+        do_delete_user(user_id)
 
     return utils.ok("User deleted successfully")
 
 
 def delete_user(user_id: int, admin_id: int) -> tuple[str, int]:
-    if not user_id:
+    clean_ids = parse_user_ids([user_id])
+
+    if not clean_ids:
         return utils.bad("User id was not provided")
 
-    if user_id == admin_id:
+    uid = clean_ids[0]
+
+    if uid == admin_id:
         return utils.bad("You can't delete yourself")
 
-    do_delete_user(user_id)
+    do_delete_user(uid)
     return utils.ok("User deleted successfully")
 
 
@@ -525,41 +654,81 @@ def check_user_max(user: User, size: int) -> bool:
 
 
 def mod_user(
-    ids: list[int], what: str, value: str, vtype: str, user: User
+    ids: list[int],
+    what: str,
+    value: Any,
+    vtype: str,
+    user: User,
+    current_password: str = "",
 ) -> tuple[str, int]:
-    if not what:
+    if (not what) or (not isinstance(what, str)):
         return utils.bad("No field provided")
 
+    clean_ids = parse_user_ids(ids)
+
+    if not clean_ids:
+        return utils.bad("Invalid user ids")
+
+    expected_type = user_types.get(what)
+
+    if (not expected_type) or (what not in database.MOD_USER_COLUMNS):
+        return utils.bad("Invalid field")
+
     if not user.admin:
-        if (len(ids) != 1) or (ids[0] != user.id):
+        if (len(clean_ids) != 1) or (clean_ids[0] != user.id):
             return utils.bad("Forbidden")
 
-        # SECURITY: Non-admins may only edit harmless profile fields on themselves.
-        # Previously any logged-in user could set admin/reader/poster/max_size/etc
-        # on their own account (privilege escalation).
-        if what not in ["name", "password"]:
+        # SECURITY: Non-admins may only edit allowed profile fields on themselves.
+        if what == "name":
+            if not config.allow_name_edit:
+                return utils.bad("Forbidden")
+        elif what == "password":
+            if not config.allow_password_edit:
+                return utils.bad("Forbidden")
+
+            if (not isinstance(current_password, str)) or (not current_password):
+                return utils.bad("Current password required")
+
+            if not check_auth(user.username, current_password):
+                return utils.bad("Invalid current password")
+        else:
             return utils.bad("Forbidden")
+    elif (what == "password") and current_password and (clean_ids == [user.id]):
+        if not check_auth(user.username, current_password):
+            return utils.bad("Invalid current password")
 
     new_value: Any = None
 
-    if vtype == "int":
+    # SECURITY: Derive expected type from user_types rather than trusting client vtype.
+    if expected_type == "int":
+        if isinstance(value, bool):
+            return utils.bad("Invalid value")
+
         try:
             new_value = max(0, int(value))
-        except ValueError:
-            new_value = 0
-    elif vtype == "string":
-        new_value = str(value)
-    elif vtype == "bool":
-        new_value = bool(value)
-    elif vtype == "number":
-        new_value = int(value)
+        except (TypeError, ValueError):
+            return utils.bad("Invalid value")
+    elif expected_type == "string":
+        if not isinstance(value, str):
+            return utils.bad("Invalid value")
+
+        new_value = value
+    elif expected_type == "bool":
+        ok_bool, parsed_bool = parse_bool(value)
+
+        if not ok_bool:
+            return utils.bad("Invalid value")
+
+        new_value = parsed_bool
 
     if new_value is None:
         return utils.bad("Invalid value")
 
     if user.admin and (what == "admin"):
-        if user.id in ids:
-            ids.remove(user.id)
+        clean_ids = [uid for uid in clean_ids if uid != user.id]
+
+        if not clean_ids:
+            return utils.bad("You can't change your own admin status")
 
     ok, checked_value = check_value(None, what, new_value)
 
@@ -567,13 +736,13 @@ def mod_user(
         return utils.bad("Invalid value")
 
     if what == "username":
-        if len(ids) != 1:
+        if len(clean_ids) != 1:
             return utils.bad("Only one user can be changed at a time")
 
         if database.username_exists(checked_value):
             return utils.bad("Username already exists")
 
-    database.mod_user(ids, what, checked_value)
+    database.mod_user(clean_ids, what, checked_value)
     return utils.ok()
 
 

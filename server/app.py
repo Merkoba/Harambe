@@ -2,6 +2,7 @@ from __future__ import annotations
 
 # Standard
 import re
+import hmac
 import secrets
 from pathlib import Path
 from typing import Any
@@ -151,7 +152,21 @@ def get_user() -> User | None:
     if not user_id:
         return None
 
-    return user_procs.get_user(user_id)
+    user = user_procs.get_user(user_id)
+
+    if not user:
+        return None
+
+    # SECURITY: Reject sessions whose password-bound token no longer matches
+    # (e.g. after a password change on another device or by an admin).
+    token = session.get("pw_token")
+    expected = user_procs.session_token(user, str(app.secret_key))
+
+    if (not isinstance(token, str)) or (not hmac.compare_digest(token, expected)):
+        session.clear()
+        return None
+
+    return user
 
 
 def logged_in() -> bool:
@@ -268,6 +283,7 @@ def fill_session(user: User) -> None:
     # SECURITY: Start from a clean session on login (avoid carrying over old state)
     session.clear()
     session["user_id"] = user.id
+    session["pw_token"] = user_procs.session_token(user, str(app.secret_key))
     session.permanent = True
 
 
@@ -1282,6 +1298,14 @@ def edit_user(user_id: int = 0) -> Any:
             if mode == "add":
                 return redirect(url_for("admin", what="users"))
 
+            if user_id == admin.id:
+                updated_admin = user_procs.get_user(admin.id)
+
+                if updated_admin:
+                    session["pw_token"] = user_procs.session_token(
+                        updated_admin, str(app.secret_key)
+                    )
+
             return show_edit("Updated")
 
         return show_edit(msg)
@@ -1331,11 +1355,31 @@ def mod_user() -> Any:
     what = data.get("what", None)
     value = data.get("value", None)
     vtype = data.get("vtype", None)
+    raw_current_password = data.get("current_password", "")
+
+    current_password = (
+        raw_current_password if isinstance(raw_current_password, str) else ""
+    )
 
     if (not ids) or (not what) or (value is None) or (not vtype):
         return error_json
 
-    return user_procs.mod_user(ids, what, value, vtype, user)
+    resp, status = user_procs.mod_user(
+        ids, what, value, vtype, user, current_password=current_password
+    )
+
+    if (status == 200) and (what == "password"):
+        clean_ids = user_procs.parse_user_ids(ids)
+
+        if clean_ids and (user.id in clean_ids):
+            updated_user = user_procs.get_user(user.id)
+
+            if updated_user:
+                session["pw_token"] = user_procs.session_token(
+                    updated_user, str(app.secret_key)
+                )
+
+    return resp, status
 
 
 # ICONS
