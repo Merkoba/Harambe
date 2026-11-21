@@ -5,6 +5,8 @@ import re
 import html
 import time
 import json
+import base64
+import hashlib
 import string
 import random
 import secrets
@@ -38,6 +40,8 @@ Items = list[Post] | list[Reaction] | list[User]
 # rate-limiter counters in DB 0, and respect config.redis_port.
 CAPTCHA_KEY_PREFIX = "captcha_"
 CAPTCHA_KEY_RE = re.compile(r"^captcha_[0-9a-f]{32}$")
+URL_CACHE_PREFIX = "url_cache:"
+MAX_CACHED_THUMBNAIL_BYTES = 2 * 1024 * 1024
 redis_client = redis.Redis(host="localhost", port=config.redis_port, db=1)
 
 captcha_generator = ImageCaptcha(
@@ -623,6 +627,36 @@ def redis_delete(key: str) -> None:
     redis_client.delete(key)
 
 
+def url_cache_get(key: str) -> dict[str, Any] | None:
+    if config.url_cache_time <= 0:
+        return None
+
+    try:
+        value = redis_get(key)
+    except Exception as e:
+        error(e)
+        return None
+
+    if isinstance(value, dict) and value:
+        return value
+
+    return None
+
+
+def url_cache_set(
+    key: str, value: dict[str, Any], expire: int | None = None
+) -> None:
+    ttl = config.url_cache_time if expire is None else expire
+
+    if ttl <= 0:
+        return
+
+    try:
+        redis_save(key, value, ttl)
+    except Exception as e:
+        error(e)
+
+
 def get_content_type(file: FileStorage) -> str:
     return file.content_type or mimetypes.guess_type(file.filename or "")[0] or ""
 
@@ -740,6 +774,25 @@ def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
         return None
 
     vid = yt_info[1]
+    cache_key = f"{URL_CACHE_PREFIX}yt:{vid}"
+    cached = url_cache_get(cache_key)
+
+    if cached is not None:
+        if cached.get("missing"):
+            return None
+
+        title = str(cached.get("title", ""))
+        description = str(cached.get("description", ""))
+        thumb_b64 = cached.get("thumbnail")
+        thumbnail: bytes | None = None
+
+        if isinstance(thumb_b64, str) and thumb_b64:
+            try:
+                thumbnail = base64.b64decode(thumb_b64)
+            except Exception:
+                thumbnail = None
+
+        return title, description, thumbnail
 
     try:
         key = config.youtube_key
@@ -750,12 +803,12 @@ def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
         if response.status_code == 200:
             data = response.json()
 
-            if data["items"]:
+            if data.get("items"):
                 snippet = data["items"][0]["snippet"]
                 title = snippet.get("title", "")
                 description = snippet.get("description", "")
-                thumbnail: bytes | None = None
-                thumbnails = snippet["thumbnails"]
+                thumbnail = None
+                thumbnails = snippet.get("thumbnails", {})
                 thumbnail_url = None
 
                 for quality in ["maxres", "high", "medium", "default"]:
@@ -769,7 +822,28 @@ def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
                     if img_response.status_code == 200:
                         thumbnail = img_response.content
 
+                thumb_payload = (
+                    base64.b64encode(thumbnail).decode("ascii")
+                    if thumbnail and (len(thumbnail) <= MAX_CACHED_THUMBNAIL_BYTES)
+                    else None
+                )
+
+                url_cache_set(
+                    cache_key,
+                    {
+                        "title": title,
+                        "description": description,
+                        "thumbnail": thumb_payload,
+                    },
+                )
+
                 return title, description, thumbnail
+
+            url_cache_set(
+                cache_key,
+                {"missing": True},
+                expire=min(config.url_cache_time, 300),
+            )
         else:
             return None
     except Exception:
@@ -809,6 +883,13 @@ def get_url_info(url: str) -> tuple[str, str] | None:
         if not is_public_url(url):
             return None
 
+        url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
+        cache_key = f"{URL_CACHE_PREFIX}web:{url_hash}"
+        cached = url_cache_get(cache_key)
+
+        if cached is not None:
+            return str(cached.get("title", "")), str(cached.get("description", ""))
+
         # Redirects disabled so a public URL can't bounce to an internal one
         response = requests.get(url, timeout=5, allow_redirects=False)
 
@@ -839,6 +920,7 @@ def get_url_info(url: str) -> tuple[str, str] | None:
             if desc_match:
                 description = unescape_html(desc_match.group(1)).strip()
 
+            url_cache_set(cache_key, {"title": title, "description": description})
             return title, description
     except Exception:
         pass

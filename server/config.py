@@ -477,6 +477,9 @@ class Config:
         # Fetch URL for title
         self.fetch_url = True
 
+        # Cache duration in seconds for fetched URL info in Redis (0 to disable)
+        self.url_cache_time: int = 86400
+
         # Allow descriptions in the web interface
         self.allow_descriptions = True
 
