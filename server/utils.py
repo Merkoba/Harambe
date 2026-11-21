@@ -2,6 +2,7 @@ from __future__ import annotations
 
 # Standard
 import re
+import html
 import time
 import json
 import string
@@ -263,6 +264,13 @@ def load_icons() -> list[str]:
 
 def single_line(s: str) -> str:
     return " ".join(s.split()).strip()
+
+
+def unescape_html(text: str) -> str:
+    if not text:
+        return ""
+
+    return html.unescape(text)
 
 
 def q(*args: Any) -> None:
@@ -809,11 +817,11 @@ def get_url_info(url: str) -> tuple[str, str] | None:
             description = ""
 
             title_match = re.search(
-                r"<title>(.*?)</title>", response.text, re.IGNORECASE
+                r"<title>(.*?)</title>", response.text, re.IGNORECASE | re.DOTALL
             )
 
             if title_match:
-                title = title_match.group(1).strip()
+                title = single_line(unescape_html(title_match.group(1)))
 
             desc_match = re.search(
                 r'<meta\s+name=["\']description["\']\s+content=["\'](.*?)["\']\s*/?>',
@@ -829,7 +837,7 @@ def get_url_info(url: str) -> tuple[str, str] | None:
                 )
 
             if desc_match:
-                description = desc_match.group(1).strip()
+                description = unescape_html(desc_match.group(1)).strip()
 
             return title, description
     except Exception:

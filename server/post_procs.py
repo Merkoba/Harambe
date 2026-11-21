@@ -189,7 +189,7 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
     name = post.name
     ext = post.ext
     full = get_full_name(post)
-    title = post.title
+    title = utils.unescape_html(post.title)
     date = post.date
     size = post.size
     views = post.views
@@ -199,7 +199,7 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
     lister = post.author.lister if post.author else False
     listed = (post.privacy == "public") and lister
     otl = config.original_title_length
-    original = post.original or post.title[:otl].strip() or post.name
+    original = post.original or title[:otl].strip() or post.name
     original_full = get_original_name(original, post)
     ago = utils.time_ago(date, now)
     date_1 = utils.nice_date(date, "date")
@@ -683,6 +683,8 @@ def check_storage(incoming_size: int = 0) -> None:
 def edit_post_title(ids: list[int], title: str, user: User) -> tuple[str, int]:
     if not ids:
         return utils.bad("Missing ids")
+
+    title = utils.unescape_html(title).strip()
 
     if not title:
         return utils.bad("Missing title")

@@ -49,7 +49,7 @@ def make_reaction(reaction: DbReaction, now: int) -> Reaction:
         pname = reaction.parent.name
         pshow = f"{reaction.parent.name} {reaction.parent.ext}".strip()
         pmtype = reaction.parent.mtype
-        ptitle = reaction.parent.title
+        ptitle = utils.unescape_html(reaction.parent.title)
         poriginal = reaction.parent.original
         pfull = post_procs.get_full_name(reaction.parent)
     else:

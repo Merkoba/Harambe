@@ -250,7 +250,14 @@ App.edit_title = () => {
       if (response.ok) {
         let json = await App.json(response)
         App.post.title = json.title
-        DOM.el(`#title`).textContent = App.post.title || App.post.original
+        let title_el = DOM.el(`#title`)
+        let new_title = App.post.title || App.post.original
+
+        if (title_el) {
+          title_el.textContent = new_title
+          title_el.title = new_title
+        }
+
         document.title = App.post.title || App.post.name
       }
       else {
@@ -436,7 +443,17 @@ App.apply_update = (update) => {
 
   App.post.title = update.title
   document.title = update.post_title
-  DOM.el(`#title`).textContent = update.title || App.post.original
+  let title_el = DOM.el(`#title`)
+
+  if (title_el) {
+    let new_title = update.title || App.post.original
+    title_el.textContent = new_title
+
+    if (!title_el.classList.contains(`expanded`)) {
+      title_el.title = new_title
+    }
+  }
+
   DOM.el(`#views`).textContent = `${update.views} ${update.views === 1 ? `view` : `views`}`
 }
 
