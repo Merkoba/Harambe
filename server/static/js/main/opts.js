@@ -195,6 +195,7 @@ App.setup_you_opts = (user_id, show = false, parent = ``) => {
         App.location(`/list/posts?user_id=${user_id}`)
       },
       icon: App.icon(`posts`),
+      title: `See your posts`
     })
 
     App.bind_button({
@@ -203,6 +204,7 @@ App.setup_you_opts = (user_id, show = false, parent = ``) => {
         App.location(`/list/reactions?user_id=${user_id}`)
       },
       icon: App.icon(`reactions`),
+      title: `See your reactions`
     })
 
     App.bind_button({
@@ -210,8 +212,9 @@ App.setup_you_opts = (user_id, show = false, parent = ``) => {
       func: () => {
         App.edit_name()
       },
-      icon: App.icon(`edit`),
+      icon: App.icon(`name`),
       close: false,
+      title: `Change your public name`
     })
 
     App.bind_button({
@@ -219,8 +222,9 @@ App.setup_you_opts = (user_id, show = false, parent = ``) => {
       func: () => {
         App.edit_password()
       },
-      icon: App.icon(`edit`),
+      icon: App.icon(`password`),
       close: false,
+      title: `Change your password`
     })
 
     App.bind_button({
@@ -230,6 +234,7 @@ App.setup_you_opts = (user_id, show = false, parent = ``) => {
       },
       icon: App.icon(`settings`),
       close: false,
+      title: `Change some personal settings`
     })
 
     App.bind_button({
@@ -245,6 +250,7 @@ App.setup_you_opts = (user_id, show = false, parent = ``) => {
         App.confirmbox(confirm_args)
       },
       icon: App.icon(`logout`),
+      title: `Log out of your session`
     })
   }, show, parent)
 }

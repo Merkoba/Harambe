@@ -178,6 +178,12 @@ def fill_icons(config: Config) -> None:
     # Icon for text
     config.icons["text"] = "📝"
 
+    # Icon for name
+    config.icons["name"] = "🪪"
+
+    # Icon for password
+    config.icons["password"] = "🔒"
+
     # Icon for magic
     config.icons["magic"] = "🔮"
 
