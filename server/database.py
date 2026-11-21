@@ -61,6 +61,15 @@ schemas = {
         "reacter": "integer default 1",
         "mage": "integer default 0",
     },
+    "messages": {
+        "id": "integer primary key autoincrement",
+        "subject": "text default ''",
+        "contact": "text default ''",
+        "body": "text default ''",
+        "username": "text default ''",
+        "date": "integer default 0",
+        "read": "integer default 0",
+    },
 }
 
 
@@ -81,6 +90,11 @@ indexes = {
     "users": [
         "CREATE INDEX IF NOT EXISTS idx_users_id ON users(id);",
         "CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);",
+    ],
+    "messages": [
+        "CREATE INDEX IF NOT EXISTS idx_messages_id ON messages(id);",
+        "CREATE INDEX IF NOT EXISTS idx_messages_date ON messages(date);",
+        "CREATE INDEX IF NOT EXISTS idx_messages_read ON messages(read);",
     ],
 }
 
@@ -145,6 +159,17 @@ class User:
 
 
 @dataclass
+class Message:
+    id: int
+    subject: str
+    contact: str
+    body: str
+    username: str
+    date: int
+    read: bool
+
+
+@dataclass
 class Connection:
     conn: sqlite3.Connection
     c: sqlite3.Cursor
@@ -181,6 +206,7 @@ def check_db() -> None:
         ("posts" not in tables)
         or ("reactions" not in tables)
         or ("users" not in tables)
+        or ("messages" not in tables)
     ):
         sys.exit(msg)
 
@@ -1217,3 +1243,112 @@ def username_exists(username: str) -> bool:
     result = c.fetchone()
     conn.close()
     return result is not None
+
+
+def add_message(
+    subject: str,
+    contact: str,
+    body: str,
+    username: str = "",
+) -> int | None:
+    connection = get_conn()
+    conn, c = connection.tuple()
+    cols = ["subject", "contact", "body", "username", "date", "read"]
+    placeholders = ", ".join("?" for _ in cols)
+
+    c.execute(
+        f"insert into messages ({','.join(cols)}) values ({placeholders}) returning id",
+        (subject, contact, body, username, utils.now(), 0),
+    )
+
+    row = c.fetchone()
+    message_id = row[0] if row is not None else None
+    conn.commit()
+    conn.close()
+    return int(message_id) if message_id is not None else None
+
+
+def make_message(row: dict[str, Any]) -> Message:
+    return Message(
+        id=int(row.get("id") or 0),
+        subject=row.get("subject") or "",
+        contact=row.get("contact") or "",
+        body=row.get("body") or "",
+        username=row.get("username") or "",
+        date=int(row.get("date") or 0),
+        read=bool(row.get("read")),
+    )
+
+
+def get_messages(
+    message_id: int | None = None,
+    oconn: Connection | None = None,
+) -> list[Message]:
+    connection = get_conn(oconn)
+    conn, c = connection.tuple()
+
+    if message_id:
+        c.execute("select * from messages where id = ?", (message_id,))
+        rows = [c.fetchone()]
+    else:
+        c.execute("select * from messages")
+        rows = c.fetchall()
+
+    messages = [make_message(dict(row)) for row in rows if row]
+
+    if not oconn:
+        conn.close()
+
+    return messages
+
+
+def get_message_count(
+    unread_only: bool = False,
+    oconn: Connection | None = None,
+) -> int:
+    connection = get_conn(oconn)
+    conn, c = connection.tuple()
+
+    if unread_only:
+        c.execute("select count(*) from messages where read = 0")
+    else:
+        c.execute("select count(*) from messages")
+
+    result = c.fetchone()
+    count = int(result[0]) if result is not None else 0
+
+    if not oconn:
+        conn.close()
+
+    return count
+
+
+def set_messages_read(ids: list[int], read: bool) -> None:
+    if not ids:
+        return
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+    placeholders = ", ".join("?" for _ in ids)
+    c.execute(
+        f"update messages set read = ? where id in ({placeholders})",
+        (1 if read else 0, *ids),
+    )
+    conn.commit()
+    conn.close()
+
+
+def delete_message(message_id: int) -> None:
+    connection = get_conn()
+    conn, c = connection.tuple()
+    c.execute("delete from messages where id = ?", (message_id,))
+    conn.commit()
+    conn.close()
+
+
+def delete_all_messages() -> None:
+    connection = get_conn()
+    conn, c = connection.tuple()
+    c.execute("delete from messages")
+    conn.commit()
+    conn.close()

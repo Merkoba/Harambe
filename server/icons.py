@@ -190,6 +190,9 @@ def fill_icons(config: Config) -> None:
     # Icon for sort
     config.icons["sort"] = "🧬"
 
+    # Icon for inbox
+    config.icons["inbox"] = "📬"
+
 
 def fill_media_icons(config: Config) -> None:
     # Sample icon for admin pages

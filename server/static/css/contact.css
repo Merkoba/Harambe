@@ -1,0 +1,171 @@
+body, html {
+    color: var(--text_color);
+    background-color: var(--background_color);
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+#main {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.9rem;
+    width: 30rem;
+    max-width: 92vw;
+    margin: 1.5rem 0 2.5rem 0;
+}
+
+#header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.35rem;
+}
+
+#title {
+    font-size: 1.4rem;
+    font-weight: bold;
+}
+
+#subtitle {
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+#message {
+    background-color: var(--contrast_background);
+    border: 1px solid var(--frame_color);
+    color: var(--text_color);
+    padding: 0.55rem 0.75rem;
+    font-size: 0.95rem;
+    text-align: center;
+}
+
+#form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    width: 100%;
+}
+
+.hp_field {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    width: 100%;
+}
+
+.field_header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+label {
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+
+#body_count {
+    font-size: 0.8rem;
+    opacity: 0.75;
+}
+
+#form input[type="text"],
+#form textarea {
+    font-family: inherit;
+    font-size: 1rem;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem 0.5rem;
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    border: 1px solid var(--frame_color);
+    outline: none;
+}
+
+#form input[type="text"]:focus,
+#form textarea:focus {
+    border-color: var(--accent_color);
+}
+
+#form textarea {
+    resize: vertical;
+    min-height: 7rem;
+}
+
+#captcha_box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+#captcha_box img {
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--frame_color);
+}
+
+#captcha_box input[type="text"] {
+    text-align: center;
+}
+
+#buttons {
+    display: flex;
+    flex-direction: row;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+#submit_btn,
+#back_btn {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-family: inherit;
+    font-size: 1rem;
+    padding: 0.35rem 0.6rem;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    box-sizing: border-box;
+    border: 1px solid transparent;
+}
+
+#submit_btn {
+    background-color: var(--accent_color);
+    color: var(--accent_color_text);
+}
+
+#back_btn {
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    border-color: var(--frame_color);
+}
+
+#submit_btn:hover,
+#back_btn:hover {
+    filter: brightness(0.95);
+    border-color: var(--button_border);
+}
+
+#submit_btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+

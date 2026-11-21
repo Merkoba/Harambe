@@ -1,0 +1,80 @@
+{% extends "base.jinja" %}
+
+{% block head %}
+<title>Contact - {{main_title}}</title>
+<link rel="stylesheet" href="/static/css/contact.css">
+<script src="/static/js/main/contact.js"></script>
+{% endblock %}
+
+{% block body %}
+<div id="main">
+    <div id="header">
+        <div id="title">Contact</div>
+        <div id="subtitle">Send a message or abuse report to the site admins.</div>
+    </div>
+
+    {% if message %}
+    <div id="message">{{message}}</div>
+    {% endif %}
+
+    <form id="form" action="/contact" method="post">
+        <div class="hp_field" aria-hidden="true">
+            <input type="text" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
+        <div class="field">
+            <label for="subject">Subject</label>
+            <input
+                type="text"
+                id="subject"
+                name="subject"
+                value="{{subject}}"
+                placeholder="Subject (e.g. Abuse Report, Takedown, Question)"
+                minlength="3"
+                maxlength="{{max_subject_length}}"
+                required
+            >
+        </div>
+
+        <div class="field">
+            <label for="contact_info">Contact Info (Optional)</label>
+            <input
+                type="text"
+                id="contact_info"
+                name="contact"
+                value="{{contact_info}}"
+                placeholder="Email or handle if you want a reply"
+                maxlength="{{max_contact_length}}"
+            >
+        </div>
+
+        <div class="field">
+            <div class="field_header">
+                <label for="body">Message</label>
+                <div id="body_count" data-min="{{min_message_length}}" data-max="{{max_message_length}}">0 / {{max_message_length}}</div>
+            </div>
+            <textarea
+                id="body"
+                name="body"
+                rows="7"
+                placeholder="Describe your message or include links to any content you are reporting..."
+                minlength="{{min_message_length}}"
+                maxlength="{{max_message_length}}"
+                required
+            >{{body}}</textarea>
+        </div>
+
+        {% if captcha %}
+        <div id="captcha_box">
+            {% include "captcha.jinja" %}
+        </div>
+        {% endif %}
+
+        <div id="buttons">
+            <a id="back_btn" href="/">Back</a>
+            <button type="submit" id="submit_btn">Send Message</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+

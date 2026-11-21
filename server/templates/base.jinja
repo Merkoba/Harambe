@@ -90,6 +90,7 @@
             App.max_post_name_length = {{max_post_name_length | default(0) | tojson}}
             App.max_reaction_name_length = {{max_reaction_name_length | default(0) | tojson}}
             App.media_type = {{media_type | default(0) | tojson | safe}}
+            App.inbox_status = {{status | default(0) | tojson | safe}}
 
             App.image_magic_min_size = {{image_magic_min_size | default(0)}}
             App.audio_magic_min_size = {{audio_magic_min_size | default(0)}}
@@ -419,6 +420,7 @@
                 <div id="admin_opts_posts" class="aero_button">Posts</div>
                 <div id="admin_opts_reactions" class="aero_button">Reactions</div>
                 <div id="admin_opts_users" class="aero_button">Users</div>
+                <div id="admin_opts_inbox" class="aero_button">Inbox</div>
             </div>
         </template>
 

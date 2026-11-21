@@ -10,7 +10,7 @@ import database
 
 # Create tables or fill missing values
 def make_database() -> None:
-    tables = ["posts", "users", "reactions"]
+    tables = ["posts", "users", "reactions", "messages"]
     connection = database.get_conn()
     conn, c = connection.tuple()
 

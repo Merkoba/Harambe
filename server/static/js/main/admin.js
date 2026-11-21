@@ -66,6 +66,32 @@ App.init = () => {
     })
   }
 
+  let status_select = DOM.el(`#status_select`)
+
+  if (status_select) {
+    status_select.value = App.inbox_status || `all`
+
+    DOM.ev(status_select, `change`, () => {
+      App.do_search()
+    })
+  }
+
+  let mark_read_btn = DOM.el(`#mark_read`)
+
+  if (mark_read_btn) {
+    DOM.ev(mark_read_btn, `click`, () => {
+      App.mark_selected_messages(true)
+    })
+  }
+
+  let mark_unread_btn = DOM.el(`#mark_unread`)
+
+  if (mark_unread_btn) {
+    DOM.ev(mark_unread_btn, `click`, () => {
+      App.mark_selected_messages(false)
+    })
+  }
+
   let filter = DOM.el(`#filter`)
 
   if (filter) {
@@ -329,6 +355,12 @@ App.do_search = (query = ``, use_media_type = true, new_tab = false) => {
     url.searchParams.set(`page_size`, page_size)
   }
 
+  let status_select = DOM.el(`#status_select`)
+
+  if (status_select) {
+    url.searchParams.set(`status`, status_select.value)
+  }
+
   url.searchParams.delete(`page`)
   url.searchParams.set(`query`, App.encode_uri(query))
   App.goto_url(url.href, new_tab)
@@ -448,6 +480,9 @@ App.delete_selected = () => {
   }
   else if (App.mode === `admin_reactions`) {
     App.delete_reactions()
+  }
+  else if (App.mode === `inbox`) {
+    App.delete_messages()
   }
 }
 
@@ -636,6 +671,11 @@ App.delete_all = () => {
       App.delete_all_reactions()
     })
   }
+  else if (App.mode === `inbox`) {
+    App.delete_all_items(`messages`, () => {
+      App.delete_all_messages()
+    })
+  }
 }
 
 App.get_items = () => {
@@ -687,12 +727,18 @@ App.do_filter = () => {
     let regdate_ago = item.dataset.regdate_ago
     let lastdate_ago = item.dataset.lastdate_ago
     let description = item.dataset.description
+    let subject = item.dataset.subject
+    let contact = item.dataset.contact
+    let sender = item.dataset.sender
+    let body = item.dataset.body
+    let read_str = item.dataset.read_str
 
     let opts = [
       post, ago, date, size, title, original, uploader, views, mage,
       listed, mtype, uname, ext, username, rpm, max_size, mark, full, lister,
       reg_date, last_date, admin, reader, value_, num_posts, num_reactions,
       privacy, regdate_ago, lastdate_ago, description,
+      subject, contact, sender, body, read_str,
     ]
 
     opts = opts.filter(x => x)
@@ -1357,6 +1403,9 @@ App.doc_click = (e, mode) => {
   else if (e.target.closest(`.reactions`)) {
     App.show_reaction(item)
   }
+  else if (e.target.closest(`.inbox_open`)) {
+    App.show_inbox_message(item)
+  }
   else if (e.target.closest(`.header_text`)) {
     let sort = e.target.dataset.sort
 
@@ -1434,4 +1483,205 @@ App.show_reaction = (item) => {
   App.show_reaction_msg.set(t.innerHTML)
   DOM.el(`#show_reaction`).textContent = value
   App.show_reaction_msg.show()
+}
+
+App.delete_messages = () => {
+  if (App.selected_items.length === 0) {
+    App.popmsg(`No items selected`)
+    return
+  }
+
+  let s = App.singplural(`message`, App.selected_items.length)
+
+  let confirm_args = {
+    message: `Delete ${App.selected_items.length} ${s}`,
+    callback_yes: () => {
+      let messages = []
+
+      for (let msg of App.selected_items) {
+        messages.push(parseInt(msg.dataset.id))
+      }
+
+      App.delete_selected_messages(messages)
+    },
+  }
+
+  App.confirmbox(confirm_args)
+}
+
+App.delete_selected_messages = async (ids) => {
+  let response = await fetch(`/delete_messages`, {
+    method: `POST`,
+    headers: {
+      "Content-Type": `application/json`,
+    },
+    body: JSON.stringify({ids}),
+  })
+
+  if (response.ok) {
+    App.remove_messages(ids)
+  }
+  else {
+    App.feedback(response)
+  }
+}
+
+App.remove_messages = (ids) => {
+  for (let id of ids) {
+    let el = DOM.el(`.item[data-id="${id}"]`)
+
+    if (el) {
+      el.remove()
+    }
+  }
+}
+
+App.delete_all_messages = async () => {
+  let response = await fetch(`/delete_all_messages`, {
+    method: `POST`,
+    headers: {
+      "Content-Type": `application/json`,
+    },
+    body: JSON.stringify({}),
+  })
+
+  if (response.ok) {
+    App.location(`/inbox`)
+  }
+  else {
+    App.feedback(response)
+  }
+}
+
+App.mark_selected_messages = (read) => {
+  let items = App.get_selected()
+
+  if (items.length === 0) {
+    App.popmsg(`No items selected`)
+    return
+  }
+
+  let ids = items.map(x => parseInt(x.dataset.id))
+  App.mark_messages_read(ids, read)
+}
+
+App.update_message_read_ui = (id, read) => {
+  let el = DOM.el(`.item[data-id="${id}"]`)
+
+  if (!el) {
+    return
+  }
+
+  el.dataset.read = read ? `1` : `0`
+  el.dataset.read_str = read ? `Read` : `Unread`
+
+  let cell = DOM.el(`.inbox_status_cell`, el)
+
+  if (cell) {
+    cell.textContent = el.dataset.read_str
+  }
+
+  if (read) {
+    el.classList.remove(`inbox_unread`)
+  }
+  else {
+    el.classList.add(`inbox_unread`)
+  }
+}
+
+App.mark_messages_read = async (ids, read) => {
+  let response = await fetch(`/inbox/read`, {
+    method: `POST`,
+    headers: {
+      "Content-Type": `application/json`,
+    },
+    body: JSON.stringify({ids, read}),
+  })
+
+  if (response.ok) {
+    for (let id of ids) {
+      App.update_message_read_ui(id, read)
+    }
+
+    return true
+  }
+
+  App.feedback(response)
+  return false
+}
+
+App.show_inbox_message = (item) => {
+  if (!item) {
+    return
+  }
+
+  let t = DOM.el(`#template_inbox_message`)
+
+  if (!t) {
+    return
+  }
+
+  if (!App.inbox_msg) {
+    App.inbox_msg = Msg.factory()
+  }
+
+  App.inbox_msg.set(t.innerHTML)
+
+  let id = parseInt(item.dataset.id)
+  let subject = item.dataset.subject || `(No subject)`
+  let sender = item.dataset.sender || `Anonymous`
+  let date = item.dataset.date || ``
+  let ago = item.dataset.ago || ``
+  let body = item.dataset.body || ``
+
+  DOM.el(`#inbox_msg_subject`).textContent = subject
+  DOM.el(`#inbox_msg_sender`).textContent = `From: ${sender}`
+  DOM.el(`#inbox_msg_date`).textContent = ago ? `${date} (${ago})` : date
+  DOM.el(`#inbox_msg_body`).textContent = body
+
+  let toggle_btn = DOM.el(`#inbox_msg_toggle_read`)
+  let delete_btn = DOM.el(`#inbox_msg_delete`)
+  let close_btn = DOM.el(`#inbox_msg_close`)
+
+  function sync_toggle_label() {
+    let is_read = item.dataset.read === `1`
+    toggle_btn.textContent = is_read ? `Mark Unread` : `Mark Read`
+  }
+
+  if (item.dataset.read === `0`) {
+    App.mark_messages_read([id], true).then((ok) => {
+      if (ok) {
+        sync_toggle_label()
+      }
+    })
+  }
+
+  sync_toggle_label()
+
+  DOM.ev(toggle_btn, `click`, async () => {
+    let next_read = item.dataset.read !== `1`
+    let ok = await App.mark_messages_read([id], next_read)
+
+    if (ok) {
+      sync_toggle_label()
+    }
+  })
+
+  DOM.ev(delete_btn, `click`, () => {
+    let confirm_args = {
+      message: `Delete this message`,
+      callback_yes: async () => {
+        App.inbox_msg.close()
+        await App.delete_selected_messages([id])
+      },
+    }
+
+    App.confirmbox(confirm_args)
+  })
+
+  DOM.ev(close_btn, `click`, () => {
+    App.inbox_msg.close()
+  })
+
+  App.inbox_msg.show()
 }

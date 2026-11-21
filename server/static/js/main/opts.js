@@ -550,6 +550,17 @@ App.setup_admin_opts = (show = false, parent = ``) => {
       },
       icon: App.icon(`users`),
     })
+
+    App.bind_button({
+      what: `${name}_opts_inbox`,
+      func: () => {
+        App.location(`/inbox`)
+      },
+      mfunc: () => {
+        App.open_tab(`/inbox`)
+      },
+      icon: App.icon(`inbox`),
+    })
   }, show, parent)
 }
 

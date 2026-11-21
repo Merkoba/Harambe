@@ -27,6 +27,7 @@ import upload_procs
 import post_procs
 import user_procs
 import react_procs
+import contact_procs
 import database
 from config import config
 from post_procs import Post
@@ -381,6 +382,7 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         "show_links": config.show_links,
         "favicon": favicon,
         "show_overview": config.show_overview,
+        "contact_enabled": config.contact_enabled,
     }
 
 
@@ -1560,3 +1562,146 @@ def terms() -> Any:
 @payload_check()
 def privacy() -> Any:
     return send_info_page("privacy.html")
+
+
+# CONTACT & INBOX
+
+
+@app.route("/contact", methods=["GET", "POST"])
+@limiter.limit(rate_limit(6))
+@payload_check(max_post=32768)
+def contact() -> Any:
+    if not config.contact_enabled:
+        return over()
+
+    user = get_user()
+    msg = ""
+    subject = ""
+    contact_info = ""
+    body = ""
+
+    if request.method == "POST":
+        subject = request.form.get("subject", "")
+        contact_info = request.form.get("contact", "")
+        body = request.form.get("body", "")
+
+        ok, msg = contact_procs.submit_message(request, user)
+
+        if ok:
+            session["data"] = {
+                "mode": "ok",
+                "message": msg,
+            }
+
+            return redirect(url_for("message"))
+
+    captcha, captcha_key = make_captcha("contact")
+
+    return render_template(
+        "contact.jinja",
+        mode="contact",
+        message=msg,
+        subject=subject,
+        contact_info=contact_info,
+        body=body,
+        captcha=captcha,
+        captcha_key=captcha_key,
+        max_subject_length=config.contact_max_subject_length,
+        max_contact_length=config.contact_max_contact_length,
+        min_message_length=config.contact_min_message_length,
+        max_message_length=config.contact_max_message_length,
+        main_title=config.main_title,
+        **common_configs(user),
+    )
+
+
+@app.route("/inbox", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
+@payload_check()
+@admin_required
+def inbox() -> Any:
+    user = get_user()
+
+    if not user:
+        return over()
+
+    query = request.args.get("query", "")
+    sort = request.args.get("sort", "date_asc")
+    status = request.args.get("status", "all")
+
+    if status not in ("all", "unread", "read"):
+        status = "all"
+
+    random = request.args.get("random", "false") == "true"
+
+    try:
+        page = max(1, int(request.args.get("page", 1)))
+    except ValueError:
+        page = 1
+
+    page_size = str(request.args.get("page_size", config.admin_page_size))
+
+    items, total, next_page, total_stored = contact_procs.get_messages(
+        page=page,
+        page_size=page_size,
+        query=query,
+        sort=sort,
+        status=status,
+        random=random,
+    )
+
+    def_page_size = page_size == str(config.admin_page_size)
+
+    return render_template(
+        "admin_inbox.jinja",
+        mode="inbox",
+        items=items,
+        total=total,
+        total_stored=total_stored,
+        max_messages=config.inbox_max_messages,
+        page=page,
+        title="Admin Inbox",
+        next_page=next_page,
+        page_size=page_size,
+        status=status,
+        def_page_size=def_page_size,
+        sort=sort,
+        **common_configs(user),
+    )
+
+
+@app.route("/inbox/read", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
+@payload_check()
+@admin_required
+def inbox_mark_read() -> Any:
+    data = request.get_json(silent=True) or {}
+    ids = data.get("ids", None)
+    read = data.get("read", True)
+
+    if not ids:
+        return error_json
+
+    return contact_procs.mark_messages_read(ids, read)
+
+
+@app.route("/delete_messages", methods=["POST"])
+@limiter.limit(rate_limit(config.rate_limit))
+@payload_check()
+@admin_required
+def delete_messages() -> Any:
+    data = request.get_json(silent=True) or {}
+    ids = data.get("ids", None)
+
+    if not ids:
+        return error_json
+
+    return contact_procs.delete_messages(ids)
+
+
+@app.route("/delete_all_messages", methods=["POST"])
+@limiter.limit(rate_limit(5))
+@payload_check()
+@admin_required
+def delete_all_messages() -> Any:
+    return contact_procs.delete_all_messages()

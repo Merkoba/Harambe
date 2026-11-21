@@ -17,7 +17,7 @@ import mimetypes
 import requests
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
 from io import BytesIO
 
 # Libraries
@@ -34,8 +34,11 @@ from post_procs import Post
 from react_procs import Reaction
 from user_procs import User
 
+if TYPE_CHECKING:
+    from contact_procs import ContactMessage
 
-Items = list[Post] | list[Reaction] | list[User]
+
+Items = list[Post] | list[Reaction] | list[User] | list["ContactMessage"]
 # SECURITY: Keep app/captcha keys in Redis DB 1 so they are isolated from
 # rate-limiter counters in DB 0, and respect config.redis_port.
 CAPTCHA_KEY_PREFIX = "captcha_"
@@ -474,7 +477,7 @@ def random_string(n: int) -> str:
 
 
 def captcha_enabled(purpose: str) -> bool:
-    """Return whether captcha is enabled for the given form ('login' or 'register')."""
+    """Return whether captcha is enabled for the given form ('login', 'register', or 'contact')."""
     if not config.captcha_enabled:
         return False
 
@@ -484,16 +487,21 @@ def captcha_enabled(purpose: str) -> bool:
     if purpose == "register":
         return bool(config.register_captcha_enabled)
 
+    if purpose == "contact":
+        return bool(config.contact_captcha_enabled)
+
     return False
 
 
 def captcha_items(purpose: str) -> int:
     """Return the configured number of sum operands for the given form (minimum 2)."""
-    raw = (
-        config.login_captcha_items
-        if purpose == "login"
-        else config.register_captcha_items
-    )
+    if purpose == "login":
+        raw = config.login_captcha_items
+    elif purpose == "contact":
+        raw = config.contact_captcha_items
+    else:
+        raw = config.register_captcha_items
+
     return max(2, int(raw))
 
 
@@ -936,7 +944,9 @@ def clean_pastebin(s: str) -> str:
     return untab_string(s[: config.max_pastebin_length].rstrip())
 
 
-def do_query(obj: Post | Reaction | User, query: str, props: list[str]) -> bool:
+def do_query(
+    obj: Post | Reaction | User | ContactMessage, query: str, props: list[str]
+) -> bool:
     if not query:
         return True
 

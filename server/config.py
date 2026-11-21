@@ -53,6 +53,7 @@ class Config:
             Link("Memorial", "/static/info/memorial.html", "🦍"),
             Link("Terms of Service", "/terms", "📜"),
             Link("Privacy Policy", "/privacy", "🛡️"),
+            Link("Contact", "/contact", "✉️"),
         ]
 
         # Read the theme files
@@ -451,11 +452,17 @@ class Config:
         # Enable captcha for registration (requires captcha_enabled = True)
         self.register_captcha_enabled: bool = True
 
+        # Enable captcha for the contact form (requires captcha_enabled = True)
+        self.contact_captcha_enabled: bool = True
+
         # Number of operands in the login sum captcha (minimum 2, e.g. 2 -> "34+12")
         self.login_captcha_items: int = 2
 
         # Number of operands in the registration sum captcha (minimum 2, e.g. 4 -> "34+12+56+78")
         self.register_captcha_items: int = 4
+
+        # Number of operands in the contact form sum captcha (minimum 2)
+        self.contact_captcha_items: int = 3
 
         # Min and max values for operands in sum captchas (inclusive)
         self.captcha_min_num: int = 10
@@ -562,6 +569,27 @@ class Config:
 
         # Enable the random overview for rolls
         self.show_overview = True
+
+        # Enable the public contact form (/contact)
+        self.contact_enabled: bool = True
+
+        # Maximum number of messages kept in the admin inbox (0 for unlimited)
+        self.inbox_max_messages: int = 10_000
+
+        # Minimum length for contact form message body
+        self.contact_min_message_length: int = 10
+
+        # Maximum length for contact form message body
+        self.contact_max_message_length: int = 5_000
+
+        # Maximum length for contact form subject
+        self.contact_max_subject_length: int = 150
+
+        # Maximum length for contact form reply info (email or handle)
+        self.contact_max_contact_length: int = 150
+
+        # Maximum contact form submissions allowed per IP per hour
+        self.contact_rate_limit_hour: int = 5
 
     # --- Methods ---
 

@@ -10,6 +10,8 @@
     <div id="message">
         {% if mode == "error" %}
         <div>❌</div>
+        {% elif mode == "ok" %}
+        <div>✅</div>
         {% endif %}
         {{message}}
     </div>

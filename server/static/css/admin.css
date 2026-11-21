@@ -315,3 +315,63 @@ select {
     align-items: center;
     justify-content: center;
 }
+
+.inbox_unread {
+    font-weight: bold;
+}
+
+.inbox_subject_cell {
+    max-width: 18rem;
+}
+
+.inbox_preview_cell {
+    max-width: 28rem;
+    text-align: left;
+}
+
+#inbox_modal {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    width: 42rem;
+    max-width: 82vw;
+    padding: 0.5rem;
+    box-sizing: border-box;
+    text-align: left;
+}
+
+#inbox_msg_subject {
+    font-size: 1.15rem;
+    font-weight: bold;
+    word-break: break-word;
+    border-bottom: 1px solid var(--frame_color);
+    padding-bottom: 0.4rem;
+}
+
+#inbox_msg_meta {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    opacity: 0.85;
+}
+
+#inbox_msg_body {
+    white-space: pre-wrap;
+    word-break: break-word;
+    background-color: var(--contrast_background);
+    border: 1px solid var(--frame_color);
+    padding: 0.75rem;
+    max-height: 50vh;
+    overflow: auto;
+    user-select: text;
+}
+
+#inbox_msg_actions {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
