@@ -489,6 +489,9 @@ class Config:
         # Max visible characters for post descriptions before showing a "Show More" button (0 to disable)
         self.max_description_preview: int = 500
 
+        # Max visible lines for post descriptions before showing a "Show More" button (0 to disable)
+        self.max_description_preview_lines: int = 10
+
         # Max filename length
         self.max_filename_length = 100
 

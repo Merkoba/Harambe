@@ -996,10 +996,11 @@ App.format_description = () => {
       description.classList.remove(`mono`)
     }
 
-    let limit = App.max_description_preview
+    let max_chars = App.max_description_preview || 0
+    let max_lines = App.max_description_preview_lines || 0
 
-    if (!App.description_expanded && limit && (limit > 0)) {
-      truncated = App.truncate_element(description, limit)
+    if (!App.description_expanded && ((max_chars > 0) || (max_lines > 0))) {
+      truncated = App.truncate_element(description, max_chars, max_lines)
     }
   }
 
@@ -1020,8 +1021,11 @@ App.expand_description = () => {
   App.format_description()
 }
 
-App.truncate_element = (root, max_chars) => {
+App.truncate_element = (root, max_chars = 0, max_lines = 0) => {
   let count = 0
+  let lines = 1
+  let has_content = false
+  let pending_block_break = false
   let truncated = false
 
   function walk(node) {
@@ -1034,25 +1038,67 @@ App.truncate_element = (root, max_chars) => {
       }
 
       if (child.nodeType === Node.TEXT_NODE) {
-        let chars = Array.from(child.nodeValue)
+        if (pending_block_break && (child.nodeValue.trim().length > 0)) {
+          pending_block_break = false
+          lines += 1
+        }
 
-        if ((count + chars.length) > max_chars) {
-          let remaining = max_chars - count
-          let rest = chars.slice(remaining).join(``)
+        let chars = Array.from(child.nodeValue)
+        let cut_idx = -1
+        let hit_char_limit = false
+        let hit_line_limit = false
+
+        for (let i = 0; i < chars.length; i++) {
+          let ch = chars[i]
+
+          if ((max_lines > 0) && (lines > max_lines)) {
+            cut_idx = i
+            hit_line_limit = true
+            break
+          }
+
+          if (ch === `\n`) {
+            if ((max_lines > 0) && (lines >= max_lines)) {
+              cut_idx = i
+              hit_line_limit = true
+              break
+            }
+
+            lines += 1
+          }
+
+          if ((max_chars > 0) && (count >= max_chars)) {
+            cut_idx = i
+            hit_char_limit = true
+            break
+          }
+
+          count += 1
+
+          if (/\S/.test(ch)) {
+            has_content = true
+          }
+        }
+
+        if (cut_idx !== -1) {
+          let rest = chars.slice(cut_idx).join(``)
 
           if (rest.trim().length > 0) {
-            if (remaining > 0) {
-              let cut = chars.slice(0, remaining).join(``)
-              let next_char = chars[remaining] || ``
+            if (cut_idx > 0) {
+              let cut = chars.slice(0, cut_idx).join(``)
 
-              if (/\S/.test(next_char) && /\S$/.test(cut)) {
-                let last_space = cut.search(/\s\S*$/)
+              if (hit_char_limit) {
+                let next_char = chars[cut_idx] || ``
 
-                if ((last_space > 0) && ((cut.length - last_space) <= 20)) {
-                  let snapped = cut.slice(0, last_space).trimEnd()
+                if (/\S/.test(next_char) && /\S$/.test(cut)) {
+                  let last_space = cut.search(/\s\S*$/)
 
-                  if (snapped.length > 0) {
-                    cut = snapped
+                  if ((last_space > 0) && ((cut.length - last_space) <= 20)) {
+                    let snapped = cut.slice(0, last_space).trimEnd()
+
+                    if (snapped.length > 0) {
+                      cut = snapped
+                    }
                   }
                 }
               }
@@ -1066,22 +1112,50 @@ App.truncate_element = (root, max_chars) => {
             truncated = true
           }
           else {
-            child.nodeValue = chars.slice(0, remaining).join(``)
-            count += remaining
+            child.nodeValue = chars.slice(0, cut_idx).join(``)
+
+            if (hit_line_limit) {
+              lines = max_lines + 1
+            }
           }
-        }
-        else {
-          count += chars.length
         }
       }
       else if (child.nodeType === Node.ELEMENT_NODE) {
         if ((child.tagName === `IMG`) || (child.tagName === `HR`)) {
-          if (count >= max_chars) {
+          if (pending_block_break) {
+            pending_block_break = false
+            lines += 1
+          }
+
+          if (((max_lines > 0) && (lines > max_lines)) || ((max_chars > 0) && (count >= max_chars))) {
             child.remove()
             truncated = true
           }
           else {
             count += 1
+            has_content = true
+          }
+        }
+        else if (child.tagName === `DIV`) {
+          if (has_content || pending_block_break) {
+            pending_block_break = false
+            lines += 1
+          }
+
+          if (((max_lines > 0) && (lines > max_lines)) || ((max_chars > 0) && (count >= max_chars))) {
+            child.remove()
+            truncated = true
+          }
+          else {
+            walk(child)
+
+            if (truncated && !child.textContent && !child.querySelector(`img, hr`)) {
+              child.remove()
+            }
+            else if (!truncated) {
+              has_content = true
+              pending_block_break = true
+            }
           }
         }
         else {
