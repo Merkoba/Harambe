@@ -71,43 +71,97 @@ See more screenshots [here](docs/main.md).
    venv/bin/python -m flask run --debug --port 4040
    ```
 
-### Production (systemd + Apache)
+### Production (systemd + Reverse Proxy)
 
-Example `systemd` service using `gunicorn`:
+Do not use `flask run --debug` in production — use `gunicorn` (which runs Flask with `debug = False` by default, as long as `FLASK_DEBUG` is not set in the environment).
 
-```ini
-[Unit]
-Description=Gunicorn instance to serve harambe
-After=network.target redis.service
+1. **Configure `server/config.toml`** with production security settings (all three are startup-only and require a restart to take effect):
 
-[Service]
-User=someuser
-Group=www-data
-WorkingDirectory=/home/someuser/harambe/server
-ExecStart=/home/someuser/harambe/server/venv/bin/python -m gunicorn -w 4 "app:app" --bind 127.0.0.1:4040 --timeout 600 --keep-alive 5 --error-logfile /home/someuser/error_harambe.log
-TimeoutStopSec=3
+   Generate a random secret key:
 
-[Install]
-WantedBy=multi-user.target
-```
+   ```bash
+   python3 -c "import secrets; print(secrets.token_hex(32))"
+   ```
 
-Example Apache reverse proxy configuration:
+   Add the following to `server/config.toml`:
 
-```apache
-ProxyPreserveHost On
-RequestHeader set X-Forwarded-Proto "https"
-ProxyPass / http://127.0.0.1:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
-ProxyPassReverse / http://127.0.0.1:4040/
-LimitRequestBody 522144000
-```
+   ```toml
+   app_key = "your-generated-secret-key"
+   proxy_count = 1
+   secure_cookies = true
+   ```
 
-Recommended production settings in `server/config.toml`:
+   - `app_key`: Signing key for session cookies (changing it logs existing users out once).
+   - `proxy_count`: Number of reverse proxies in front of Harambe (`1` for Apache/Nginx, `2` for Cloudflare + Apache/Nginx, `0` if exposed directly with no proxy).
+   - `secure_cookies`: Set `true` when serving over HTTPS (`false` for plain HTTP).
 
-```toml
-app_key = "a-long-random-secret-string"
-proxy_count = 1
-secure_cookies = true
-```
+2. **Create a `systemd` service** (e.g., `/etc/systemd/system/harambe.service`) using `gunicorn`:
+
+   ```ini
+   [Unit]
+   Description=Gunicorn instance to serve harambe
+   After=network.target redis.service
+
+   [Service]
+   User=someuser
+   Group=www-data
+   WorkingDirectory=/home/someuser/harambe/server
+   ExecStart=/home/someuser/harambe/server/venv/bin/python -m gunicorn -w 4 "app:app" --bind 127.0.0.1:4040 --timeout 600 --keep-alive 5 --error-logfile /home/someuser/error_harambe.log
+   TimeoutStopSec=3
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   > If running multiple instances on the same host, give each service its own `WorkingDirectory` / `config.toml` and bind port (e.g., `127.0.0.1:4040`, `127.0.0.1:4041`).
+
+3. **Configure your reverse proxy** to forward the client IP and protocol:
+
+   Example **Apache** configuration (requires `mod_proxy`, `mod_proxy_http`, and `mod_headers`, e.g. `sudo a2enmod proxy proxy_http headers`):
+
+   ```apache
+   ProxyPreserveHost On
+   RequestHeader set X-Forwarded-Proto "https"
+   ProxyPass / http://127.0.0.1:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
+   ProxyPassReverse / http://127.0.0.1:4040/
+   LimitRequestBody 522144000
+   ```
+
+   Example **Nginx** configuration:
+
+   ```nginx
+   client_max_body_size 500M;
+
+   location / {
+       proxy_pass http://127.0.0.1:4040;
+       proxy_read_timeout 600s;
+       proxy_set_header Host $host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+       proxy_set_header X-Forwarded-Proto $scheme;
+   }
+   ```
+
+4. **Start or restart the services:**
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now harambe   # or: sudo systemctl restart harambe
+   sudo systemctl reload apache2         # or: sudo systemctl reload nginx
+   ```
+
+5. **Verify production mode:**
+
+   ```bash
+   # Confirm Gunicorn (not flask run) is running
+   sudo systemctl status harambe
+   ps aux | grep -E "gunicorn|flask"
+
+   # Confirm Flask debug is False and production settings are loaded
+   cd /home/someuser/harambe/server
+   venv/bin/python -c "import app; print('debug:', app.app.debug, 'secure:', app.app.config['SESSION_COOKIE_SECURE'], 'proxy_count:', app.config.proxy_count)"
+   ```
+
+   Expected output: `debug: False secure: True proxy_count: 1`.
 
 ---
 
