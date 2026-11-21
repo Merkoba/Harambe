@@ -456,7 +456,7 @@ class Config:
         self.register_captcha_items: int = 4
 
         # Min and max values for operands in sum captchas (inclusive)
-        self.captcha_min_num: int = 11
+        self.captcha_min_num: int = 10
         self.captcha_max_num: int = 99
 
         # Enable the pastebin feature
