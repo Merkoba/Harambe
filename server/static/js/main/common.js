@@ -180,14 +180,7 @@ App.setup_keyboard = () => {
     }
     else if (e.key === `ArrowUp`) {
       if (App.is_post()) {
-        if (e.ctrlKey && e.shiftKey) {
-          App.edit_post()
-        }
-        else if (e.ctrlKey && !e.shiftKey) {
-          App.volume_up()
-          e.preventDefault()
-        }
-        else if (App.image_expanded) {
+        if (App.image_expanded) {
           App.scroll_modal_up()
         }
         else if (App.msg_image && App.msg_image.is_open()) {
@@ -197,11 +190,7 @@ App.setup_keyboard = () => {
     }
     else if (e.key === `ArrowDown`) {
       if (App.is_post()) {
-        if (e.ctrlKey && !e.shiftKey) {
-          App.volume_down()
-          e.preventDefault()
-        }
-        else if (App.image_expanded) {
+        if (App.image_expanded) {
           App.scroll_modal_down()
         }
         else if (App.msg_image && App.msg_image.is_open()) {

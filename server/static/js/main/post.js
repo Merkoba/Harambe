@@ -687,7 +687,7 @@ App.start_embed = () => {
     })
 
     DOM.ev(image, `wheel`, (e) => {
-      if (e.shiftKey) {
+      if (e.ctrlKey && e.shiftKey) {
         if (e.deltaY < 0) {
           App.increase_media_size()
         }
