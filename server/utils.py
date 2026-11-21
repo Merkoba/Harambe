@@ -643,9 +643,7 @@ def url_cache_get(key: str) -> dict[str, Any] | None:
     return None
 
 
-def url_cache_set(
-    key: str, value: dict[str, Any], expire: int | None = None
-) -> None:
+def url_cache_set(key: str, value: dict[str, Any], expire: int | None = None) -> None:
     ttl = config.url_cache_time if expire is None else expire
 
     if ttl <= 0:
