@@ -1539,15 +1539,24 @@ def get_data(name: str) -> Any:
 # LEGAL
 
 
+def send_info_page(filename: str) -> Any:
+    static_root = Path(app.static_folder or "static")
+
+    if (static_root / "pages" / filename).is_file():
+        return app.send_static_file(f"pages/{filename}")
+
+    return app.send_static_file(f"info/{filename}")
+
+
 @app.route("/terms", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def terms() -> Any:
-    return app.send_static_file("legal/terms.html")
+    return send_info_page("terms.html")
 
 
 @app.route("/privacy", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def privacy() -> Any:
-    return app.send_static_file("legal/privacy.html")
+    return send_info_page("privacy.html")

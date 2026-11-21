@@ -330,7 +330,10 @@ target = "_blank"
 `icon` and `target` are optional (`target = "_blank"` opens in a new tab).
 
 ### Static Assets & Pages
-You can place custom HTML pages or static files in `server/static/assets/` or `server/static/pages/` and link to them from `[[links]]`. Keep the `.gitkeep` files inside them intact.
+- `server/static/info/` contains the built-in default/demo pages (`about.html`, `memorial.html`, `terms.html`, and `privacy.html`). Avoid editing these directly if you want clean git pulls.
+- `server/static/pages/` is where you should host your own custom HTML pages (and `server/static/assets/` for other static files) and link to them from `[[links]]`.
+- The `/terms` and `/privacy` routes (linked from the upload page and default `links`) serve `server/static/info/terms.html` and `server/static/info/privacy.html` by default, and will automatically serve `server/static/pages/terms.html` or `server/static/pages/privacy.html` instead if you place custom overrides there.
+- Keep the `.gitkeep` files inside `server/static/assets/` and `server/static/pages/` intact.
 
 ---
 
