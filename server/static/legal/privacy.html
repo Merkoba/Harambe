@@ -1,0 +1,257 @@
+<!doctype html>
+
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Privacy Policy</title>
+        <link rel="icon" href="/static/img/favicon.png" type="image/x-icon">
+
+        <style>
+            body, html {
+                margin: 0;
+                padding: 0;
+                font-size: 18px;
+                font-family: sans-serif;
+                line-height: 1.6;
+                color: #222;
+                background-color: #fff;
+            }
+
+            main {
+                max-width: 820px;
+                margin: 2rem auto;
+                padding: 0 1.25rem 3rem;
+            }
+
+            nav {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.6rem;
+                align-items: center;
+                font-size: 0.95rem;
+            }
+
+            a:link, a:visited {
+                color: rgb(91 91 245);
+                text-decoration: none;
+            }
+
+            a:hover {
+                text-decoration: underline;
+            }
+
+            hr {
+                border: 0;
+                border-top: 1px solid #ddd;
+                margin: 1.25rem 0;
+            }
+
+            h1 {
+                margin: 0.5rem 0 0.25rem;
+                font-size: 1.8rem;
+            }
+
+            h2 {
+                margin: 1.5rem 0 0.5rem;
+                font-size: 1.2rem;
+            }
+
+            p {
+                margin: 0.5rem 0 0.9rem;
+            }
+
+            ul {
+                margin: 0.4rem 0 1rem;
+                padding-left: 1.5rem;
+            }
+
+            li {
+                margin-bottom: 0.45rem;
+            }
+
+            .meta {
+                color: #666;
+                font-size: 0.9rem;
+                margin-bottom: 1rem;
+            }
+
+            .notice {
+                background-color: #f8f8fc;
+                border-left: 4px solid rgb(91 91 245);
+                padding: 0.85rem 1rem;
+                margin: 1rem 0;
+            }
+        </style>
+    </head>
+
+    <body>
+        <main>
+            <nav>
+                <a href="/">Home</a>
+                <span>|</span>
+                <a href="/terms">Terms of Service</a>
+                <span>|</span>
+                <strong>Privacy Policy</strong>
+            </nav>
+
+            <hr>
+
+            <h1>Privacy Policy</h1>
+            <div class="meta">Last updated: November 2026</div>
+
+            <p>
+                This Privacy Policy explains what information this file-hosting platform (the &ldquo;Service&rdquo;)
+                collects, how it is stored and used, and what choices you have. The Service is built with data
+                minimization in mind and only stores the basic information strictly required to operate user
+                accounts and host the content you choose to upload.
+            </p>
+
+            <div class="notice">
+                <strong>Summary:</strong> We do not ask for your real name, email address, phone number, or
+                payment details. We do not use advertising networks, third-party analytics, or cross-site
+                trackers, and we never sell or rent user data.
+            </div>
+
+            <h2>1. Information We Collect</h2>
+            <p>The Service only collects and stores the following categories of data:</p>
+            <ul>
+                <li>
+                    <strong>Account Information:</strong> When an account is registered or created, we store your
+                    chosen <strong>username</strong>, a salted cryptographic hash of your <strong>password</strong>
+                    (plain-text passwords are never stored), your optional public <strong>display name</strong>,
+                    account permission and quota flags, and timestamps for account registration and your most
+                    recent upload or reaction activity. No email address or other personal contact information is
+                    collected by the application.
+                </li>
+                <li>
+                    <strong>Uploaded Files and Posts:</strong> When you upload files, text pastes, URL posts, or
+                    talk posts, we store the file data on the server along with associated post metadata: the
+                    uploader account ID, generated post identifier, upload timestamp, optional title and
+                    description, sanitized filename, file size, MIME type, SHA-256 content hash (used for optional
+                    public duplicate detection), privacy setting (public or private/unlisted), and any automatically
+                    generated preview sample (such as an image/video thumbnail, short audio preview, text excerpt,
+                    or archive listing).
+                </li>
+                <li>
+                    <strong>Reactions:</strong> If you post a text or icon reaction on a post, we store the
+                    reaction content, timestamp, post reference, and your user ID.
+                </li>
+                <li>
+                    <strong>Aggregate View Counts:</strong> Each post maintains a simple numeric view count and
+                    last-viewed timestamp. The application does not record which users or IP addresses viewed a
+                    post.
+                </li>
+            </ul>
+
+            <h2>2. Automatic Metadata Stripping</h2>
+            <p>
+                When enabled on the server (on by default), the Service uses <code>exiftool</code> to strip
+                embedded file metadata (such as camera details and GPS coordinates) from uploaded files while
+                preserving display orientation and rotation. Because metadata stripping depends on format support,
+                you should still inspect and sanitize sensitive files before uploading them.
+            </p>
+
+            <h2>3. Temporary Technical Data (Rate Limiting, CAPTCHAs, and Caching)</h2>
+            <ul>
+                <li>
+                    <strong>Transient IP Processing:</strong> The application database does not store IP addresses
+                    on user accounts, posts, or reactions. Client IP addresses are processed temporarily in Redis
+                    solely for short-lived request rate limiting and failed-login brute-force protection, and are
+                    automatically cleared once those brief rate-limit windows expire. Underlying web server or
+                    reverse-proxy access and error logs, if enabled by the host environment, may transiently
+                    record standard connection metadata for security and troubleshooting.
+                </li>
+                <li>
+                    <strong>CAPTCHA Verification:</strong> Temporary CAPTCHA challenge values are stored briefly
+                    in Redis during login or registration and are deleted immediately upon verification or
+                    expiration.
+                </li>
+                <li>
+                    <strong>Public URL Metadata Cache:</strong> When a user creates a URL or YouTube bookmark
+                    post, the server may fetch publicly available page metadata (title, description, or YouTube
+                    thumbnail) and cache it temporarily in Redis to avoid redundant requests.
+                </li>
+            </ul>
+
+            <h2>4. Cookies and Local Browser Storage</h2>
+            <p>The Service uses only strictly necessary cookies and local browser storage:</p>
+            <ul>
+                <li>
+                    <strong>Session Cookie:</strong> A cryptographically signed, <code>HttpOnly</code>,
+                    <code>SameSite=Lax</code> session cookie that keeps you logged in (storing your user ID and a
+                    password-bound validation token that automatically invalidates sessions if your password
+                    changes), displays temporary status messages, and remembers a short list of recently viewed
+                    random post IDs to avoid immediate repeats.
+                </li>
+                <li>
+                    <strong>Display Preference Cookies:</strong> Optional functional cookies storing your selected
+                    visual theme (<code>theme</code>), font size (<code>font_size</code>), and font family
+                    (<code>font_family</code>).
+                </li>
+                <li>
+                    <strong>Browser Local Storage:</strong> Local UI preferences stored solely on your device
+                    (such as text editor line-wrap state, reaction display order, and recent navigation state).
+                </li>
+            </ul>
+
+            <h2>5. Tracking, Analytics, and Third Parties</h2>
+            <p>
+                The Service does not include third-party tracking scripts, behavioral analytics, advertising
+                networks, or fingerprinting technologies. We do not sell, rent, or share your data with
+                marketers or data brokers.
+            </p>
+            <p>
+                If you view a post containing an embedded third-party resource (such as a YouTube video) or
+                follow an external link, your browser connects directly to that third-party service, which
+                operates under its own privacy policy.
+            </p>
+
+            <h2>6. Data Retention and Deletion</h2>
+            <ul>
+                <li>
+                    <strong>User-Initiated Removal:</strong> When editing is enabled, you may edit or delete your
+                    own posts and reactions directly through the Service. Deleting a post removes its database
+                    record, uploaded file, preview sample, and associated reactions.
+                </li>
+                <li>
+                    <strong>Automatic Cleanup:</strong> To manage server capacity, the oldest posts and their
+                    files and preview samples are automatically deleted when configured post-count or storage
+                    limits are reached.
+                </li>
+                <li>
+                    <strong>Account Removal:</strong> Administrators may remove accounts and associated content
+                    upon request or in accordance with the <a href="/terms">Terms of Service</a>.
+                </li>
+            </ul>
+
+            <h2>7. Security and Legal Compliance</h2>
+            <p>
+                Reasonable technical measures are used to protect the Service, including hashed password storage,
+                <code>HttpOnly</code> session cookies, rate limiting, and sandboxed security headers when serving
+                user-uploaded files. No online service can guarantee absolute security, so you should use a
+                unique password and avoid uploading private or sensitive personal documents.
+            </p>
+            <p>
+                We may preserve or disclose available account records or uploaded content if required to do so by
+                applicable law, valid legal process, or to report illegal material (including CSAM) to law
+                enforcement or competent authorities.
+            </p>
+
+            <h2>8. Changes to This Policy</h2>
+            <p>
+                This Privacy Policy may be updated from time to time to reflect changes in the Service or
+                applicable legal requirements. Updates will be posted on this page with a revised date.
+            </p>
+
+            <hr>
+
+            <nav>
+                <a href="/">Return to Upload Page</a>
+                <span>|</span>
+                <a href="/terms">Read the Terms of Service</a>
+            </nav>
+        </main>
+    </body>
+</html>
+

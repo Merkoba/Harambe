@@ -356,3 +356,20 @@ input[type="checkbox"] {
 #description::placeholder {
     text-align: center;
 }
+
+#legal_links {
+    margin-top: 1.25rem;
+    font-size: 0.85rem;
+    opacity: 0.85;
+    align-items: center;
+    justify-content: center;
+}
+
+#legal_links a:link,
+#legal_links a:visited {
+    text-decoration: none;
+}
+
+#legal_links a:hover {
+    text-decoration: underline;
+}

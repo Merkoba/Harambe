@@ -1534,3 +1534,20 @@ def delete_all_reactions() -> Any:
 @payload_check()
 def get_data(name: str) -> Any:
     return post_procs.get_data(name)
+
+
+# LEGAL
+
+
+@app.route("/terms", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
+@payload_check()
+def terms() -> Any:
+    return app.send_static_file("legal/terms.html")
+
+
+@app.route("/privacy", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
+@payload_check()
+def privacy() -> Any:
+    return app.send_static_file("legal/privacy.html")

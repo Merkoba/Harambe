@@ -35,7 +35,19 @@ class Link:
     target: str = "_self"
 
 
+REQUIRED_LINKS: tuple[Link, ...] = (
+    Link("Terms of Service", "/terms", "📜"),
+    Link("Privacy Policy", "/privacy", "🛡️"),
+)
+
+
 class Config:
+    @staticmethod
+    def with_required_links(links: list[Link]) -> list[Link]:
+        required_urls = {link.url for link in REQUIRED_LINKS}
+        filtered = [link for link in links if link.url not in required_urls]
+        return filtered + [copy.deepcopy(link) for link in REQUIRED_LINKS]
+
     def __init__(self, main: bool = True) -> None:
         self.reference: Config | None
 
@@ -48,10 +60,12 @@ class Config:
 
         # List of links to show in the index page
         # Dict object: name, url, target (optional)
-        self.links: list[Link] = [
-            Link("About", "/static/demo/about.html", "🛟"),
-            Link("Memorial", "/static/demo/memorial.html", "🦍"),
-        ]
+        self.links: list[Link] = self.with_required_links(
+            [
+                Link("About", "/static/demo/about.html", "🛟"),
+                Link("Memorial", "/static/demo/memorial.html", "🦍"),
+            ]
+        )
 
         # Read the theme files
         self.themes: dict[str, dict[str, Any]] = {}
@@ -599,7 +613,7 @@ class Config:
 
             # Links
             if "links" in c:
-                self.links = [
+                links = [
                     Link(
                         name=link["name"],
                         url=link["url"],
@@ -609,7 +623,9 @@ class Config:
                     for link in c["links"]
                 ]
             else:
-                self.links = defvalue("links")
+                links = defvalue("links")
+
+            self.links = self.with_required_links(links)
 
     def read_themes(self) -> None:
         themes_dir = Path(__file__).parent / "themes"
