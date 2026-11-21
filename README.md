@@ -84,7 +84,7 @@ After=network.target redis.service
 User=someuser
 Group=www-data
 WorkingDirectory=/home/someuser/harambe/server
-ExecStart=/home/someuser/harambe/server/venv/bin/python -m gunicorn -w 4 "app:app" --bind 0.0.0.0:4040 --timeout 600 --keep-alive 5 --error-logfile /home/someuser/error_harambe.log
+ExecStart=/home/someuser/harambe/server/venv/bin/python -m gunicorn -w 4 "app:app" --bind 127.0.0.1:4040 --timeout 600 --keep-alive 5 --error-logfile /home/someuser/error_harambe.log
 TimeoutStopSec=3
 
 [Install]
@@ -95,9 +95,18 @@ Example Apache reverse proxy configuration:
 
 ```apache
 ProxyPreserveHost On
-ProxyPass / http://localhost:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
-ProxyPassReverse / http://localhost:4040/
+RequestHeader set X-Forwarded-Proto "https"
+ProxyPass / http://127.0.0.1:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
+ProxyPassReverse / http://127.0.0.1:4040/
 LimitRequestBody 522144000
+```
+
+Recommended production settings in `server/config.toml`:
+
+```toml
+app_key = "a-long-random-secret-string"
+proxy_count = 1
+secure_cookies = true
 ```
 
 ---
@@ -120,6 +129,8 @@ Changes to `server/config.toml` are automatically reloaded at runtime using `wat
 
 A few startup-only settings require a server restart to take effect:
 - `app_key` (if left unset or `"fixthis"`, a random secret key is automatically generated and saved to `server/.secret_key`)
+- `secure_cookies` (send session cookies only over HTTPS)
+- `proxy_count` (number of reverse proxies in front of the app for `X-Forwarded-*` headers)
 - `redis_port`
 - `session_days`
 - `file_path`

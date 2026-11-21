@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 # Standard
+import os
 import re
 import hmac
 import secrets
+import contextlib
 from pathlib import Path
 from typing import Any
 from functools import wraps
@@ -16,6 +18,7 @@ from flask import redirect, url_for, session, abort
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 # Modules
 import utils
@@ -54,11 +57,24 @@ MEDIA_TYPES = [
 app = Flask(__name__)
 app.url_map.strict_slashes = False
 
+# SECURITY: Only trust X-Forwarded-* headers when explicitly behind a reverse proxy.
+# Set proxy_count = 1 in config.toml when behind Apache/Nginx so rate limiting and
+# login-failure throttling see the real client IP instead of 127.0.0.1.
+if config.proxy_count > 0:
+    app.wsgi_app = ProxyFix(  # type: ignore[method-assign]
+        app.wsgi_app,
+        x_for=config.proxy_count,
+        x_proto=config.proxy_count,
+        x_host=config.proxy_count,
+        x_prefix=config.proxy_count,
+    )
+
 
 def get_secret_key() -> str:
     # SECURITY: The default key "fixthis" is public (it's in the source), which
     # lets anyone forge a session cookie like {"user_id": 1} and become admin.
-    # If no real key is configured, generate one and persist it to a local file.
+    # If no real key is configured, generate one and persist it atomically so
+    # multiple Gunicorn workers starting together agree on the same key.
     key = (config.app_key or "").strip()
 
     if key and (key != "fixthis"):
@@ -73,12 +89,30 @@ def get_secret_key() -> str:
             return saved
 
     key = secrets.token_hex(32)
-    path.write_text(key, "utf-8")
+    tmp_path = path.with_name(f".secret_key.{os.getpid()}.{secrets.token_hex(6)}.tmp")
 
     try:
-        path.chmod(0o600)
+        fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            os.write(fd, key.encode("utf-8"))
+        finally:
+            os.close(fd)
+
+        try:
+            path.hardlink_to(tmp_path)
+        except FileExistsError:
+            saved = path.read_text("utf-8").strip()
+
+            if saved:
+                return saved
     except OSError:
-        pass
+        path.write_text(key, "utf-8")
+
+        with contextlib.suppress(OSError):
+            path.chmod(0o600)
+    finally:
+        with contextlib.suppress(OSError):
+            tmp_path.unlink()
 
     return key
 
@@ -86,9 +120,11 @@ def get_secret_key() -> str:
 app.secret_key = get_secret_key()
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=config.session_days)
 
-# SECURITY: Basic cookie hardening (Lax blocks cross-site POSTs = basic CSRF protection)
+# SECURITY: Basic cookie hardening (Lax blocks cross-site POSTs = basic CSRF protection;
+# set secure_cookies = true in config.toml when serving over HTTPS)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(config.secure_cookies)
 
 # SECURITY: Flask only auto-escapes .html/.htm/.xml/.svg templates.
 # All templates here are .jinja, so {{post.title}}, {{item.description}}, etc.

@@ -69,6 +69,15 @@ class Config:
         # Make it a long random string
         self.app_key: str = "fixthis"
 
+        # Send session cookies only over HTTPS (enable in production behind HTTPS)
+        # Startup-only setting (requires server restart)
+        self.secure_cookies: bool = False
+
+        # Number of reverse proxies in front of the app (e.g. 1 for Apache/Nginx)
+        # Set > 0 in production behind a proxy so rate limiting and auth throttling
+        # see the real client IP instead of 127.0.0.1. Startup-only setting.
+        self.proxy_count: int = 0
+
         # The location to save the files
         # It can be outside the project folder
         self.files_dir: str = "files"
