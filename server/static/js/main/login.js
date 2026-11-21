@@ -1,7 +1,14 @@
 App.init = () => {
-  let username = DOM.el(`#username`)
+  let solution = DOM.el(`#solution`)
 
-  if (username) {
-    username.focus()
+  if (solution) {
+    solution.focus()
+  }
+  else {
+    let username = DOM.el(`#username`)
+
+    if (username) {
+      username.focus()
+    }
   }
 }

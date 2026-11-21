@@ -437,11 +437,27 @@ class Config:
         # Show menu icons
         self.show_menu_icons = True
 
-        # Max captcha time
-        self.max_captcha_time = 180
+        # Max captcha time in seconds before a captcha expires
+        self.max_captcha_time: int = 180
 
-        # Enable captcha for registration
-        self.captcha_enabled = True
+        # Master toggle to enable or disable all captchas (login and registration)
+        self.captcha_enabled: bool = True
+
+        # Enable captcha for login (requires captcha_enabled = True)
+        self.login_captcha_enabled: bool = True
+
+        # Enable captcha for registration (requires captcha_enabled = True)
+        self.register_captcha_enabled: bool = True
+
+        # Number of operands in the login sum captcha (minimum 2, e.g. 2 -> "34+12")
+        self.login_captcha_items: int = 2
+
+        # Number of operands in the registration sum captcha (minimum 2, e.g. 4 -> "34+12+56+78")
+        self.register_captcha_items: int = 4
+
+        # Min and max values for operands in sum captchas (inclusive)
+        self.captcha_min_num: int = 11
+        self.captcha_max_num: int = 99
 
         # Enable the pastebin feature
         self.pastebin_enabled = True

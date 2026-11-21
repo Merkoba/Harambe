@@ -13,11 +13,7 @@
     {% endif %}
 
     <form id="form" action="/register" method="post">
-        {% if captcha %}
-        <img src="data:image/png;base64,{{captcha}}">
-        <input type="hidden" name="captcha_key" value="{{captcha_key}}">
-        <input type="text" id="solution" name="solution" placeholder="Enter the sum" required>
-        {% endif %}
+        {% include "captcha.jinja" %}
 
         {% if register_code %}
         <input type="text" id="code" name="code" placeholder="Code">

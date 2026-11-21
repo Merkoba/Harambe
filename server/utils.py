@@ -461,18 +461,56 @@ def random_string(n: int) -> str:
     return "".join(random_letter() for _ in range(n))
 
 
-def get_captcha() -> tuple[BytesIO, str]:
-    a = secrets.randbelow(89) + 11
-    b = secrets.randbelow(89) + 11
-    c = secrets.randbelow(89) + 11
-    d = secrets.randbelow(89) + 11
+def captcha_enabled(purpose: str) -> bool:
+    """Return whether captcha is enabled for the given form ('login' or 'register')."""
+    if not config.captcha_enabled:
+        return False
 
+    if purpose == "login":
+        return bool(config.login_captcha_enabled)
+
+    if purpose == "register":
+        return bool(config.register_captcha_enabled)
+
+    return False
+
+
+def captcha_items(purpose: str) -> int:
+    """Return the configured number of sum operands for the given form (minimum 2)."""
+    raw = (
+        config.login_captcha_items
+        if purpose == "login"
+        else config.register_captcha_items
+    )
+    return max(2, int(raw))
+
+
+def get_captcha(
+    items: int | None = None, purpose: str = "register"
+) -> tuple[BytesIO, str]:
+    # Clamp operand count and value bounds so misconfigured values never crash
+    # or produce trivial/zero-sum captchas.
+    count = max(2, int(items)) if items is not None else captcha_items(purpose)
+    min_num = max(1, int(config.captcha_min_num))
+    max_num = max(min_num, int(config.captcha_max_num))
+    span = (max_num - min_num) + 1
+
+    nums = [secrets.randbelow(span) + min_num for _ in range(count)]
     n = now()
-    answer = a + b + c + d
-    question = f"{a}+{b}+{c}+{d}"
-    # SECURITY: Use a random key so captcha keys can't be predicted or collide
+    answer = sum(nums)
+    question = "+".join(str(num) for num in nums)
+
+    # SECURITY: Use a random key so captcha keys can't be predicted or collide,
+    # and bind each key to its purpose ('login' vs 'register') so an easier
+    # login captcha cannot be replayed against the harder registration endpoint.
     key = f"{CAPTCHA_KEY_PREFIX}{secrets.token_hex(16)}"
-    redis_save(key, {"answer": answer, "time": n}, config.max_captcha_time)
+
+    redis_save(
+        key,
+        {"answer": answer, "time": n, "purpose": purpose},
+        config.max_captcha_time,
+    )
+
     image = captcha_generator.generate(question)
     image.seek(0)
     return image, key
@@ -498,6 +536,55 @@ def consume_captcha(key: str) -> dict[str, Any] | None:
         return None
 
     return value
+
+
+def verify_captcha(request: Request, purpose: str) -> tuple[bool, str]:
+    """Validate and atomically consume the submitted captcha for the given purpose."""
+    if not captcha_enabled(purpose):
+        return True, ""
+
+    solution = request.form.get("solution", "").strip()
+    captcha_key = request.form.get("captcha_key", "").strip()
+
+    if not solution:
+        return False, "Missing solution"
+
+    if not captcha_key:
+        return False, "Missing captcha key"
+
+    try:
+        solv = int(solution)
+    except ValueError:
+        return False, "Invalid solution"
+
+    captcha_value = consume_captcha(captcha_key)
+
+    if not captcha_value:
+        return False, "Invalid captcha"
+
+    captcha_answer = captcha_value.get("answer", 0)
+    captcha_time = captcha_value.get("time", 0)
+    captcha_purpose = captcha_value.get("purpose", "")
+
+    if (
+        isinstance(captcha_answer, bool)
+        or (not isinstance(captcha_answer, int))
+        or isinstance(captcha_time, bool)
+        or (not isinstance(captcha_time, int))
+        or (captcha_purpose != purpose)
+    ):
+        return False, "Invalid captcha"
+
+    if (not captcha_answer) or (not captcha_time):
+        return False, "Invalid captcha"
+
+    if (now() - captcha_time) > config.max_captcha_time:
+        return False, "Captcha expired"
+
+    if solv != captcha_answer:
+        return False, "Invalid solution"
+
+    return True, ""
 
 
 def redis_save(key: str, value: dict[str, Any], expire: int | None = None) -> None:

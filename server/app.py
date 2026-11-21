@@ -1059,6 +1059,16 @@ def edit_privacy() -> Any:
 # AUTH
 
 
+def make_captcha(purpose: str) -> tuple[str, str]:
+    """Generate a base64-encoded captcha image and key if enabled for this form."""
+    if not utils.captcha_enabled(purpose):
+        return "", ""
+
+    image_stream, captcha_key = utils.get_captcha(purpose=purpose)
+    captcha = base64.b64encode(image_stream.getvalue()).decode("utf-8")
+    return captcha, captcha_key
+
+
 @app.route("/login", methods=["GET", "POST"])
 @limiter.limit(rate_limit(6))
 @payload_check()
@@ -1081,9 +1091,13 @@ def login() -> Any:
             fill_session(user)
             return def_url()
 
+    captcha, captcha_key = make_captcha("login")
+
     return render_template(
         "login.jinja",
         message=message,
+        captcha=captcha,
+        captcha_key=captcha_key,
         **common_configs(),
     )
 
@@ -1110,11 +1124,7 @@ def register() -> Any:
             fill_session(user)
             return def_url()
 
-    if config.captcha_enabled:
-        image_stream, captcha_key = utils.get_captcha()
-        captcha = base64.b64encode(image_stream.getvalue()).decode("utf-8")
-    else:
-        captcha, captcha_key = "", ""
+    captcha, captcha_key = make_captcha("register")
 
     return render_template(
         "register.jinja",

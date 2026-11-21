@@ -842,6 +842,14 @@ def login(request: Request) -> tuple[bool, str, User | None]:
     if auth_blocked(username):
         return False, "Too many failed attempts, try again later", None
 
+    # SECURITY: Verify captcha before check_auth() so bots cannot trigger
+    # password hashing or brute-force attempts without solving it, and a
+    # mistyped captcha does not burn a legitimate user's auth-failure quota.
+    ok_captcha, captcha_msg = utils.verify_captcha(request, "login")
+
+    if not ok_captcha:
+        return False, captcha_msg, None
+
     user = check_auth(username, password)
 
     if not user:
@@ -853,8 +861,6 @@ def login(request: Request) -> tuple[bool, str, User | None]:
 def register(request: Request) -> tuple[bool, str, User | None]:
     if not request:
         return False, "No Request", None
-
-    now = utils.now()
 
     # Required
     username = request.form.get("username", "").strip()
@@ -875,45 +881,10 @@ def register(request: Request) -> tuple[bool, str, User | None]:
             return False, "Invalid code", None
 
     # Captcha
-    if config.captcha_enabled:
-        solution = request.form.get("solution", "").strip()
-        captcha_key = request.form.get("captcha_key", "").strip()
+    ok_captcha, captcha_msg = utils.verify_captcha(request, "register")
 
-        if not solution:
-            return False, "Missing solution", None
-
-        if not captcha_key:
-            return False, "Missing captcha key", None
-
-        try:
-            solv = int(solution)
-        except ValueError:
-            return False, "Invalid solution", None
-
-        captcha_value = utils.consume_captcha(captcha_key)
-
-        if not captcha_value:
-            return False, "Invalid captcha", None
-
-        captcha_answer = captcha_value.get("answer", 0)
-        captcha_time = captcha_value.get("time", 0)
-
-        if (
-            isinstance(captcha_answer, bool)
-            or (not isinstance(captcha_answer, int))
-            or isinstance(captcha_time, bool)
-            or (not isinstance(captcha_time, int))
-        ):
-            return False, "Invalid captcha", None
-
-        if (not captcha_answer) or (not captcha_time):
-            return False, "Invalid captcha", None
-
-        if (now - captcha_time) > config.max_captcha_time:
-            return False, "Captcha expired", None
-
-        if solv != captcha_answer:
-            return False, "Invalid solution", None
+    if not ok_captcha:
+        return False, captcha_msg, None
 
     # Username + Password
     ok, username = check_value(None, "username", username)
