@@ -63,7 +63,13 @@ App.setup_keyboard = () => {
     }
 
     if (e.key === `Enter`) {
-      if (Popmsg.instance && Popmsg.instance.msg.is_open()) {
+      if (App.is_upload) {
+        if (e.ctrlKey && !e.shiftKey) {
+          App.submit_form()
+          e.preventDefault()
+        }
+      }
+      else if (Popmsg.instance && Popmsg.instance.msg.is_open()) {
         let now = Date.now()
 
         if ((now - Popmsg.instance.date) > 100) {
@@ -162,17 +168,6 @@ App.setup_keyboard = () => {
       }
       else if (App.multimedia_embed()){
         App.video_percentage(n)
-      }
-    }
-    else if (e.key === `m`) {
-      if (e.ctrlKey && !e.shiftKey) {
-        if (App.any_modal_open()) {
-          // Do nothing
-        }
-        else {
-          e.preventDefault()
-          App.show_main_menu()
-        }
       }
     }
     else if (e.key === `ArrowRight`) {

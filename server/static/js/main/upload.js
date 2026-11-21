@@ -1,4 +1,5 @@
 App.init = () => {
+  App.is_upload = true
   App.clicked = false
 
   window.addEventListener(`pageshow`, (e) => {
