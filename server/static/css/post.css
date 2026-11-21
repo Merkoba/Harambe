@@ -458,6 +458,10 @@ a.link:hover,
     width: 100%;
 }
 
+#description_more {
+    font-weight: bold;
+}
+
 .zip_item {
     white-space: nowrap;
     overflow: hidden;

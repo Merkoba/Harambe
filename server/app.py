@@ -578,6 +578,7 @@ def post(name: str) -> Any:
         max_post_name_length=config.max_post_name_length,
         max_reaction_name_length=config.max_reaction_name_length,
         max_description_length=config.max_description_length,
+        max_description_preview=config.max_description_preview,
         dynamic_file_info=config.dynamic_file_info,
         auto_video_feedback=config.auto_video_feedback,
         main_title=config.main_title,

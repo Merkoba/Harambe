@@ -6,6 +6,7 @@ App.init = () => {
   App.modal_image_scroll_step = 80
   App.editor_lines = 25
   App.max_on = false
+  App.description_expanded = false
 
   let edit = DOM.el(`#edit`)
 
@@ -208,6 +209,14 @@ App.init = () => {
   if (cast) {
     DOM.ev(cast, `click`, () => {
       App.handle_cast()
+    })
+  }
+
+  let desc_more = DOM.el(`#description_more`)
+
+  if (desc_more) {
+    DOM.ev(desc_more, `click`, () => {
+      App.expand_description()
     })
   }
 
@@ -960,12 +969,20 @@ App.show_url = () => {
 }
 
 App.format_description = () => {
+  let more = DOM.el(`#description_more`)
+
   if (!App.post.description) {
     DOM.hide(`#description_container`)
+
+    if (more) {
+      DOM.hide(more)
+    }
+
     return
   }
 
   let description = DOM.el(`#description`)
+  let truncated = false
 
   if (description) {
     let text = App.safe_html(App.post.description)
@@ -978,9 +995,122 @@ App.format_description = () => {
     else {
       description.classList.remove(`mono`)
     }
+
+    let limit = App.max_description_preview
+
+    if (!App.description_expanded && limit && (limit > 0)) {
+      truncated = App.truncate_element(description, limit)
+    }
+  }
+
+  if (more) {
+    if (truncated) {
+      DOM.show(more)
+    }
+    else {
+      DOM.hide(more)
+    }
   }
 
   DOM.show(`#description_container`)
+}
+
+App.expand_description = () => {
+  App.description_expanded = true
+  App.format_description()
+}
+
+App.truncate_element = (root, max_chars) => {
+  let count = 0
+  let truncated = false
+
+  function walk(node) {
+    let children = Array.from(node.childNodes)
+
+    for (let child of children) {
+      if (truncated) {
+        child.remove()
+        continue
+      }
+
+      if (child.nodeType === Node.TEXT_NODE) {
+        let chars = Array.from(child.nodeValue)
+
+        if ((count + chars.length) > max_chars) {
+          let remaining = max_chars - count
+          let rest = chars.slice(remaining).join(``)
+
+          if (rest.trim().length > 0) {
+            if (remaining > 0) {
+              let cut = chars.slice(0, remaining).join(``)
+              let next_char = chars[remaining] || ``
+
+              if (/\S/.test(next_char) && /\S$/.test(cut)) {
+                let last_space = cut.search(/\s\S*$/)
+
+                if ((last_space > 0) && ((cut.length - last_space) <= 20)) {
+                  let snapped = cut.slice(0, last_space).trimEnd()
+
+                  if (snapped.length > 0) {
+                    cut = snapped
+                  }
+                }
+              }
+
+              child.nodeValue = cut.trimEnd()
+            }
+            else {
+              child.remove()
+            }
+
+            truncated = true
+          }
+          else {
+            child.nodeValue = chars.slice(0, remaining).join(``)
+            count += remaining
+          }
+        }
+        else {
+          count += chars.length
+        }
+      }
+      else if (child.nodeType === Node.ELEMENT_NODE) {
+        if ((child.tagName === `IMG`) || (child.tagName === `HR`)) {
+          if (count >= max_chars) {
+            child.remove()
+            truncated = true
+          }
+          else {
+            count += 1
+          }
+        }
+        else {
+          walk(child)
+
+          if (truncated && !child.textContent && !child.querySelector(`img, hr`)) {
+            child.remove()
+          }
+        }
+      }
+    }
+  }
+
+  walk(root)
+
+  if (truncated) {
+    while (root.lastChild && (root.lastChild.nodeType === Node.TEXT_NODE) && !root.lastChild.nodeValue.trim()) {
+      root.lastChild.remove()
+    }
+
+    if (root.lastChild && (root.lastChild.nodeType === Node.TEXT_NODE)) {
+      root.lastChild.nodeValue = `${root.lastChild.nodeValue.trimEnd()}...`
+    }
+    else {
+      root.append(document.createTextNode(`...`))
+    }
+  }
+
+  return truncated
 }
 
 App.wrapped = () => {
