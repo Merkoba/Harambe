@@ -993,7 +993,17 @@ def remove_metadata(path: Path) -> None:
         str(path),
     ]
 
-    run_cmd(cmd)
+    result = subprocess.run(cmd, check=False, capture_output=True, text=True)
+
+    if result.returncode != 0:
+        stderr = result.stderr.strip()
+
+        if (
+            ("is not supported" not in stderr)
+            and ("is not yet supported" not in stderr)
+            and ("File is empty" not in stderr)
+        ):
+            error(f"Error: {stderr}")
 
 
 def striplimit(s: str, n: int) -> str:
