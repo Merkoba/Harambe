@@ -96,16 +96,6 @@ App.setup_keyboard = () => {
             e.preventDefault()
           }
         }
-        else if (App.msg_image && App.msg_image.is_open()) {
-          if (e.shiftKey) {
-            App.image_rotate(`counterclockwise`)
-          }
-          else {
-            App.image_rotate(`clockwise`)
-          }
-
-          e.preventDefault()
-        }
         else {
           let content = Msg.msg.highest_instance().content
           let dialog = DOM.el(`.dialog_container`, content)
@@ -118,16 +108,6 @@ App.setup_keyboard = () => {
               first.click()
             }
           }
-        }
-      }
-      else if (App.is_post()) {
-        if (e.ctrlKey && !e.shiftKey) {
-          if (!Popmsg.instance || !Popmsg.instance.msg.is_open()) {
-            App.react_prompt()
-          }
-        }
-        else if (App.image_embed()) {
-          App.show_modal_image()
         }
       }
     }
@@ -170,14 +150,6 @@ App.setup_keyboard = () => {
         App.video_percentage(n)
       }
     }
-    else if (e.key === `ArrowRight`) {
-      if (e.ctrlKey && !e.shiftKey) {
-        App.next_post()
-      }
-      else if (e.ctrlKey && e.shiftKey) {
-        App.random_post()
-      }
-    }
     else if (e.key === `ArrowUp`) {
       if (App.is_post()) {
         if (App.image_expanded) {
@@ -196,11 +168,6 @@ App.setup_keyboard = () => {
         else if (App.msg_image && App.msg_image.is_open()) {
           App.expand_modal_image()
         }
-      }
-    }
-    else if (e.key === `\\`) {
-      if (e.ctrlKey && !e.shiftKey) {
-        App.toggle_commands()
       }
     }
     else if (e.key === ` `) {
