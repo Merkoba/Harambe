@@ -331,7 +331,7 @@ target = "_blank"
 
 ### Static Assets & Pages
 - `server/static/info/` contains the built-in default/demo pages (`about.html`, `memorial.html`, `terms.html`, and `privacy.html`). Avoid editing these directly if you want clean git pulls.
-- `server/static/pages/` is where you should host your own custom HTML pages (and `server/static/assets/` for other static files) and link to them from `[[links]]`.
+- `server/static/pages/` is where you should host your own custom HTML pages and link to them from `[[links]]`.
 - The `/terms` and `/privacy` routes (linked from the upload page and default `links`) serve `server/static/info/terms.html` and `server/static/info/privacy.html` by default, and will automatically serve `server/static/pages/terms.html` or `server/static/pages/privacy.html` instead if you place custom overrides there.
 - Keep the `.gitkeep` files inside `server/static/assets/` and `server/static/pages/` intact.
 
