@@ -251,10 +251,6 @@
         {% if is_admin %}
         <template id="template_user_opts">
             <div class="dialog_container">
-                <div class="rowitem center_item">
-                    <div id="user_opts_title" class="menu_title"></div>
-                </div>
-
                 <div id="user_opts_posts" class="aero_button">Posts</div>
                 <div id="user_opts_reactions" class="aero_button">Reactions</div>
                 {% if mode and ('admin' in mode) %}
@@ -267,10 +263,6 @@
 
         <template id="template_user_admin_opts">
             <div class="dialog_container">
-                <div class="rowitem center_item">
-                    <div id="user_admin_opts_title" class="menu_title"></div>
-                </div>
-
                 <div id="user_admin_opts_posts" class="aero_button">Posts</div>
                 <div id="user_admin_opts_reactions" class="aero_button">Reactions</div>
                 <div id="user_admin_opts_edit" class="aero_button">Edit</div>
@@ -279,10 +271,6 @@
         {% else %}
         <template id="template_user_opts">
             <div class="dialog_container">
-                <div class="rowitem center_item">
-                    <div id="user_opts_title" class="menu_title"></div>
-                </div>
-
                 <div id="user_opts_posts" class="aero_button">Posts</div>
                 <div id="user_opts_reactions" class="aero_button">Reactions</div>
             </div>
@@ -292,10 +280,6 @@
         {% if username %}
         <template id="template_you_opts">
             <div class="dialog_container">
-                <div class="rowitem center_item">
-                    <div id="user_name" title="{{username | default(0)}}">{{user_name[:12] | default("") | trim or "Nameless"}}</div>
-                </div>
-
                 <div id="you_opts_explore" class="aero_button">Explore</div>
                 <div id="you_opts_posts" class="aero_button">Posts</div>
                 <div id="you_opts_reactions" class="aero_button">Reactions</div>
@@ -582,10 +566,6 @@
 
         <template id="template_video_speed_opts">
             <div class="dialog_container">
-                <div class="rowitem center_item">
-                    <div id="speed_menu_title">Speed</div>
-                </div>
-
                 <div class="dialog_col">
                     <div id="video_speed_opts_faster" class="aero_button" title="Make playback faster">Faster</div>
                     <div id="video_speed_opts_slower" class="aero_button" title="Make playback slower">Slower</div>
@@ -596,10 +576,6 @@
 
         <template id="template_video_pitch_opts">
             <div class="dialog_container">
-                <div class="rowitem center_item">
-                    <div id="pitch_menu_title">Pitch</div>
-                </div>
-
                 <div class="dialog_col">
                     <div id="video_pitch_opts_up" class="aero_button" title="Increase the pitch">Up</div>
                     <div id="video_pitch_opts_down" class="aero_button" title="Lower the pitch">Down</div>
@@ -610,10 +586,6 @@
 
         <template id="template_video_fade_opts">
             <div class="dialog_container">
-                <div class="rowitem center_item">
-                    <div id="fade_menu_title">Fade</div>
-                </div>
-
                 <div class="dialog_col">
                     <div id="video_fade_opts_in" class="aero_button" title="Fade in the video">Fade In</div>
                     <div id="video_fade_opts_out" class="aero_button" title="Fade out the video">Fade Out</div>
@@ -623,10 +595,6 @@
 
         <template id="template_video_bass_opts">
             <div class="dialog_container">
-                <div class="rowitem center_item">
-                    <div id="bass_menu_title">Bass</div>
-                </div>
-
                 <div class="dialog_col">
                     <div id="video_bass_opts_boost" class="aero_button" title="Add a bass boost to the audio">Boost</div>
                     <div id="video_bass_opts_cut" class="aero_button" title="Reduce lower frequencies">Cut</div>
@@ -636,10 +604,6 @@
 
         <template id="template_video_treble_opts">
             <div class="dialog_container">
-                <div class="rowitem center_item">
-                    <div id="treble_menu_title">Treble</div>
-                </div>
-
                 <div class="dialog_col">
                     <div id="video_treble_opts_boost" class="aero_button" title="Add a treble boost to the audio">Boost</div>
                     <div id="video_treble_opts_cut" class="aero_button" title="Reduce lower frequencies">Cut</div>

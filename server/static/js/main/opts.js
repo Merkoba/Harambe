@@ -1,15 +1,33 @@
-App.make_opts = (name, setup, show = false, parent = ``) => {
+App.make_opts = (args = {}) => {
+  let def_args = {
+    show: false,
+    parent: ``,
+    title: ``,
+    title_tooltip: ``,
+  }
+
+  App.fill_def_args(def_args, args)
+  let name = args.name
   let msg_name = `msg_${name}`
 
   if (App[msg_name]) {
-    if (show) {
+    if (args.title) {
+      App.set_msg_title(App[msg_name], args.title, args.title_tooltip)
+    }
+
+    if (args.show) {
       App[msg_name].show()
     }
 
     return
   }
 
+  let enable_titlebar = Boolean(args.title)
+
   App[msg_name] = Msg.factory({
+    enable_titlebar,
+    window_x: `floating_right`,
+    center_titlebar: true,
     after_show: () => {
       let selection = window.getSelection()
       selection.removeAllRanges()
@@ -19,10 +37,15 @@ App.make_opts = (name, setup, show = false, parent = ``) => {
 
   let t = DOM.el(`#template_${name}_opts`)
   App[msg_name].set(t.innerHTML)
-  App[msg_name].hb_parent = parent
-  setup()
 
-  if (parent) {
+  if (args.title) {
+    App.set_msg_title(App[msg_name], args.title, args.title_tooltip)
+  }
+
+  App[msg_name].hb_parent = args.parent
+  args.setup()
+
+  if (args.parent) {
     let c = DOM.el(`.dialog_container`, App[msg_name].content)
     let btn = DOM.create(`div`, `aero_button`, `${name}_opts_back`)
     btn.textContent = `Back`
@@ -37,7 +60,7 @@ App.make_opts = (name, setup, show = false, parent = ``) => {
     })
   }
 
-  if (show) {
+  if (args.show) {
     App[msg_name].show()
   }
 }
@@ -61,360 +84,404 @@ App.menu_go_back = (msg_name) => {
 App.setup_menu_opts = (show = false) => {
   let name = `menu`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_upload`,
-      func: () => {
-        App.location(`/`)
-      },
-      mfunc: () => {
-        App.open_tab(`/`)
-      },
-      icon: App.icon(`upload`),
-    })
+  App.make_opts({
+    name,
+    show,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_upload`,
+        func: () => {
+          App.location(`/`)
+        },
+        mfunc: () => {
+          App.open_tab(`/`)
+        },
+        icon: App.icon(`upload`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_fresh`,
-      func: () => {
-        App.location(`/fresh`)
-      },
-      mfunc: () => {
-        App.open_tab(`/fresh`)
-      },
-      icon: App.icon(`fresh`),
-    })
+      App.bind_button({
+        what: `${name}_opts_fresh`,
+        func: () => {
+          App.location(`/fresh`)
+        },
+        mfunc: () => {
+          App.open_tab(`/fresh`)
+        },
+        icon: App.icon(`fresh`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_explore`,
-      func: () => {
-        App.show_explore()
-      },
-      mfunc: () => {
-        App.random_post()
-      },
-      icon: App.icon(`explore`),
-    })
+      App.bind_button({
+        what: `${name}_opts_explore`,
+        func: () => {
+          App.show_explore()
+        },
+        mfunc: () => {
+          App.random_post()
+        },
+        icon: App.icon(`explore`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_browse`,
-      func: () => {
-        App.setup_browse_opts(true, name)
-      },
-      icon: App.icon(`browse`),
-    })
+      App.bind_button({
+        what: `${name}_opts_browse`,
+        func: () => {
+          App.setup_browse_opts(true, name)
+        },
+        icon: App.icon(`browse`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_admin`,
-      func: () => {
-        App.setup_admin_opts(true, name)
-      },
-      icon: App.icon(`admin`),
-    })
+      App.bind_button({
+        what: `${name}_opts_admin`,
+        func: () => {
+          App.setup_admin_opts(true, name)
+        },
+        icon: App.icon(`admin`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_search`,
-      func: () => {
-        App.setup_search_opts(true, name)
-      },
-      icon: App.icon(`search`),
-    })
+      App.bind_button({
+        what: `${name}_opts_search`,
+        func: () => {
+          App.setup_search_opts(true, name)
+        },
+        icon: App.icon(`search`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_links`,
-      func: () => {
-        App.setup_link_opts(true, name)
-      },
-      icon: App.icon(`links`),
-    })
+      App.bind_button({
+        what: `${name}_opts_links`,
+        func: () => {
+          App.setup_link_opts(true, name)
+        },
+        icon: App.icon(`links`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_you`,
-      func: () => {
-        App.setup_you_opts(true, name)
-      },
-      icon: App.icon(`you`),
-    })
+      App.bind_button({
+        what: `${name}_opts_you`,
+        func: () => {
+          App.setup_you_opts(true, name)
+        },
+        icon: App.icon(`you`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_login`,
-      func: () => {
-        App.location(`/login`)
-      },
-      mfunc: () => {
-        App.open_tab(`/login`)
-      },
-      icon: App.icon(`login`),
-    })
+      App.bind_button({
+        what: `${name}_opts_login`,
+        func: () => {
+          App.location(`/login`)
+        },
+        mfunc: () => {
+          App.open_tab(`/login`)
+        },
+        icon: App.icon(`login`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_register`,
-      func: () => {
-        App.location(`/register`)
-      },
-      mfunc: () => {
-        App.open_tab(`/register`)
-      },
-      icon: App.icon(`register`),
-    })
-  }, show)
+      App.bind_button({
+        what: `${name}_opts_register`,
+        func: () => {
+          App.location(`/register`)
+        },
+        mfunc: () => {
+          App.open_tab(`/register`)
+        },
+        icon: App.icon(`register`),
+      })
+    },
+  })
 }
 
 App.setup_upload_opts = (show = false) => {
   let name = `upload`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_sort`,
-      func: () => {
-        App.sort_files()
-      },
-      icon: App.icon(`sort`),
-      title: `Sort files alphabetically`,
-    })
+  App.make_opts({
+    name,
+    show,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_sort`,
+        func: () => {
+          App.sort_files()
+        },
+        icon: App.icon(`sort`),
+        title: `Sort files alphabetically`,
+      })
 
-    App.bind_button({
-      what: `${name}_opts_magic`,
-      func: () => {
-        if (App.check_all_magic()) {
-          App.submit_form(true, {check_magic: true})
-        }
-      },
-      icon: App.icon(`magic`),
-      title: `Upload and perform some conversions on the file(s)`,
-    })
-  }, show)
+      App.bind_button({
+        what: `${name}_opts_magic`,
+        func: () => {
+          if (App.check_all_magic()) {
+            App.submit_form(true, {check_magic: true})
+          }
+        },
+        icon: App.icon(`magic`),
+        title: `Upload and perform some conversions on the file(s)`,
+      })
+    },
+  })
+}
+
+App.get_you_title = () => {
+  let [short_name, full_name] = App.format_user_menu_name(App.user_name)
+  let tooltip = App.username || full_name
+
+  if ((short_name !== full_name) && App.username) {
+    tooltip = `${full_name} (${App.username})`
+  }
+
+  return [short_name, tooltip]
+}
+
+App.update_you_title = () => {
+  let [title, tooltip] = App.get_you_title()
+  App.set_msg_title(`you`, title, tooltip)
 }
 
 App.setup_you_opts = (show = false, parent = ``) => {
   let name = `you`
   let user_id = App.user_id
+  let [title, title_tooltip] = App.get_you_title()
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_explore`,
-      func: () => {
-        App.show_explore(`menu`, true, user_id, name)
-      },
-      mfunc: () => {
-        App.random_post(user_id)
-      },
-      icon: App.icon(`explore`),
-      title: `Explore your posts`,
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title,
+    title_tooltip,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_explore`,
+        func: () => {
+          App.show_explore(`menu`, true, user_id, name)
+        },
+        mfunc: () => {
+          App.random_post(user_id)
+        },
+        icon: App.icon(`explore`),
+        title: `Explore your posts`,
+      })
 
-    App.bind_button({
-      what: `${name}_opts_posts`,
-      func: () => {
-        App.location(`/list/posts?user_id=${user_id}`)
-      },
-      icon: App.icon(`posts`),
-      title: `See your posts`,
-    })
+      App.bind_button({
+        what: `${name}_opts_posts`,
+        func: () => {
+          App.location(`/list/posts?user_id=${user_id}`)
+        },
+        icon: App.icon(`posts`),
+        title: `See your posts`,
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reactions`,
-      func: () => {
-        App.location(`/list/reactions?user_id=${user_id}`)
-      },
-      icon: App.icon(`reactions`),
-      title: `See your reactions`,
-    })
+      App.bind_button({
+        what: `${name}_opts_reactions`,
+        func: () => {
+          App.location(`/list/reactions?user_id=${user_id}`)
+        },
+        icon: App.icon(`reactions`),
+        title: `See your reactions`,
+      })
 
-    App.bind_button({
-      what: `${name}_opts_edit_name`,
-      func: () => {
-        App.edit_name()
-      },
-      icon: App.icon(`name`),
-      close: false,
-      title: `Change your public name`,
-    })
+      App.bind_button({
+        what: `${name}_opts_edit_name`,
+        func: () => {
+          App.edit_name()
+        },
+        icon: App.icon(`name`),
+        close: false,
+        title: `Change your public name`,
+      })
 
-    App.bind_button({
-      what: `${name}_opts_edit_password`,
-      func: () => {
-        App.edit_password()
-      },
-      icon: App.icon(`password`),
-      close: false,
-      title: `Change your password`,
-    })
+      App.bind_button({
+        what: `${name}_opts_edit_password`,
+        func: () => {
+          App.edit_password()
+        },
+        icon: App.icon(`password`),
+        close: false,
+        title: `Change your password`,
+      })
 
-    App.bind_button({
-      what: `${name}_opts_edit_settings`,
-      func: () => {
-        App.show_settings()
-      },
-      icon: App.icon(`settings`),
-      close: false,
-      title: `Change some personal settings`,
-    })
+      App.bind_button({
+        what: `${name}_opts_edit_settings`,
+        func: () => {
+          App.show_settings()
+        },
+        icon: App.icon(`settings`),
+        close: false,
+        title: `Change some personal settings`,
+      })
 
-    App.bind_button({
-      what: `${name}_opts_logout`,
-      func: () => {
-        let confirm_args = {
-          message: `Visne profecto discedere`,
-          callback_yes: () => {
-            App.location(`/logout`)
-          },
-        }
+      App.bind_button({
+        what: `${name}_opts_logout`,
+        func: () => {
+          let confirm_args = {
+            message: `Visne profecto discedere`,
+            callback_yes: () => {
+              App.location(`/logout`)
+            },
+          }
 
-        App.confirmbox(confirm_args)
-      },
-      icon: App.icon(`logout`),
-      title: `Log out of your session`,
-    })
-  }, show, parent)
+          App.confirmbox(confirm_args)
+        },
+        icon: App.icon(`logout`),
+        title: `Log out of your session`,
+      })
+    },
+  })
 }
 
 App.setup_sort_opts = (show = false) => {
   let name = `sort`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_asc_all`,
-      func: () => {
-        App.sort_action(App.sort_what, false, false)
-      },
-      icon: App.icon(`asc`, false),
-    })
+  App.make_opts({
+    name,
+    show,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_asc_all`,
+        func: () => {
+          App.sort_action(App.sort_what, false, false)
+        },
+        icon: App.icon(`asc`, false),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_desc_all`,
-      func: () => {
-        App.sort_action(App.sort_what, true)
-      },
-      icon: App.icon(`desc`),
-    })
+      App.bind_button({
+        what: `${name}_opts_desc_all`,
+        func: () => {
+          App.sort_action(App.sort_what, true)
+        },
+        icon: App.icon(`desc`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_asc_page`,
-      func: () => {
-        App.sort_action(App.sort_what, false, true)
-      },
-      icon: App.icon(`asc`, false),
-    })
+      App.bind_button({
+        what: `${name}_opts_asc_page`,
+        func: () => {
+          App.sort_action(App.sort_what, false, true)
+        },
+        icon: App.icon(`asc`, false),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_desc_page`,
-      func: () => {
-        App.sort_action(App.sort_what, true, true)
-      },
-      icon: App.icon(`desc`),
-    })
-  }, show)
+      App.bind_button({
+        what: `${name}_opts_desc_page`,
+        func: () => {
+          App.sort_action(App.sort_what, true, true)
+        },
+        icon: App.icon(`desc`),
+      })
+    },
+  })
 }
 
 App.setup_user_opts = (show = false, parent = ``) => {
   let name = `user`
+  let [title, title_tooltip] = App.format_user_menu_name(App.user_opts_name)
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_posts`,
-      func: () => {
-        if (!App.is_reader) {
-          App.login_feedback()
-          return
-        }
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title,
+    title_tooltip,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_posts`,
+        func: () => {
+          if (!App.is_reader) {
+            App.login_feedback()
+            return
+          }
 
-        let user_id = App.user_opts_user_id
-
-        if (App.mode.includes(`admin`)) {
-          App.location(`/admin/posts?user_id=${user_id}`)
-        }
-        else {
-          App.location(`/list/posts?user_id=${user_id}`)
-        }
-      },
-      mfunc: () => {
-        if (!App.is_reader) {
-          App.login_feedback()
-          return
-        }
-
-        let user_id = App.user_opts_user_id
-
-        if (App.mode.includes(`admin`)) {
-          App.open_tab(`/admin/posts?user_id=${user_id}`)
-        }
-        else {
-          App.open_tab(`/list/posts?user_id=${user_id}`)
-        }
-      },
-      icon: App.icon(`posts`),
-    })
-
-    App.bind_button({
-      what: `${name}_opts_reactions`,
-      func: () => {
-        if (!App.is_reader) {
-          App.login_feedback()
-          return
-        }
-
-        let user_id = App.user_opts_user_id
-
-        if (App.mode.includes(`admin`)) {
-          App.location(`/admin/reactions?user_id=${user_id}`)
-        }
-        else {
-          App.location(`/list/reactions?user_id=${user_id}`)
-        }
-      },
-      mfunc: () => {
-        if (!App.is_reader) {
-          App.login_feedback()
-          return
-        }
-
-        let user_id = App.user_opts_user_id
-
-        if (App.mode.includes(`admin`)) {
-          App.open_tab(`/admin/reactions?user_id=${user_id}`)
-        }
-        else {
-          App.open_tab(`/list/reactions?user_id=${user_id}`)
-        }
-      },
-      icon: App.icon(`reactions`),
-    })
-
-    let admin_mode = App.mode && App.mode.includes(`admin`)
-
-    App.bind_button({
-      what: `${name}_opts_user`,
-      func: () => {
-        if (!App.is_admin) {
-          App.login_feedback()
-          return
-        }
-
-        if (admin_mode) {
           let user_id = App.user_opts_user_id
-          App.location(`/edit_user/${user_id}`)
-        }
-        else {
-          App.setup_user_admin_opts(true, name)
-        }
-      },
-      mfunc: () => {
-        if (!App.is_admin) {
-          App.login_feedback()
-          return
-        }
 
-        if (admin_mode) {
+          if (App.mode.includes(`admin`)) {
+            App.location(`/admin/posts?user_id=${user_id}`)
+          }
+          else {
+            App.location(`/list/posts?user_id=${user_id}`)
+          }
+        },
+        mfunc: () => {
+          if (!App.is_reader) {
+            App.login_feedback()
+            return
+          }
+
           let user_id = App.user_opts_user_id
-          App.open_tab(`/edit_user/${user_id}`)
-        }
-        else {
-          App.setup_user_admin_opts(true, name)
-        }
-      },
-      icon: admin_mode ? App.icon(`edit`) : App.icon(`admin`),
-    })
-  }, show, parent)
+
+          if (App.mode.includes(`admin`)) {
+            App.open_tab(`/admin/posts?user_id=${user_id}`)
+          }
+          else {
+            App.open_tab(`/list/posts?user_id=${user_id}`)
+          }
+        },
+        icon: App.icon(`posts`),
+      })
+
+      App.bind_button({
+        what: `${name}_opts_reactions`,
+        func: () => {
+          if (!App.is_reader) {
+            App.login_feedback()
+            return
+          }
+
+          let user_id = App.user_opts_user_id
+
+          if (App.mode.includes(`admin`)) {
+            App.location(`/admin/reactions?user_id=${user_id}`)
+          }
+          else {
+            App.location(`/list/reactions?user_id=${user_id}`)
+          }
+        },
+        mfunc: () => {
+          if (!App.is_reader) {
+            App.login_feedback()
+            return
+          }
+
+          let user_id = App.user_opts_user_id
+
+          if (App.mode.includes(`admin`)) {
+            App.open_tab(`/admin/reactions?user_id=${user_id}`)
+          }
+          else {
+            App.open_tab(`/list/reactions?user_id=${user_id}`)
+          }
+        },
+        icon: App.icon(`reactions`),
+      })
+
+      let admin_mode = App.mode && App.mode.includes(`admin`)
+
+      App.bind_button({
+        what: `${name}_opts_user`,
+        func: () => {
+          if (!App.is_admin) {
+            App.login_feedback()
+            return
+          }
+
+          if (admin_mode) {
+            let user_id = App.user_opts_user_id
+            App.location(`/edit_user/${user_id}`)
+          }
+          else {
+            App.setup_user_admin_opts(true, name)
+          }
+        },
+        mfunc: () => {
+          if (!App.is_admin) {
+            App.login_feedback()
+            return
+          }
+
+          if (admin_mode) {
+            let user_id = App.user_opts_user_id
+            App.open_tab(`/edit_user/${user_id}`)
+          }
+          else {
+            App.setup_user_admin_opts(true, name)
+          }
+        },
+        icon: admin_mode ? App.icon(`edit`) : App.icon(`admin`),
+      })
+    },
+  })
 }
 
 App.format_user_menu_name = (name) => {
@@ -435,21 +502,8 @@ App.format_user_menu_name = (name) => {
 }
 
 App.update_user_opts_title = (name) => {
-  let msg = App[`msg_${name}`]
-
-  if (!msg || !msg.content) {
-    return
-  }
-
-  let el = DOM.el(`#${name}_opts_title`, msg.content)
-
-  if (!el) {
-    return
-  }
-
   let [short_name, full_name] = App.format_user_menu_name(App.user_opts_name)
-  el.textContent = short_name
-  el.title = full_name
+  App.set_msg_title(name, short_name, full_name)
 }
 
 App.show_user_opts = (user_id, name = ``) => {
@@ -466,77 +520,85 @@ App.setup_user_admin_opts = (show = false, parent = ``) => {
   }
 
   let name = `user_admin`
+  let [title, title_tooltip] = App.format_user_menu_name(App.user_opts_name)
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_posts`,
-      func: () => {
-        if (!App.is_admin) {
-          App.login_feedback()
-          return
-        }
+  App.make_opts({
+    name,
+    show: false,
+    parent,
+    title,
+    title_tooltip,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_posts`,
+        func: () => {
+          if (!App.is_admin) {
+            App.login_feedback()
+            return
+          }
 
-        let user_id = App.user_opts_user_id
-        App.location(`/admin/posts?user_id=${user_id}`)
-      },
-      mfunc: () => {
-        if (!App.is_admin) {
-          App.login_feedback()
-          return
-        }
+          let user_id = App.user_opts_user_id
+          App.location(`/admin/posts?user_id=${user_id}`)
+        },
+        mfunc: () => {
+          if (!App.is_admin) {
+            App.login_feedback()
+            return
+          }
 
-        let user_id = App.user_opts_user_id
-        App.open_tab(`/admin/posts?user_id=${user_id}`)
-      },
-      icon: App.icon(`posts`),
-    })
+          let user_id = App.user_opts_user_id
+          App.open_tab(`/admin/posts?user_id=${user_id}`)
+        },
+        icon: App.icon(`posts`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reactions`,
-      func: () => {
-        if (!App.is_admin) {
-          App.login_feedback()
-          return
-        }
+      App.bind_button({
+        what: `${name}_opts_reactions`,
+        func: () => {
+          if (!App.is_admin) {
+            App.login_feedback()
+            return
+          }
 
-        let user_id = App.user_opts_user_id
-        App.location(`/admin/reactions?user_id=${user_id}`)
-      },
-      mfunc: () => {
-        if (!App.is_admin) {
-          App.login_feedback()
-          return
-        }
+          let user_id = App.user_opts_user_id
+          App.location(`/admin/reactions?user_id=${user_id}`)
+        },
+        mfunc: () => {
+          if (!App.is_admin) {
+            App.login_feedback()
+            return
+          }
 
-        let user_id = App.user_opts_user_id
-        App.open_tab(`/admin/reactions?user_id=${user_id}`)
-      },
-      icon: App.icon(`reactions`),
-    })
+          let user_id = App.user_opts_user_id
+          App.open_tab(`/admin/reactions?user_id=${user_id}`)
+        },
+        icon: App.icon(`reactions`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_edit`,
-      func: () => {
-        if (!App.is_admin) {
-          App.login_feedback()
-          return
-        }
+      App.bind_button({
+        what: `${name}_opts_edit`,
+        func: () => {
+          if (!App.is_admin) {
+            App.login_feedback()
+            return
+          }
 
-        let user_id = App.user_opts_user_id
-        App.location(`/edit_user/${user_id}`)
-      },
-      mfunc: () => {
-        if (!App.is_admin) {
-          App.login_feedback()
-          return
-        }
+          let user_id = App.user_opts_user_id
+          App.location(`/edit_user/${user_id}`)
+        },
+        mfunc: () => {
+          if (!App.is_admin) {
+            App.login_feedback()
+            return
+          }
 
-        let user_id = App.user_opts_user_id
-        App.open_tab(`/edit_user/${user_id}`)
-      },
-      icon: App.icon(`edit`),
-    })
-  }, false, parent)
+          let user_id = App.user_opts_user_id
+          App.open_tab(`/edit_user/${user_id}`)
+        },
+        icon: App.icon(`edit`),
+      })
+    },
+  })
 
   App.update_user_opts_title(name)
 
@@ -548,53 +610,63 @@ App.setup_user_admin_opts = (show = false, parent = ``) => {
 App.setup_reaction_opts = (show = false) => {
   let name = `reaction`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_edit`,
-      func: () => {
-        let id = App.active_item.dataset.id
-        App.react_prompt(id)
-      },
-      icon: App.icon(`edit`),
-    })
+  App.make_opts({
+    name,
+    show,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_edit`,
+        func: () => {
+          let id = App.active_item.dataset.id
+          App.react_prompt(id)
+        },
+        icon: App.icon(`edit`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_delete`,
-      func: () => {
-        let id = App.active_item.dataset.id
-        App.delete_reaction(id)
-      },
-      icon: App.icon(`delete`),
-    })
-  }, show)
+      App.bind_button({
+        what: `${name}_opts_delete`,
+        func: () => {
+          let id = App.active_item.dataset.id
+          App.delete_reaction(id)
+        },
+        icon: App.icon(`delete`),
+      })
+    },
+  })
 }
 
 App.setup_browse_opts = (show = false, parent = ``) => {
   let name = `browse`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_posts`,
-      func: () => {
-        App.location(`/list/posts`)
-      },
-      mfunc: () => {
-        App.open_tab(`/list/posts`)
-      },
-      icon: App.icon(`posts`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Browse`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_posts`,
+        func: () => {
+          App.location(`/list/posts`)
+        },
+        mfunc: () => {
+          App.open_tab(`/list/posts`)
+        },
+        icon: App.icon(`posts`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reactions`,
-      func: () => {
-        App.location(`/list/reactions`)
-      },
-      mfunc: () => {
-        App.open_tab(`/list/reactions`)
-      },
-      icon: App.icon(`reactions`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_reactions`,
+        func: () => {
+          App.location(`/list/reactions`)
+        },
+        mfunc: () => {
+          App.open_tab(`/list/reactions`)
+        },
+        icon: App.icon(`reactions`),
+      })
+    },
+  })
 }
 
 App.setup_next_buttons = () => {
@@ -626,7 +698,7 @@ App.setup_next_buttons = () => {
   }
 }
 
-App.setup_random_opts = (show = false, parent = ``, name = `explore`) => {
+App.setup_random_opts = (show = false, parent = ``, name = `explore`, title = ``) => {
   function make(type) {
     let cls = ``
 
@@ -656,324 +728,362 @@ App.setup_random_opts = (show = false, parent = ``, name = `explore`) => {
     })
   }
 
-  App.make_opts(name, () => {
-    make(`any`)
+  let menu_title = title || (name === `explore` ? `Explore` : `Random`)
 
-    for (let m_type of App.media_types) {
-      make(m_type)
-    }
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: menu_title,
+    setup: () => {
+      make(`any`)
 
-    if (name === `explore`) {
-      App.setup_next_buttons()
-      App.setup_overview()
-    }
-  }, show, parent)
+      for (let m_type of App.media_types) {
+        make(m_type)
+      }
+
+      if (name === `explore`) {
+        App.setup_next_buttons()
+        App.setup_overview()
+      }
+    },
+  })
 }
 
 App.setup_admin_opts = (show = false, parent = ``) => {
   let name = `admin`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_posts`,
-      func: () => {
-        App.location(`/admin/posts`)
-      },
-      mfunc: () => {
-        App.open_tab(`/admin/posts`)
-      },
-      icon: App.icon(`posts`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Admin`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_posts`,
+        func: () => {
+          App.location(`/admin/posts`)
+        },
+        mfunc: () => {
+          App.open_tab(`/admin/posts`)
+        },
+        icon: App.icon(`posts`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reactions`,
-      func: () => {
-        App.location(`/admin/reactions`)
-      },
-      mfunc: () => {
-        App.open_tab(`/admin/reactions`)
-      },
-      icon: App.icon(`reactions`),
-    })
+      App.bind_button({
+        what: `${name}_opts_reactions`,
+        func: () => {
+          App.location(`/admin/reactions`)
+        },
+        mfunc: () => {
+          App.open_tab(`/admin/reactions`)
+        },
+        icon: App.icon(`reactions`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_users`,
-      func: () => {
-        App.location(`/admin/users`)
-      },
-      mfunc: () => {
-        App.open_tab(`/admin/users`)
-      },
-      icon: App.icon(`users`),
-    })
+      App.bind_button({
+        what: `${name}_opts_users`,
+        func: () => {
+          App.location(`/admin/users`)
+        },
+        mfunc: () => {
+          App.open_tab(`/admin/users`)
+        },
+        icon: App.icon(`users`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_inbox`,
-      func: () => {
-        App.location(`/inbox`)
-      },
-      mfunc: () => {
-        App.open_tab(`/inbox`)
-      },
-      icon: App.icon(`inbox`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_inbox`,
+        func: () => {
+          App.location(`/inbox`)
+        },
+        mfunc: () => {
+          App.open_tab(`/inbox`)
+        },
+        icon: App.icon(`inbox`),
+      })
+    },
+  })
 }
 
 App.setup_link_opts = (show = false, parent = ``) => {
   let name = `link`
 
-  App.make_opts(name, () => {
-    let c = DOM.el(`#links_container`)
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Links`,
+    setup: () => {
+      let c = DOM.el(`#links_container`)
 
-    for (let [i, link] of App.links.entries()) {
-      let item = DOM.create(`div`, `aero_button`, `${name}_opts_${i}`)
-      item.textContent = link.name
-      c.appendChild(item)
+      for (let [i, link] of App.links.entries()) {
+        let item = DOM.create(`div`, `aero_button`, `${name}_opts_${i}`)
+        item.textContent = link.name
+        c.appendChild(item)
 
-      App.bind_button({
-        what: `${name}_opts_${i}`,
-        func: () => {
-          App.open_tab(link.url, link.target)
-        },
-        mfunc: () => {
-          App.open_tab(link.url)
-        },
-        icon: link.icon,
-        title: link.url,
-      })
-    }
-  }, show, parent)
+        App.bind_button({
+          what: `${name}_opts_${i}`,
+          func: () => {
+            App.open_tab(link.url, link.target)
+          },
+          mfunc: () => {
+            App.open_tab(link.url)
+          },
+          icon: link.icon,
+          title: link.url,
+        })
+      }
+    },
+  })
 }
 
 App.setup_edit_post_opts = (show = false) => {
   let name = `edit_post`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_title`,
-      func: () => {
-        App.edit_title()
-      },
-      icon: App.icon(`edit`),
-    })
+  App.make_opts({
+    name,
+    show,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_title`,
+        func: () => {
+          App.edit_title()
+        },
+        icon: App.icon(`edit`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_description`,
-      func: () => {
-        App.edit_description()
-      },
-      icon: App.icon(`edit`),
-    })
+      App.bind_button({
+        what: `${name}_opts_description`,
+        func: () => {
+          App.edit_description()
+        },
+        icon: App.icon(`edit`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_filename`,
-      func: () => {
-        App.edit_filename()
-      },
-      icon: App.icon(`filename`),
-    })
+      App.bind_button({
+        what: `${name}_opts_filename`,
+        func: () => {
+          App.edit_filename()
+        },
+        icon: App.icon(`filename`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_privacy`,
-      func: () => {
-        App.setup_edit_privacy_opts(true, name)
-      },
-      icon: App.icon(App.post.privacy),
-    })
+      App.bind_button({
+        what: `${name}_opts_privacy`,
+        func: () => {
+          App.setup_edit_privacy_opts(true, name)
+        },
+        icon: App.icon(App.post.privacy),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_delete`,
-      func: () => {
-        App.delete_post()
-      },
-      icon: App.icon(`delete`),
-    })
-  }, show)
+      App.bind_button({
+        what: `${name}_opts_delete`,
+        func: () => {
+          App.delete_post()
+        },
+        icon: App.icon(`delete`),
+      })
+    },
+  })
 }
 
 App.setup_edit_privacy_opts = (show = false, parent = ``) => {
   let name = `edit_privacy`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_public`,
-      func: () => {
-        App.edit_privacy(`public`)
-      },
-      icon: App.icon(`public`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Privacy`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_public`,
+        func: () => {
+          App.edit_privacy(`public`)
+        },
+        icon: App.icon(`public`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_private`,
-      func: () => {
-        App.edit_privacy(`private`)
-      },
-      icon: App.icon(`private`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_private`,
+        func: () => {
+          App.edit_privacy(`private`)
+        },
+        icon: App.icon(`private`),
+      })
+    },
+  })
 }
 
 App.setup_user_edit_opts = (show = false) => {
   let name = `user_edit`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_poster_no`,
-      func: () => {
-        App.mod_user(`poster`, 0, `bool`)
-      },
-    })
+  App.make_opts({
+    name,
+    show,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_poster_no`,
+        func: () => {
+          App.mod_user(`poster`, 0, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_poster_yes`,
-      func: () => {
-        App.mod_user(`poster`, 1, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_poster_yes`,
+        func: () => {
+          App.mod_user(`poster`, 1, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reader_no`,
-      func: () => {
-        App.mod_user(`reader`, 0, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_reader_no`,
+        func: () => {
+          App.mod_user(`reader`, 0, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reader_yes`,
-      func: () => {
-        App.mod_user(`reader`, 1, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_reader_yes`,
+        func: () => {
+          App.mod_user(`reader`, 1, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_lister_no`,
-      func: () => {
-        App.mod_user(`lister`, 0, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_lister_no`,
+        func: () => {
+          App.mod_user(`lister`, 0, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_lister_yes`,
-      func: () => {
-        App.mod_user(`lister`, 1, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_lister_yes`,
+        func: () => {
+          App.mod_user(`lister`, 1, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reacter_no`,
-      func: () => {
-        App.mod_user(`reacter`, 0, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_reacter_no`,
+        func: () => {
+          App.mod_user(`reacter`, 0, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reacter_yes`,
-      func: () => {
-        App.mod_user(`reacter`, 1, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_reacter_yes`,
+        func: () => {
+          App.mod_user(`reacter`, 1, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_mage_no`,
-      func: () => {
-        App.mod_user(`mage`, 0, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_mage_no`,
+        func: () => {
+          App.mod_user(`mage`, 0, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_mage_yes`,
-      func: () => {
-        App.mod_user(`mage`, 1, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_mage_yes`,
+        func: () => {
+          App.mod_user(`mage`, 1, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_admin_no`,
-      func: () => {
-        App.mod_user(`admin`, 0, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_admin_no`,
+        func: () => {
+          App.mod_user(`admin`, 0, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_admin_yes`,
-      func: () => {
-        App.mod_user(`admin`, 1, `bool`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_admin_yes`,
+        func: () => {
+          App.mod_user(`admin`, 1, `bool`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_rpm`,
-      func: () => {
-        App.user_mod_input(`rpm`, ``, `number`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_rpm`,
+        func: () => {
+          App.user_mod_input(`rpm`, ``, `number`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_max_size`,
-      func: () => {
-        App.user_mod_input(`max_size`, ``, `number`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_max_size`,
+        func: () => {
+          App.user_mod_input(`max_size`, ``, `number`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_mark`,
-      func: () => {
-        App.user_mod_input(`mark`, ``, `string`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_mark`,
+        func: () => {
+          App.user_mod_input(`mark`, ``, `string`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_name`,
-      func: () => {
-        App.user_mod_input(`name`, ``, `string`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_name`,
+        func: () => {
+          App.user_mod_input(`name`, ``, `string`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_username`,
-      func: () => {
-        App.user_mod_input(`username`, ``, `string`)
-      },
-    })
+      App.bind_button({
+        what: `${name}_opts_username`,
+        func: () => {
+          App.user_mod_input(`username`, ``, `string`)
+        },
+      })
 
-    App.bind_button({
-      what: `${name}_opts_password`,
-      func: () => {
-        App.user_mod_input(`password`, ``, `password`)
-      },
-    })
-  }, show)
+      App.bind_button({
+        what: `${name}_opts_password`,
+        func: () => {
+          App.user_mod_input(`password`, ``, `password`)
+        },
+      })
+    },
+  })
 }
 
 App.setup_post_edit_opts = (show = false) => {
   let name = `post_edit`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_title`,
-      func: () => {
-        App.edit_post_title()
-      },
-      icon: App.icon(`edit`),
-    })
+  App.make_opts({
+    name,
+    show,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_title`,
+        func: () => {
+          App.edit_post_title()
+        },
+        icon: App.icon(`edit`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_public`,
-      func: () => {
-        App.edit_post_privacy(`public`)
-      },
-      icon: App.icon(`public`),
-    })
+      App.bind_button({
+        what: `${name}_opts_public`,
+        func: () => {
+          App.edit_post_privacy(`public`)
+        },
+        icon: App.icon(`public`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_private`,
-      func: () => {
-        App.edit_post_privacy(`private`)
-      },
-      icon: App.icon(`private`),
-    })
-  }, show)
+      App.bind_button({
+        what: `${name}_opts_private`,
+        func: () => {
+          App.edit_post_privacy(`private`)
+        },
+        icon: App.icon(`private`),
+      })
+    },
+  })
 }
 
 App.setup_page_opts = (show = false) => {
@@ -992,11 +1102,15 @@ App.setup_page_opts = (show = false) => {
     })
   }
 
-  App.make_opts(name, () => {
-    for (let n = 1; n <= 9; n++) {
-      make(n)
-    }
-  }, show)
+  App.make_opts({
+    name,
+    show,
+    setup: () => {
+      for (let n = 1; n <= 9; n++) {
+        make(n)
+      }
+    },
+  })
 }
 
 App.setup_volume_opts = (show = false) => {
@@ -1028,305 +1142,362 @@ App.setup_volume_opts = (show = false) => {
     })
   }
 
-  App.make_opts(name, () => {
-    for (let n of [100, 75, 50, 25, 0]) {
-      make(n)
-    }
-  }, show)
+  App.make_opts({
+    name,
+    show,
+    setup: () => {
+      for (let n of [100, 75, 50, 25, 0]) {
+        make(n)
+      }
+    },
+  })
 }
 
-App.setup_search_opts = (show = false) => {
+App.setup_search_opts = (show = false, parent = `menu`) => {
   let name = `search`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_posts`,
-      func: () => {
-        App.prompt_search(`posts`)
-      },
-      icon: App.icon(`posts`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Search`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_posts`,
+        func: () => {
+          App.prompt_search(`posts`)
+        },
+        icon: App.icon(`posts`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reactions`,
-      func: () => {
-        App.prompt_search(`reactions`)
-      },
-      icon: App.icon(`reactions`),
-    })
+      App.bind_button({
+        what: `${name}_opts_reactions`,
+        func: () => {
+          App.prompt_search(`reactions`)
+        },
+        icon: App.icon(`reactions`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_users`,
-      func: () => {
-        App.prompt_search(`users`)
-      },
-      icon: App.icon(`users`),
-    })
-  }, show, `menu`)
+      App.bind_button({
+        what: `${name}_opts_users`,
+        func: () => {
+          App.prompt_search(`users`)
+        },
+        icon: App.icon(`users`),
+      })
+    },
+  })
 }
 
 App.setup_video_commands_opts = (show = false, parent = ``) => {
   let name = `video_commands`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_jump`,
-      func: () => {
-        App.video_jump()
-      },
-      icon: App.icon(`jump`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_jump`,
+        func: () => {
+          App.video_jump()
+        },
+        icon: App.icon(`jump`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_rewind`,
-      func: () => {
-        App.video_rewind()
-      },
-      mfunc: () => {
-        App.video_rewind(5)
-      },
-      mclose: false,
-      icon: App.icon(`rewind`),
-    })
+      App.bind_button({
+        what: `${name}_opts_rewind`,
+        func: () => {
+          App.video_rewind()
+        },
+        mfunc: () => {
+          App.video_rewind(5)
+        },
+        mclose: false,
+        icon: App.icon(`rewind`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_speed`,
-      func: () => {
-        App.show_video_speed_menu()
-      },
-      icon: App.icon(`speed`),
-    })
+      App.bind_button({
+        what: `${name}_opts_speed`,
+        func: () => {
+          App.show_video_speed_menu()
+        },
+        icon: App.icon(`speed`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_pitch`,
-      func: () => {
-        App.show_video_pitch_menu()
-      },
-      icon: App.icon(`pitch`),
-    })
+      App.bind_button({
+        what: `${name}_opts_pitch`,
+        func: () => {
+          App.show_video_pitch_menu()
+        },
+        icon: App.icon(`pitch`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reverb`,
-      func: () => {
-        App.video_reverb_toggle()
-      },
-      close: false,
-      icon: App.icon(`reverb`),
-    })
+      App.bind_button({
+        what: `${name}_opts_reverb`,
+        func: () => {
+          App.video_reverb_toggle()
+        },
+        close: false,
+        icon: App.icon(`reverb`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_bass`,
-      func: () => {
-        App.show_video_bass_menu()
-      },
-      icon: App.icon(`bass`),
-    })
+      App.bind_button({
+        what: `${name}_opts_bass`,
+        func: () => {
+          App.show_video_bass_menu()
+        },
+        icon: App.icon(`bass`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_treble`,
-      func: () => {
-        App.show_video_treble_menu()
-      },
-      icon: App.icon(`treble`),
-    })
+      App.bind_button({
+        what: `${name}_opts_treble`,
+        func: () => {
+          App.show_video_treble_menu()
+        },
+        icon: App.icon(`treble`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_fade`,
-      func: () => {
-        App.show_video_fade_menu()
-      },
-      icon: App.icon(`fade_in`),
-    })
+      App.bind_button({
+        what: `${name}_opts_fade`,
+        func: () => {
+          App.show_video_fade_menu()
+        },
+        icon: App.icon(`fade_in`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_auto`,
-      func: () => {
-        App.toggle_auto_video()
-      },
-      close: false,
-      icon: App.icon(`random`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_auto`,
+        func: () => {
+          App.toggle_auto_video()
+        },
+        close: false,
+        icon: App.icon(`random`),
+      })
+    },
+  })
 }
 
 App.setup_image_commands_opts = (show = false, parent = ``) => {
   let name = `image_commands`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_rotate_clockwise`,
-      func: () => {
-        App.image_rotate(`clockwise`)
-      },
-      icon: App.icon(`clockwise`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_rotate_clockwise`,
+        func: () => {
+          App.image_rotate(`clockwise`)
+        },
+        icon: App.icon(`clockwise`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_rotate_counterclockwise`,
-      func: () => {
-        App.image_rotate(`counterclockwise`)
-      },
-      icon: App.icon(`counterclockwise`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_rotate_counterclockwise`,
+        func: () => {
+          App.image_rotate(`counterclockwise`)
+        },
+        icon: App.icon(`counterclockwise`),
+      })
+    },
+  })
 }
 
 App.setup_video_speed_opts = (show = false, parent = ``) => {
   let name = `video_speed`
+  let title = (App.playback_titles && App.playback_titles.speed) || `Speed`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_faster`,
-      func: () => {
-        App.video_faster()
-      },
-      close: false,
-      icon: App.icon(`up`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_faster`,
+        func: () => {
+          App.video_faster()
+        },
+        close: false,
+        icon: App.icon(`up`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_slower`,
-      func: () => {
-        App.video_slower()
-      },
-      close: false,
-      icon: App.icon(`down`),
-    })
+      App.bind_button({
+        what: `${name}_opts_slower`,
+        func: () => {
+          App.video_slower()
+        },
+        close: false,
+        icon: App.icon(`down`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reset`,
-      func: () => {
-        App.video_speed_reset()
-      },
-      close: false,
-      icon: App.icon(`reset`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_reset`,
+        func: () => {
+          App.video_speed_reset()
+        },
+        close: false,
+        icon: App.icon(`reset`),
+      })
+    },
+  })
 }
 
 App.setup_video_pitch_opts = (show = false, parent = ``) => {
   let name = `video_pitch`
+  let title = (App.playback_titles && App.playback_titles.pitch) || `Pitch`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_up`,
-      func: () => {
-        App.video_pitch_up()
-      },
-      close: false,
-      icon: App.icon(`up`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_up`,
+        func: () => {
+          App.video_pitch_up()
+        },
+        close: false,
+        icon: App.icon(`up`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_down`,
-      func: () => {
-        App.video_pitch_down()
-      },
-      close: false,
-      icon: App.icon(`down`),
-    })
+      App.bind_button({
+        what: `${name}_opts_down`,
+        func: () => {
+          App.video_pitch_down()
+        },
+        close: false,
+        icon: App.icon(`down`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_reset`,
-      func: () => {
-        App.video_pitch_reset()
-      },
-      close: false,
-      icon: App.icon(`reset`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_reset`,
+        func: () => {
+          App.video_pitch_reset()
+        },
+        close: false,
+        icon: App.icon(`reset`),
+      })
+    },
+  })
 }
 
 App.setup_video_fade_opts = (show = false, parent = ``) => {
   let name = `video_fade`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_in`,
-      func: () => {
-        App.video_fade_in()
-      },
-      icon: App.icon(`fade_in`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Fade`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_in`,
+        func: () => {
+          App.video_fade_in()
+        },
+        icon: App.icon(`fade_in`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_out`,
-      func: () => {
-        App.video_fade_out()
-      },
-      icon: App.icon(`fade_out`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_out`,
+        func: () => {
+          App.video_fade_out()
+        },
+        icon: App.icon(`fade_out`),
+      })
+    },
+  })
 }
 
 App.setup_video_bass_opts = (show = false, parent = ``) => {
   let name = `video_bass`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_boost`,
-      func: () => {
-        App.video_bass_boost_toggle()
-      },
-      close: false,
-      icon: App.icon(`boost`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Bass`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_boost`,
+        func: () => {
+          App.video_bass_boost_toggle()
+        },
+        close: false,
+        icon: App.icon(`boost`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_cut`,
-      func: () => {
-        App.video_bass_cut_toggle()
-      },
-      close: false,
-      icon: App.icon(`cut`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_cut`,
+        func: () => {
+          App.video_bass_cut_toggle()
+        },
+        close: false,
+        icon: App.icon(`cut`),
+      })
+    },
+  })
 }
 
 App.setup_video_treble_opts = (show = false, parent = ``) => {
   let name = `video_treble`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_boost`,
-      func: () => {
-        App.video_treble_boost_toggle()
-      },
-      close: false,
-      icon: App.icon(`boost`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Treble`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_boost`,
+        func: () => {
+          App.video_treble_boost_toggle()
+        },
+        close: false,
+        icon: App.icon(`boost`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_cut`,
-      func: () => {
-        App.video_treble_cut_toggle()
-      },
-      close: false,
-      icon: App.icon(`cut`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_cut`,
+        func: () => {
+          App.video_treble_cut_toggle()
+        },
+        close: false,
+        icon: App.icon(`cut`),
+      })
+    },
+  })
 }
 
 App.setup_zip_file_opts = (show = false, parent = ``) => {
   let name = `zip_file`
 
-  App.make_opts(name, () => {
-    App.bind_button({
-      what: `${name}_opts_list`,
-      func: () => {
-        App.list_zip()
-      },
-      icon: App.icon(`read`),
-    })
+  App.make_opts({
+    name,
+    show,
+    parent,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_list`,
+        func: () => {
+          App.list_zip()
+        },
+        icon: App.icon(`read`),
+      })
 
-    App.bind_button({
-      what: `${name}_opts_download`,
-      func: () => {
-        App.download_file(false, true)
-      },
-      icon: App.icon(`download`),
-    })
-  }, show, parent)
+      App.bind_button({
+        what: `${name}_opts_download`,
+        func: () => {
+          App.download_file(false, true)
+        },
+        icon: App.icon(`download`),
+      })
+    },
+  })
 }
 
 App.show_video_speed_menu = () => {

@@ -77,7 +77,7 @@ a.linkbutton:hover {
 }
 
 .menu_title {
-    max-width: 12em;
+    max-width: 14em;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

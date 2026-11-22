@@ -134,17 +134,8 @@ App.video_rewind = (seconds = 0) => {
 }
 
 App.sync_playback_titles = () => {
-  let speed_title = DOM.el(`#speed_menu_title`)
-
-  if (speed_title) {
-    speed_title.innerText = App.playback_titles.speed
-  }
-
-  let pitch_title = DOM.el(`#pitch_menu_title`)
-
-  if (pitch_title) {
-    pitch_title.innerText = App.playback_titles.pitch
-  }
+  App.set_msg_title(`video_speed`, App.playback_titles.speed)
+  App.set_msg_title(`video_pitch`, App.playback_titles.pitch)
 }
 
 App.update_playback_title = (mode) => {

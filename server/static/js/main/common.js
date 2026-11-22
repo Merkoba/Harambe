@@ -578,21 +578,42 @@ App.text_html = (text, markdown = true) => {
   return text
 }
 
-App.make_msg = (name, title) => {
+App.set_msg_title = (msg, title, tooltip = ``) => {
+  if (typeof msg === `string`) {
+    msg = App[`msg_${msg}`]
+  }
+
+  if (!msg) {
+    return
+  }
+
+  if (title instanceof Element) {
+    msg.set_title(title)
+    return
+  }
+
+  let el = DOM.create(`span`, `menu_title`)
+  el.textContent = (title || ``).toString()
+
+  if (tooltip) {
+    el.title = tooltip
+  }
+
+  msg.set_title(el)
+}
+
+App.make_msg = (name, title = ``, tooltip = ``) => {
   let msg_name = `msg_${name}`
 
   if (App[msg_name]) {
+    if (title) {
+      App.set_msg_title(App[msg_name], title, tooltip)
+    }
+
     return App[msg_name]
   }
 
-  let enable_titlebar
-
-  if (title) {
-    enable_titlebar = true
-  }
-  else {
-    enable_titlebar = false
-  }
+  let enable_titlebar = Boolean(title)
 
   App[msg_name] = Msg.factory({
     enable_titlebar,
@@ -606,8 +627,10 @@ App.make_msg = (name, title) => {
   App[msg_name].set(DOM.el(`#template_${name}`).innerHTML)
 
   if (title) {
-    App[msg_name].set_title(title)
+    App.set_msg_title(App[msg_name], title, tooltip)
   }
+
+  return App[msg_name]
 }
 
 App.bind_button = (args = {}) => {
@@ -754,7 +777,7 @@ App.random_post = (user_id = 0) => {
   App.save_storage()
 }
 
-App.msg_show = (what, back_button = true) => {
+App.msg_show = (what, back_button = true, title = ``, tooltip = ``) => {
   let msg = App[`msg_${what}`]
 
   if (msg) {
@@ -767,6 +790,10 @@ App.msg_show = (what, back_button = true) => {
       else {
         DOM.hide(back)
       }
+    }
+
+    if (title) {
+      App.set_msg_title(msg, title, tooltip)
     }
 
     msg.show()
@@ -1517,20 +1544,21 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id) =>
 App.show_explore = (what = `menu`, back_button = false, user_id = 0, parent = `menu`) => {
   App.random_mode = what
   App.explore_user_id = user_id || 0
-  App.setup_random_opts(false, parent, `explore`)
+  let title = App.explore_user_id ? `Personal Explore` : `Explore`
+  App.setup_random_opts(false, parent, `explore`, title)
 
   if (App.msg_explore) {
     App.msg_explore.hb_parent = parent
   }
 
-  App.msg_show(`explore`, back_button)
+  App.msg_show(`explore`, back_button, title)
   App.load_explore_overview(``, App.explore_user_id)
 }
 
 App.show_random = (what = `menu`, back_button = false) => {
   App.random_mode = what
-  App.setup_random_opts(false, `menu`, `random`)
-  App.msg_show(`random`, back_button)
+  App.setup_random_opts(false, `menu`, `random`, `Random`)
+  App.msg_show(`random`, back_button, `Random`)
 }
 
 App.any_modal_open = (what = `all`) => {

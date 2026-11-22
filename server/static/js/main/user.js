@@ -89,7 +89,7 @@ App.edit_name = () => {
   App.user_mod_input(`name`, App.user_name, `string`, (what, value, vtype) => {
     App.do_user_edit(what, value, vtype, `Name`, () => {
       App.user_name = value
-      DOM.el(`#user_name`).textContent = value
+      App.update_you_title()
     })
   })
 }
