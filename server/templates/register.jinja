@@ -19,10 +19,10 @@
         <input type="text" id="code" name="code" placeholder="Code">
         {% endif %}
 
-        <input type="text" id="username" name="username" placeholder="Username" required>
-        <input type="password" id="password" name="password" placeholder="Password (1)" required minlength="3">
-        <input type="password" id="password_2" name="password_2" placeholder="Password (2)" required minlength="3">
-        <input type="text" id="name" name="name" placeholder="Public Name">
+        <input type="text" id="username" name="username" placeholder="Username" maxlength="{{max_username_length}}" required>
+        <input type="password" id="password" name="password" placeholder="Password (1)" required minlength="3" maxlength="{{max_password_length}}">
+        <input type="password" id="password_2" name="password_2" placeholder="Password (2)" required minlength="3" maxlength="{{max_password_length}}">
+        <input type="text" id="name" name="name" placeholder="Public Name" maxlength="{{max_name_length}}">
         <input type="submit" id="register" value="Register New Account">
     </form>
 </div>

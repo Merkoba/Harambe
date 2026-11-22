@@ -13,12 +13,12 @@
     <form id="form" action="/edit_user/{{user.id}}" method="post">
         <div class="row">
             <div>Username</div>
-            <input type="text" id="username" name="username" value="{{user.username}}" placeholder="Text" autocomplete="new-password">
+            <input type="text" id="username" name="username" value="{{user.username}}" placeholder="Text" autocomplete="new-password" maxlength="{{max_username_length}}">
         </div>
 
         <div class="row">
             <div>Name</div>
-            <input type="text" id="name" name="name" value="{{user.name}}" placeholder="Text" autocomplete="new-password">
+            <input type="text" id="name" name="name" value="{{user.name}}" placeholder="Text" autocomplete="new-password" maxlength="{{max_name_length}}">
         </div>
 
         <div class="row">
@@ -33,12 +33,12 @@
 
         <div class="row">
             <div>Mark On Files</div>
-            <input type="text" id="mark" name="mark" value="{{user.mark}}" placeholder="Text" autocomplete="new-password">
+            <input type="text" id="mark" name="mark" value="{{user.mark}}" placeholder="Text" autocomplete="new-password" maxlength="{{max_mark_length}}">
         </div>
 
         <div class="row">
             <div>Password</div>
-            <input type="password" id="password" name="password" value="" placeholder="Text" autocomplete="new-password">
+            <input type="password" id="password" name="password" value="" placeholder="Text" autocomplete="new-password" maxlength="{{max_password_length}}">
         </div>
 
         <div class="checkbox">

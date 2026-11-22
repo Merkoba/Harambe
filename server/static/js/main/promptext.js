@@ -37,6 +37,10 @@ class Promptext {
     input.placeholder = args.placeholder
     input.value = args.value
 
+    if (args.max > 0) {
+      input.maxLength = args.max
+    }
+
     if (args.password) {
       input.type = `password`
     }
@@ -73,7 +77,7 @@ class Promptext {
     DOM.ev(input, `input`, (e) => {
       if (args.max > 0) {
         if (input.value.length > args.max) {
-          input.value = input.value.substring(0, args.max).trim()
+          input.value = input.value.substring(0, args.max)
         }
       }
 

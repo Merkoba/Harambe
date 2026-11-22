@@ -1,3 +1,23 @@
+App.user_mod_max = (what) => {
+  if (what === `name`) {
+    return App.max_name_length
+  }
+
+  if (what === `username`) {
+    return App.max_username_length
+  }
+
+  if (what === `password`) {
+    return App.max_password_length
+  }
+
+  if (what === `mark`) {
+    return App.max_mark_length
+  }
+
+  return 0
+}
+
 App.user_mod_input = (what, o_value, vtype, callback) => {
   let repeat = false
 
@@ -31,11 +51,12 @@ App.user_mod_input = (what, o_value, vtype, callback) => {
   }
 
   let name = what.split(`_`).join(` `)
+  let max = App.user_mod_max(what)
 
   let prompt_args = {
     value: o_value,
     placeholder: `Type the new ${name}`,
-    max: App.max_reaction_length,
+    max,
     password: vtype === `password`,
     callback: (value_1) => {
       if (!repeat) {
@@ -45,7 +66,7 @@ App.user_mod_input = (what, o_value, vtype, callback) => {
 
       let prompt_args_2 = {
         placeholder: `Enter the value again`,
-        max: App.max_reaction_length,
+        max,
         password: vtype === `password`,
         callback: (value_2) => {
           if (value_1 !== value_2) {
@@ -76,7 +97,7 @@ App.edit_name = () => {
 App.edit_password = () => {
   App.prompt_text({
     placeholder: `Type your current password`,
-    max: App.max_reaction_length,
+    max: App.max_password_length,
     password: true,
     callback: (current_password) => {
       if (!current_password) {
