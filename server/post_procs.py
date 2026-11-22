@@ -531,8 +531,8 @@ def get_post(
     return None
 
 
-def get_next_post(post_id: int) -> Post | None:
-    db_post = database.get_next_post(post_id)
+def get_next_post(post_id: int, user_id: int | None = None) -> Post | None:
+    db_post = database.get_next_post(post_id, user_id=user_id)
 
     if db_post:
         return make_post(db_post, utils.now())
@@ -540,9 +540,11 @@ def get_next_post(post_id: int) -> Post | None:
     return None
 
 
-def get_next_post_by_type(post_type: str, post_id: int) -> Post | None:
+def get_next_post_by_type(
+    post_type: str, post_id: int, user_id: int | None = None
+) -> Post | None:
     func = getattr(database, f"get_next_{post_type}_post")
-    db_post = func(post_id)
+    db_post = func(post_id, user_id=user_id)
 
     if db_post:
         return make_post(db_post, utils.now())
@@ -550,8 +552,10 @@ def get_next_post_by_type(post_type: str, post_id: int) -> Post | None:
     return None
 
 
-def get_random_post(used_ids: list[int]) -> Post | None:
-    db_post = database.get_random_post(used_ids)
+def get_random_post(
+    used_ids: list[int], user_id: int | None = None
+) -> Post | None:
+    db_post = database.get_random_post(used_ids, user_id=user_id)
 
     if db_post:
         return make_post(db_post, utils.now())
@@ -559,9 +563,11 @@ def get_random_post(used_ids: list[int]) -> Post | None:
     return None
 
 
-def get_random_post_by_type(post_type: str, ignore_ids: list[int]) -> Post | None:
+def get_random_post_by_type(
+    post_type: str, ignore_ids: list[int], user_id: int | None = None
+) -> Post | None:
     func = getattr(database, f"get_random_{post_type}_post")
-    db_post = func(ignore_ids)
+    db_post = func(ignore_ids, user_id=user_id)
 
     if db_post:
         return make_post(db_post, utils.now())
@@ -859,8 +865,8 @@ def edit_post_privacy(ids: list[int], privacy: str, user: User) -> tuple[str, in
     return utils.ok("Privacy updated")
 
 
-def get_latest_post() -> Post | None:
-    post = database.get_latest_post()
+def get_latest_post(user_id: int | None = None) -> Post | None:
+    post = database.get_latest_post(user_id=user_id)
 
     if post:
         return make_post(post, utils.now(), False)
@@ -868,9 +874,11 @@ def get_latest_post() -> Post | None:
     return None
 
 
-def get_latest_post_by_type(post_type: str) -> Post | None:
+def get_latest_post_by_type(
+    post_type: str, user_id: int | None = None
+) -> Post | None:
     func = getattr(database, f"get_latest_{post_type}_post")
-    db_post = func()
+    db_post = func(user_id=user_id)
 
     if db_post:
         return make_post(db_post, utils.now())
@@ -901,8 +909,10 @@ def get_sample(name: str) -> Path | None:
     return None
 
 
-def get_overview(media_type: str, limit: int = 3) -> list[dict[str, str]]:
-    posts = database.get_random_posts(media_type, limit)
+def get_overview(
+    media_type: str, limit: int = 3, user_id: int | None = None
+) -> list[dict[str, str]]:
+    posts = database.get_random_posts(media_type, limit, user_id=user_id)
     samples: list[dict[str, str]] = []
     now = utils.now()
 

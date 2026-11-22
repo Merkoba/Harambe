@@ -130,7 +130,7 @@ App.setup_menu_opts = (show = false) => {
     App.bind_button({
       what: `${name}_opts_you`,
       func: () => {
-        App.setup_you_opts(App.user_id, true, name)
+        App.setup_you_opts(true, name)
       },
       icon: App.icon(`you`),
     })
@@ -185,10 +185,23 @@ App.setup_upload_opts = (show = false) => {
   }, show)
 }
 
-App.setup_you_opts = (user_id, show = false, parent = ``) => {
+App.setup_you_opts = (show = false, parent = ``) => {
   let name = `you`
+  let user_id = App.user_id
 
   App.make_opts(name, () => {
+    App.bind_button({
+      what: `${name}_opts_explore`,
+      func: () => {
+        App.show_explore(`menu`, true, user_id, name)
+      },
+      mfunc: () => {
+        App.random_post(user_id)
+      },
+      icon: App.icon(`explore`),
+      title: `Explore your posts`,
+    })
+
     App.bind_button({
       what: `${name}_opts_posts`,
       func: () => {
@@ -596,12 +609,12 @@ App.setup_next_buttons = () => {
     el.title = `Go to the next ${label} chronologically`
 
     DOM.ev(el, `click`, () => {
-      App.next_action(type)
+      App.next_action(type, false, App.explore_user_id)
     })
 
     DOM.ev(el, `auxclick`, (e) => {
       if (e.button === 1) {
-        App.next_action(type, true)
+        App.next_action(type, true, App.explore_user_id)
       }
     })
   }
@@ -630,19 +643,17 @@ App.setup_random_opts = (show = false, parent = ``, name = `explore`) => {
     App.bind_button({
       what: `${name}_opts_${type}`,
       func: () => {
-        App.random_action(type)
+        let user_id = name === `explore` ? App.explore_user_id : 0
+        App.random_action(type, false, user_id)
       },
       mfunc: () => {
-        App.random_action(type, true)
+        let user_id = name === `explore` ? App.explore_user_id : 0
+        App.random_action(type, true, user_id)
       },
       icon: App.media_icon(type),
       class: cls,
       title: `Go to a random ${label}`,
     })
-
-    if (name === `explore`) {
-      App.setup_overview()
-    }
   }
 
   App.make_opts(name, () => {
@@ -650,6 +661,11 @@ App.setup_random_opts = (show = false, parent = ``, name = `explore`) => {
 
     for (let m_type of App.media_types) {
       make(m_type)
+    }
+
+    if (name === `explore`) {
+      App.setup_next_buttons()
+      App.setup_overview()
     }
   }, show, parent)
 }

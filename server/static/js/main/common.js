@@ -735,8 +735,14 @@ App.next_post = (new_tab = false) => {
   App.next_action(`any`, new_tab)
 }
 
-App.random_post = () => {
-  let path = `/random`
+App.random_post = (user_id = 0) => {
+  let url = new URL(`/random`, window.location.origin)
+
+  if (user_id) {
+    url.searchParams.set(`user_id`, user_id)
+  }
+
+  let path = url.pathname + url.search
   App.location(path)
 
   App.storage.cmd = {
@@ -1297,21 +1303,21 @@ App.change_menu_icon = (what, value) => {
   icon.textContent = value
 }
 
-App.random_action = (what, new_tab = false) => {
+App.random_action = (what, new_tab = false, user_id = 0) => {
   if (App.random_mode === `page`) {
     what = what === `random` ? `` : what
     App.do_random_page(what, new_tab)
     return
   }
 
-  let path
+  let base_path = what === `any` ? `/random` : `/random/${what}`
+  let url = new URL(base_path, window.location.origin)
 
-  if (what === `any`) {
-    path = `/random`
+  if (user_id) {
+    url.searchParams.set(`user_id`, user_id)
   }
-  else {
-    path = `/random/${what}`
-  }
+
+  let path = url.pathname + url.search
 
   App.storage.cmd = {
     kind: `random`,
@@ -1329,7 +1335,7 @@ App.random_action = (what, new_tab = false) => {
   }
 }
 
-App.next_action = (what, new_tab = false) => {
+App.next_action = (what, new_tab = false, user_id = 0) => {
   let post_id
 
   if (App.post) {
@@ -1337,13 +1343,26 @@ App.next_action = (what, new_tab = false) => {
   }
 
   if (!post_id) {
-    App.location(`/fresh/${what}`)
+    let fresh_base = what === `any` ? `/fresh` : `/fresh/${what}`
+    let fresh_url = new URL(fresh_base, window.location.origin)
+
+    if (user_id) {
+      fresh_url.searchParams.set(`user_id`, user_id)
+    }
+
+    let fresh_path = fresh_url.pathname + fresh_url.search
+    App.goto_url(fresh_path, new_tab)
     return
   }
 
   let base_path = what === `any` ? `/next` : `/next/${what}`
   let url = new URL(base_path, window.location.origin)
   url.searchParams.set(`post_id`, post_id)
+
+  if (user_id) {
+    url.searchParams.set(`user_id`, user_id)
+  }
+
   let path = url.pathname + url.search
 
   App.storage.cmd = {
@@ -1440,7 +1459,7 @@ App.render_explore_overview = (items = []) => {
   }
 }
 
-App.load_explore_overview = async (media_type) => {
+App.load_explore_overview = async (media_type, user_id = App.explore_user_id) => {
   if (!App.show_overview) {
     return
   }
@@ -1460,11 +1479,24 @@ App.load_explore_overview = async (media_type) => {
     return
   }
 
+  App.overview_req_id = (App.overview_req_id || 0) + 1
+  let req_id = App.overview_req_id
   App.explore_overview_status(`Loading`)
 
   try {
-    let response = await fetch(`/get_overview?media_type=${media_type}`)
+    let url = new URL(`/get_overview`, window.location.origin)
+    url.searchParams.set(`media_type`, media_type)
+
+    if (user_id) {
+      url.searchParams.set(`user_id`, user_id)
+    }
+
+    let response = await fetch(url.pathname + url.search)
     let json = await App.json(response)
+
+    if (req_id !== App.overview_req_id) {
+      return
+    }
 
     if (!response.ok) {
       App.explore_overview_status(`No results`)
@@ -1474,16 +1506,25 @@ App.load_explore_overview = async (media_type) => {
     App.render_explore_overview(json.items || [])
   }
   catch (error) {
+    if (req_id !== App.overview_req_id) {
+      return
+    }
+
     App.explore_overview_status(`No results`)
   }
 }
 
-App.show_explore = (what = `menu`, back_button = false) => {
+App.show_explore = (what = `menu`, back_button = false, user_id = 0, parent = `menu`) => {
   App.random_mode = what
-  App.setup_random_opts(false, `menu`, `explore`)
-  App.setup_next_buttons()
+  App.explore_user_id = user_id || 0
+  App.setup_random_opts(false, parent, `explore`)
+
+  if (App.msg_explore) {
+    App.msg_explore.hb_parent = parent
+  }
+
   App.msg_show(`explore`, back_button)
-  App.load_explore_overview()
+  App.load_explore_overview(``, App.explore_user_id)
 }
 
 App.show_random = (what = `menu`, back_button = false) => {
@@ -1811,7 +1852,7 @@ App.setup_overview = () => {
     btn.title = `Roll random ${what}`
 
     DOM.ev(btn, `click`, () => {
-      App.load_explore_overview(media_type)
+      App.load_explore_overview(media_type, App.explore_user_id)
     })
   }
 

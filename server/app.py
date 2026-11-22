@@ -224,6 +224,30 @@ def list_visible(user: User | None = None) -> bool:
     return config.list_enabled and ((not config.list_private) or can_read(user))
 
 
+def resolve_explore_user() -> tuple[bool, int | None]:
+    user = get_user()
+    raw_user_id = request.args.get("user_id", "").strip()
+
+    if raw_user_id:
+        try:
+            target_id = int(raw_user_id)
+        except ValueError:
+            return False, None
+
+        if (target_id <= 0) or (not user):
+            return False, None
+
+        if (user.id != target_id) and (not user.admin):
+            return False, None
+
+        return True, target_id
+
+    if not list_visible(user):
+        return False, None
+
+    return True, None
+
+
 def login_required(f: Any) -> Any:
     @wraps(f)
     def decorated_function(*args: Any, **kwargs: Any) -> Any:
@@ -658,8 +682,12 @@ def refresh() -> Any:
 @app.route("/next", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
-@reader_required
 def next_post() -> Any:
+    ok, target_user_id = resolve_explore_user()
+
+    if not ok:
+        return def_url()
+
     def action() -> Post | None:
         post_id = request.args.get("post_id")
 
@@ -671,7 +699,7 @@ def next_post() -> Any:
         except ValueError:
             return None
 
-        return post_procs.get_next_post(post_id=pid)
+        return post_procs.get_next_post(post_id=pid, user_id=target_user_id)
 
     post = action()
 
@@ -693,8 +721,12 @@ def next_post() -> Any:
 @app.route("/next/<string:post_type>", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
-@reader_required
 def next_by_type(post_type: str) -> Any:
+    ok, target_user_id = resolve_explore_user()
+
+    if not ok:
+        return def_url()
+
     if post_type not in MEDIA_TYPES:
         return over()
 
@@ -708,7 +740,9 @@ def next_by_type(post_type: str) -> Any:
         except ValueError:
             return None
 
-        return post_procs.get_next_post_by_type(post_type, post_id=pid)
+        return post_procs.get_next_post_by_type(
+            post_type, post_id=pid, user_id=target_user_id
+        )
 
     post = action()
 
@@ -733,11 +767,15 @@ def next_by_type(post_type: str) -> Any:
 @app.route("/random", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
-@reader_required
 def random_post() -> Any:
+    ok, target_user_id = resolve_explore_user()
+
+    if not ok:
+        return def_url()
+
     def action() -> Any:
         used_ids = get_used_ids()
-        return post_procs.get_random_post(used_ids)
+        return post_procs.get_random_post(used_ids, user_id=target_user_id)
 
     post = action()
 
@@ -760,14 +798,20 @@ def random_post() -> Any:
 @app.route("/random/<string:post_type>", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
-@reader_required
 def random_by_type(post_type: str) -> Any:
+    ok, target_user_id = resolve_explore_user()
+
+    if not ok:
+        return def_url()
+
     if post_type not in MEDIA_TYPES:
         return over()
 
     def action() -> Any:
         used_ids = get_used_ids()
-        return post_procs.get_random_post_by_type(post_type, used_ids)
+        return post_procs.get_random_post_by_type(
+            post_type, used_ids, user_id=target_user_id
+        )
 
     post = action()
 
@@ -867,13 +911,17 @@ def get_sample_2() -> Any:
 @app.route("/get_overview", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
-@reader_required_over
 def get_overview() -> Any:
     if not config.show_overview:
         return over()
 
+    ok, target_user_id = resolve_explore_user()
+
+    if not ok:
+        return over()
+
     media_type = request.args.get("media_type", "video")
-    samples = post_procs.get_overview(media_type)
+    samples = post_procs.get_overview(media_type, user_id=target_user_id)
     return jsonify({"items": samples})
 
 
@@ -1376,12 +1424,16 @@ def show_list(what: str) -> Any:
 @app.route("/fresh", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
-@reader_required
 def fresh_post() -> Any:
-    post = post_procs.get_latest_post()
+    ok, target_user_id = resolve_explore_user()
+
+    if not ok:
+        return def_url()
+
+    post = post_procs.get_latest_post(user_id=target_user_id)
 
     if not post:
-        return over()
+        return stay() if target_user_id else over()
 
     reset_used_ids()
     return redirect(url_for("post", name=post.name))
@@ -1390,13 +1442,17 @@ def fresh_post() -> Any:
 @app.route("/fresh/<string:post_type>", methods=["GET"])
 @limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
-@reader_required
 def fresh_by_type(post_type: str) -> Any:
+    ok, target_user_id = resolve_explore_user()
+
+    if not ok:
+        return def_url()
+
     if post_type not in MEDIA_TYPES:
         return over()
 
     def action() -> Post | None:
-        return post_procs.get_latest_post_by_type(post_type)
+        return post_procs.get_latest_post_by_type(post_type, user_id=target_user_id)
 
     post = action()
 
