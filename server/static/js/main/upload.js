@@ -1234,7 +1234,7 @@ App.update_size = () => {
   let used = App.get_used_pickers()
 
   if (used.length === 0) {
-    el.innerHTML = `Max ${App.max_size_str} MB`
+    el.innerHTML = `Max: ${App.max_size_str} MB`
     return
   }
 
