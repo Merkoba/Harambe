@@ -518,40 +518,73 @@ def get_posts(
     names: list[str] | None = None,
     ignore_ids: list[int] | None = None,
     only_public: bool = False,
+    only_listed: bool = False,
+    include_reactions: bool = True,
+    include_last_reaction: bool = True,
+    include_pending_views: bool = True,
+    pending_out: dict[int, int] | None = None,
     oconn: Connection | None = None,
 ) -> list[Post]:
     connection = get_conn(oconn)
     conn, c = connection.tuple()
-    pub = " and privacy = 'public'" if only_public else ""
+    pub = " and p.privacy = 'public'" if (only_public or only_listed) else ""
+    from_clause = "posts p join users u on p.user = u.id" if only_listed else "posts p"
+    listed_cond = " and u.lister = 1" if only_listed else ""
 
     if post_id:
-        c.execute(f"select * from posts where id = ?{pub}", (post_id,))
+        c.execute(
+            f"select p.* from {from_clause} where p.id = ?{pub}{listed_cond}",
+            (post_id,),
+        )
         rows = [c.fetchone()]
     elif names:
         placeholders = ", ".join("?" for _ in names)
-        c.execute(f"select * from posts where name in ({placeholders}){pub}", names)
+        c.execute(
+            f"select p.* from {from_clause} where p.name in ({placeholders}){pub}{listed_cond}",
+            names,
+        )
         rows = c.fetchall()
     elif name:
-        c.execute(f"select * from posts where name = ?{pub}", (name,))
+        c.execute(
+            f"select p.* from {from_clause} where p.name = ?{pub}{listed_cond}",
+            (name,),
+        )
         rows = [c.fetchone()]
     elif user_id:
-        c.execute(f"select * from posts where user = ?{pub}", (user_id,))
+        c.execute(
+            f"select p.* from {from_clause} where p.user = ?{pub}{listed_cond}",
+            (user_id,),
+        )
         rows = c.fetchall()
     elif file_hash:
-        c.execute(f"select * from posts where file_hash = ?{pub}", (file_hash,))
+        c.execute(
+            f"select p.* from {from_clause} where p.file_hash = ?{pub}{listed_cond}",
+            (file_hash,),
+        )
         rows = c.fetchall()
     elif title and description:
         c.execute(
-            f"select * from posts where title = ? and description = ?{pub}",
+            f"select p.* from {from_clause} where p.title = ? and p.description = ?{pub}{listed_cond}",
             (title, description),
         )
 
         rows = c.fetchall()
     elif title:
-        c.execute(f"select * from posts where title = ?{pub}", (title,))
+        c.execute(
+            f"select p.* from {from_clause} where p.title = ?{pub}{listed_cond}",
+            (title,),
+        )
         rows = c.fetchall()
     elif value:
-        c.execute(f"select * from posts where value = ?{pub}", (value,))
+        c.execute(
+            f"select p.* from {from_clause} where p.value = ?{pub}{listed_cond}",
+            (value,),
+        )
+        rows = c.fetchall()
+    elif only_listed:
+        c.execute(
+            "select p.* from posts p join users u on p.user = u.id where p.privacy = 'public' and u.lister = 1"
+        )
         rows = c.fetchall()
     elif only_public:
         c.execute("select * from posts where privacy = 'public'")
@@ -582,10 +615,239 @@ def get_posts(
                 post_reactions = grouped.get(post.id, [])
                 post.reactions = post_reactions
                 post.num_reactions = len(post_reactions)
-        else:
+        elif include_reactions:
             post_ids = [post.id for post in posts]
             counts = fetch_reaction_counts_by_posts(post_ids, connection)
 
+            last_reactions = (
+                fetch_last_reactions_by_posts(post_ids, connection, known_users=authors)
+                if include_last_reaction
+                else {}
+            )
+
+            for post in posts:
+                post.num_reactions = counts.get(post.id, 0)
+                last_reaction = last_reactions.get(post.id)
+                post.reactions = [last_reaction] if last_reaction else []
+
+    recorded_pending: dict[int, int] = {}
+
+    if increase and posts:
+        now = utils.now()
+
+        for post in posts:
+            recorded, pending_val = utils.record_post_view_with_pending(post.id)
+
+            if recorded is None:
+                diff = now - post.view_date
+
+                if diff > config.view_delay:
+                    increase_post_views(post.id, oconn=connection)
+                    post.views += 1
+            elif pending_val is not None:
+                recorded_pending[post.id] = pending_val
+
+    if posts and include_pending_views:
+        missing_ids = [post.id for post in posts if post.id not in recorded_pending]
+        pending: dict[int, int] = dict(recorded_pending)
+
+        if missing_ids:
+            pending.update(utils.get_pending_views_many(missing_ids))
+
+        if pending:
+            for post in posts:
+                extra_views = pending.get(post.id, 0)
+
+                if extra_views:
+                    post.views += extra_views
+
+        if pending_out is not None:
+            pending_out.update(pending)
+
+    if not oconn:
+        conn.close()
+
+    return posts
+
+
+def get_posts_by_ids(post_ids: list[int]) -> dict[int, Post]:
+    if not post_ids:
+        return {}
+
+    connection = get_conn()
+    try:
+        return fetch_posts_by_ids(set(post_ids), connection)
+    finally:
+        connection.conn.close()
+
+
+def hydrate_posts_metadata(
+    posts: list[Post],
+    *,
+    include_counts: bool = True,
+    include_last: bool = True,
+    include_pending: bool = True,
+) -> None:
+    if not posts:
+        return
+
+    post_ids = [post.id for post in posts]
+    known_users: dict[int, User] = {
+        post.author.id: post.author for post in posts if post.author
+    }
+
+    if include_counts or include_last:
+        connection = get_conn()
+        try:
+            if include_counts:
+                counts = fetch_reaction_counts_by_posts(post_ids, connection)
+
+                for post in posts:
+                    post.num_reactions = counts.get(post.id, 0)
+
+            if include_last:
+                last_reactions = fetch_last_reactions_by_posts(
+                    post_ids, connection, known_users=known_users
+                )
+
+                for post in posts:
+                    last_reaction = last_reactions.get(post.id)
+                    post.reactions = [last_reaction] if last_reaction else []
+        finally:
+            connection.conn.close()
+
+    if include_pending:
+        pending = utils.get_pending_views_many(post_ids)
+
+        if pending:
+            for post in posts:
+                extra_views = pending.get(post.id, 0)
+
+                if extra_views:
+                    post.views += extra_views
+
+
+def media_type_sql_condition(media_type: str | None) -> tuple[str, list[Any]] | None:
+    if media_type in (None, "all"):
+        return "", []
+
+    if media_type == "image":
+        return "p.mtype like 'image/%'", []
+
+    if media_type == "video":
+        return "p.mtype like 'video/%'", []
+
+    if media_type == "audio":
+        return "p.mtype like 'audio/%'", []
+
+    if media_type == "text":
+        return "(p.mtype like 'text/%' or p.mtype = 'application/json')", []
+
+    if media_type == "talk":
+        return "p.mtype = 'mode/talk'", []
+
+    if media_type == "url":
+        return "p.mtype = 'mode/url'", []
+
+    if media_type == "flash":
+        return "(p.mtype like 'application/%' and p.mtype like '%flash%')", []
+
+    if media_type == "doc":
+        return (
+            "(p.mtype like 'application/pdf%' or p.mtype like 'application/epub%')",
+            [],
+        )
+
+    return None
+
+
+def get_posts_page(
+    *,
+    limit: int,
+    offset: int,
+    sort_col: str,
+    descending: bool,
+    user_id: int | None = None,
+    only_listed: bool = False,
+    media_type: str | None = None,
+    max_posts: int = 0,
+) -> tuple[list[Post], int, int]:
+    where_parts: list[str] = []
+    params: list[Any] = []
+    needs_user_join = only_listed or (sort_col in ("u.name", "u.username", "u.lister"))
+
+    if only_listed:
+        where_parts.append("p.privacy = 'public'")
+        where_parts.append("u.lister = 1")
+
+    if user_id:
+        where_parts.append("p.user = ?")
+        params.append(user_id)
+
+    mt_cond = media_type_sql_condition(media_type)
+
+    if mt_cond is not None:
+        cond_sql, cond_params = mt_cond
+
+        if cond_sql:
+            where_parts.append(cond_sql)
+            params.extend(cond_params)
+
+    join_sql = " left join users u on p.user = u.id" if needs_user_join else ""
+
+    if only_listed:
+        join_sql = " join users u on p.user = u.id"
+
+    where_sql = f" where {' and '.join(where_parts)}" if where_parts else ""
+    order_dir = "desc" if descending else "asc"
+    order_sql = f" order by {sort_col} {order_dir}, p.id {order_dir}"
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(
+            f"select count(*), coalesce(sum(p.size), 0) from posts p{join_sql}{where_sql}",
+            params,
+        )
+        agg = c.fetchone()
+        total_count = int(agg[0]) if agg and (agg[0] is not None) else 0
+        total_size = int(agg[1]) if agg and (agg[1] is not None) else 0
+
+        effective_total = min(total_count, max_posts) if max_posts > 0 else total_count
+
+        if (total_count == 0) or (offset >= effective_total):
+            return [], total_count, total_size
+
+        if limit > 0:
+            actual_limit = min(limit, effective_total - offset)
+            c.execute(
+                f"select p.* from posts p{join_sql}{where_sql}{order_sql} limit ? offset ?",
+                [*params, actual_limit, offset],
+            )
+        elif max_posts > 0:
+            c.execute(
+                f"select p.* from posts p{join_sql}{where_sql}{order_sql} limit ?",
+                [*params, effective_total],
+            )
+        else:
+            c.execute(
+                f"select p.* from posts p{join_sql}{where_sql}{order_sql}",
+                params,
+            )
+
+        rows = c.fetchall()
+        posts = [make_post(dict(row)) for row in rows if row]
+
+        if posts:
+            author_ids = {post.user for post in posts if post.user}
+            authors = fetch_users_by_ids(author_ids, connection)
+
+            for post in posts:
+                post.author = authors.get(post.user)
+
+            post_ids = [post.id for post in posts]
+            counts = fetch_reaction_counts_by_posts(post_ids, connection)
             last_reactions = fetch_last_reactions_by_posts(
                 post_ids, connection, known_users=authors
             )
@@ -595,33 +857,18 @@ def get_posts(
                 last_reaction = last_reactions.get(post.id)
                 post.reactions = [last_reaction] if last_reaction else []
 
-    if increase and posts:
-        now = utils.now()
+            pending = utils.get_pending_views_many(post_ids)
 
-        for post in posts:
-            recorded = utils.record_post_view(post.id)
+            if pending:
+                for post in posts:
+                    extra_views = pending.get(post.id, 0)
 
-            if recorded is None:
-                diff = now - post.view_date
+                    if extra_views:
+                        post.views += extra_views
 
-                if diff > config.view_delay:
-                    increase_post_views(post.id, oconn=connection)
-                    post.views += 1
-
-    if posts:
-        pending = utils.get_pending_views_many([post.id for post in posts])
-
-        if pending:
-            for post in posts:
-                extra_views = pending.get(post.id, 0)
-
-                if extra_views:
-                    post.views += extra_views
-
-    if not oconn:
+        return posts, total_count, total_size
+    finally:
         conn.close()
-
-    return posts
 
 
 def delete_post(post_id: int) -> None:
@@ -703,19 +950,51 @@ def get_post_name_by_id(post_id: int) -> str | None:
 
 
 def edit_post_title(post_id: int, title: str) -> None:
+    edit_posts_title([post_id], title)
+
+
+def edit_posts_title(post_ids: list[int], title: str) -> None:
+    if not post_ids:
+        return
+
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("update posts set title = ? where id = ?", (title, post_id))
-    conn.commit()
-    conn.close()
+
+    try:
+        for chunk in chunked(post_ids):
+            placeholders = ", ".join("?" for _ in chunk)
+            c.execute(
+                f"update posts set title = ? where id in ({placeholders})",
+                (title, *chunk),
+            )
+
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def edit_post_description(post_id: int, description: str) -> None:
+    edit_posts_description([post_id], description)
+
+
+def edit_posts_description(post_ids: list[int], description: str) -> None:
+    if not post_ids:
+        return
+
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("update posts set description = ? where id = ?", (description, post_id))
-    conn.commit()
-    conn.close()
+
+    try:
+        for chunk in chunked(post_ids):
+            placeholders = ", ".join("?" for _ in chunk)
+            c.execute(
+                f"update posts set description = ? where id in ({placeholders})",
+                (description, *chunk),
+            )
+
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def edit_post_original(post_id: int, original: str) -> None:
@@ -742,12 +1021,63 @@ def edit_post_mtype(post_id: int, mtype: str) -> None:
     conn.close()
 
 
-def edit_post_privacy(post_id: int, privacy: str) -> None:
+def edit_post_file_fields(
+    post_id: int,
+    *,
+    original: str | None = None,
+    ext: str | None = None,
+    mtype: str | None = None,
+) -> None:
+    sets: list[str] = []
+    params: list[Any] = []
+
+    if original is not None:
+        sets.append("original = ?")
+        params.append(original)
+
+    if ext is not None:
+        sets.append("ext = ?")
+        params.append(ext)
+
+    if mtype is not None:
+        sets.append("mtype = ?")
+        params.append(mtype)
+
+    if not sets:
+        return
+
+    params.append(post_id)
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("update posts set privacy = ? where id = ?", (privacy, post_id))
-    conn.commit()
-    conn.close()
+    try:
+        c.execute(f"update posts set {', '.join(sets)} where id = ?", params)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def edit_post_privacy(post_id: int, privacy: str) -> None:
+    edit_posts_privacy([post_id], privacy)
+
+
+def edit_posts_privacy(post_ids: list[int], privacy: str) -> None:
+    if not post_ids:
+        return
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        for chunk in chunked(post_ids):
+            placeholders = ", ".join("?" for _ in chunk)
+            c.execute(
+                f"update posts set privacy = ? where id in ({placeholders})",
+                (privacy, *chunk),
+            )
+
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def get_post_by_id(post_id: int, oconn: Connection) -> Post | None:
@@ -898,6 +1228,55 @@ def get_users(
     return users
 
 
+def get_users_page(
+    *,
+    limit: int,
+    offset: int,
+    sort_col: str,
+    descending: bool,
+    user_id: int | None = None,
+) -> tuple[list[User], int]:
+    where_sql = " where id = ?" if user_id else ""
+    params: list[Any] = [user_id] if user_id else []
+    order_dir = "desc" if descending else "asc"
+    order_sql = f" order by {sort_col} {order_dir}, id {order_dir}"
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(f"select count(*) from users{where_sql}", params)
+        row = c.fetchone()
+        total_count = int(row[0]) if row and (row[0] is not None) else 0
+
+        if (total_count == 0) or (offset >= total_count):
+            return [], total_count
+
+        if limit > 0:
+            c.execute(
+                f"select * from users{where_sql}{order_sql} limit ? offset ?",
+                [*params, limit, offset],
+            )
+        else:
+            c.execute(f"select * from users{where_sql}{order_sql}", params)
+
+        rows = [r for r in c.fetchall() if r]
+        users = [make_user(dict(r)) for r in rows]
+
+        if users:
+            post_counts, reaction_counts = fetch_user_counts(
+                [user.id for user in users], connection
+            )
+
+            for user in users:
+                user.num_posts = post_counts.get(user.id, 0)
+                user.num_reactions = reaction_counts.get(user.id, 0)
+
+        return users, total_count
+    finally:
+        conn.close()
+
+
 def delete_user(user_id: int) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
@@ -1007,25 +1386,62 @@ def get_random_posts(
     if limit <= 0:
         limit = 10
 
-    ignore_ids: list[int] = []
-    posts: list[Post] = []
+    exts_map: dict[str, tuple[list[str], bool]] = {
+        "video": (video_exts, False),
+        "audio": (audio_exts, False),
+        "image": (image_exts, False),
+        "text": (text_exts, True),
+        "doc": (doc_exts, True),
+        "flash": (flash_exts, False),
+        "zip": (zip_exts, False),
+    }
 
-    for _ in range(limit):
-        func_name = f"get_random_{media_type}_post"
-        fetch_func = globals().get(func_name)
+    mtype_map: dict[str, str] = {
+        "talk": talk_mtype,
+        "url": "mode/url",
+    }
 
-        if not fetch_func:
-            break
+    where_parts: list[str] = []
+    params: list[Any] = []
 
-        post = fetch_func(ignore_ids, user_id=user_id)
+    if user_id:
+        from_clause = "posts p"
+        where_parts.append("p.user = ?")
+        params.append(user_id)
+    else:
+        from_clause = "posts p join users u on p.user = u.id"
+        where_parts.append("u.lister = 1")
+        where_parts.append("p.privacy = 'public'")
 
-        if not post:
-            break
+    if media_type == "any":
+        pass
+    elif media_type in exts_map:
+        exts, no_mode = exts_map[media_type]
+        ph_exts = ", ".join("?" for _ in exts)
+        where_parts.append(f"p.ext in ({ph_exts})")
+        params.extend(exts)
 
-        posts.append(post)
-        ignore_ids.append(post.id)
+        if no_mode:
+            where_parts.append("p.mtype not like 'mode/%'")
+    elif media_type in mtype_map:
+        where_parts.append("p.mtype = ?")
+        params.append(mtype_map[media_type])
+    else:
+        return []
 
-    return posts
+    where_sql = " and ".join(where_parts)
+    query = f"select p.* from {from_clause} where {where_sql} order by random() limit ?"
+    params.append(limit)
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(query, params)
+        rows = c.fetchall()
+        return [make_post(dict(row)) for row in rows if row]
+    finally:
+        conn.close()
 
 
 def get_random_by_mtype(
@@ -1352,12 +1768,29 @@ def get_reactions(
     user_id: int | None = None,
     post: Post | None = None,
     extra: bool = True,
+    only_listed: bool = False,
     oconn: Connection | None = None,
 ) -> list[Reaction]:
     connection = get_conn(oconn)
     conn, c = connection.tuple()
 
-    if reaction_id:
+    if only_listed and (not reaction_id):
+        where_parts = ["p.privacy = 'public'", "u.lister = 1"]
+        params: list[Any] = []
+
+        if post_id:
+            where_parts.append("r.post = ?")
+            params.append(post_id)
+        elif user_id:
+            where_parts.append("r.user = ?")
+            params.append(user_id)
+
+        c.execute(
+            f"select r.* from reactions r join posts p on r.post = p.id join users u on r.user = u.id where {' and '.join(where_parts)}",
+            params,
+        )
+        rows = c.fetchall()
+    elif reaction_id:
         c.execute("select * from reactions where id = ?", (reaction_id,))
         rows = [c.fetchone()]
     elif post_id:
@@ -1402,6 +1835,130 @@ def get_reactions(
         conn.close()
 
     return reactions
+
+
+def get_reactions_page(
+    *,
+    limit: int,
+    offset: int,
+    sort_col: str,
+    descending: bool,
+    user_id: int | None = None,
+    only_listed: bool = False,
+    media_type: str | None = None,
+    max_reactions: int = 0,
+) -> tuple[list[Reaction], int]:
+    where_parts: list[str] = []
+    params: list[Any] = []
+    mt_cond = media_type_sql_condition(media_type)
+    has_media_cond = bool(mt_cond and mt_cond[0])
+    needs_post_join = only_listed or has_media_cond or sort_col.startswith("p.")
+    needs_user_join = only_listed or sort_col.startswith("u.")
+
+    if only_listed:
+        where_parts.append("p.privacy = 'public'")
+        where_parts.append("u.lister = 1")
+
+    if user_id:
+        where_parts.append("r.user = ?")
+        params.append(user_id)
+
+    if mt_cond is not None:
+        cond_sql, cond_params = mt_cond
+
+        if cond_sql:
+            where_parts.append(cond_sql)
+            params.extend(cond_params)
+
+    join_sql = ""
+
+    if needs_post_join:
+        join_sql += (
+            " join posts p on r.post = p.id"
+            if only_listed
+            else " left join posts p on r.post = p.id"
+        )
+
+    if needs_user_join:
+        join_sql += (
+            " join users u on r.user = u.id"
+            if only_listed
+            else " left join users u on r.user = u.id"
+        )
+
+    where_sql = f" where {' and '.join(where_parts)}" if where_parts else ""
+    order_dir = "desc" if descending else "asc"
+    order_sql = f" order by {sort_col} {order_dir}, r.id {order_dir}"
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(f"select count(*) from reactions r{join_sql}{where_sql}", params)
+        row = c.fetchone()
+        total_count = int(row[0]) if row and (row[0] is not None) else 0
+        effective_total = (
+            min(total_count, max_reactions) if max_reactions > 0 else total_count
+        )
+
+        if (total_count == 0) or (offset >= effective_total):
+            return [], total_count
+
+        if limit > 0:
+            actual_limit = min(limit, effective_total - offset)
+            c.execute(
+                f"select r.* from reactions r{join_sql}{where_sql}{order_sql} limit ? offset ?",
+                [*params, actual_limit, offset],
+            )
+        elif max_reactions > 0:
+            c.execute(
+                f"select r.* from reactions r{join_sql}{where_sql}{order_sql} limit ?",
+                [*params, effective_total],
+            )
+        else:
+            c.execute(
+                f"select r.* from reactions r{join_sql}{where_sql}{order_sql}",
+                params,
+            )
+
+        rows = [r for r in c.fetchall() if r]
+        reactions = [make_reaction(dict(r)) for r in rows]
+
+        if reactions:
+            post_ids = {r.post for r in reactions if r.post}
+            posts_map = fetch_posts_by_ids(post_ids, connection)
+
+            for reaction in reactions:
+                reaction.parent = posts_map.get(reaction.post)
+
+            user_ids = {r.user for r in reactions if r.user}
+            users_map = fetch_users_by_ids(user_ids, connection)
+
+            for reaction in reactions:
+                reaction.author = users_map.get(reaction.user)
+
+        return reactions, total_count
+    finally:
+        conn.close()
+
+
+def get_reaction_counts_for_post(post_id: int, user_id: int) -> tuple[int, int]:
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(
+            "select count(*), coalesce(sum(case when user = ? then 1 else 0 end), 0) from reactions where post = ?",
+            (user_id, post_id),
+        )
+        row = c.fetchone()
+
+        if row is None:
+            return 0, 0
+
+        return int(row[0] or 0), int(row[1] or 0)
+    finally:
+        conn.close()
 
 
 def get_reaction_count(
@@ -1610,27 +2167,55 @@ def username_exists(username: str) -> bool:
     return result is not None
 
 
+def add_message_checked(
+    subject: str,
+    contact: str,
+    body: str,
+    username: str = "",
+    max_messages: int = 0,
+) -> tuple[int | None, bool]:
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        if max_messages > 0:
+            c.execute("select count(*) from messages")
+            cnt_row = c.fetchone()
+            count = int(cnt_row[0]) if cnt_row is not None else 0
+
+            if count >= max_messages:
+                return None, True
+
+        cols = ["subject", "contact", "body", "username", "date", "read"]
+        placeholders = ", ".join("?" for _ in cols)
+
+        c.execute(
+            f"insert into messages ({','.join(cols)}) values ({placeholders}) returning id",
+            (subject, contact, body, username, utils.now(), 0),
+        )
+
+        row = c.fetchone()
+        message_id = row[0] if row is not None else None
+        conn.commit()
+        return (int(message_id) if message_id is not None else None), False
+    finally:
+        conn.close()
+
+
 def add_message(
     subject: str,
     contact: str,
     body: str,
     username: str = "",
 ) -> int | None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-    cols = ["subject", "contact", "body", "username", "date", "read"]
-    placeholders = ", ".join("?" for _ in cols)
-
-    c.execute(
-        f"insert into messages ({','.join(cols)}) values ({placeholders}) returning id",
-        (subject, contact, body, username, utils.now(), 0),
+    message_id, _ = add_message_checked(
+        subject=subject,
+        contact=contact,
+        body=body,
+        username=username,
+        max_messages=0,
     )
-
-    row = c.fetchone()
-    message_id = row[0] if row is not None else None
-    conn.commit()
-    conn.close()
-    return int(message_id) if message_id is not None else None
+    return message_id
 
 
 def make_message(row: dict[str, Any]) -> Message:
@@ -1665,6 +2250,59 @@ def get_messages(
         conn.close()
 
     return messages
+
+
+def get_messages_page(
+    *,
+    limit: int,
+    offset: int,
+    sort_col: str,
+    descending: bool,
+    status: str = "all",
+) -> tuple[list[Message], int, int, int]:
+    where_sql = ""
+
+    if status == "unread":
+        where_sql = " where read = 0"
+    elif status == "read":
+        where_sql = " where read = 1"
+
+    order_dir = "desc" if descending else "asc"
+    order_sql = f" order by {sort_col} {order_dir}, id {order_dir}"
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(
+            "select count(*), coalesce(sum(case when read = 0 then 1 else 0 end), 0) from messages"
+        )
+        agg = c.fetchone()
+        total_stored = int(agg[0]) if agg and (agg[0] is not None) else 0
+        unread_total = int(agg[1]) if agg and (agg[1] is not None) else 0
+
+        if status == "unread":
+            filtered_total = unread_total
+        elif status == "read":
+            filtered_total = total_stored - unread_total
+        else:
+            filtered_total = total_stored
+
+        if (filtered_total == 0) or (offset >= filtered_total):
+            return [], filtered_total, unread_total, total_stored
+
+        if limit > 0:
+            c.execute(
+                f"select * from messages{where_sql}{order_sql} limit ? offset ?",
+                (limit, offset),
+            )
+        else:
+            c.execute(f"select * from messages{where_sql}{order_sql}")
+
+        messages = [make_message(dict(row)) for row in c.fetchall() if row]
+        return messages, filtered_total, unread_total, total_stored
+    finally:
+        conn.close()
 
 
 def get_message_count(

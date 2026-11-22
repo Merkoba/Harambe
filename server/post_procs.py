@@ -441,19 +441,51 @@ def make_post(
     return obj
 
 
+POST_SQL_SORT_COLS = {
+    "id": "p.id",
+    "name": "p.name",
+    "title": "p.title",
+    "mtype": "p.mtype",
+    "size": "p.size",
+    "date": "p.date",
+    "privacy": "p.privacy",
+    "ip": "p.ip",
+    "username": "u.username",
+    "uploader": "u.name",
+}
+
+
 def get_postlist(
     user_id: int | None = None,
     full_reactions: bool = False,
     only_public: bool = False,
+    only_listed: bool = False,
     include_ip: bool = False,
+    include_reactions: bool = True,
+    include_last_reaction: bool = True,
+    include_pending_views: bool = True,
 ) -> list[Post]:
     now = utils.now()
 
     posts = database.get_posts(
-        user_id=user_id, full_reactions=full_reactions, only_public=only_public
+        user_id=user_id,
+        full_reactions=full_reactions,
+        only_public=only_public,
+        only_listed=only_listed,
+        include_reactions=include_reactions,
+        include_last_reaction=include_last_reaction,
+        include_pending_views=include_pending_views,
     )
 
     return [make_post(post, now, include_ip=include_ip) for post in posts]
+
+
+def parse_sort_parts(sort: str, different: set[str]) -> tuple[str, bool]:
+    parts = sort.split("_")
+    key = "_".join(parts[:-1])
+    order = parts[-1]
+    descending = (key in different) ^ (order == "desc")
+    return key, descending
 
 
 def get_posts(
@@ -468,6 +500,7 @@ def get_posts(
     random: bool = False,
     admin: bool = False,
 ) -> tuple[list[Post], str, bool]:
+    page = max(1, page)
     psize = 0
 
     if page_size == "default":
@@ -477,15 +510,61 @@ def get_posts(
     else:
         psize = int(page_size)
 
-    posts = []
-    total_size = 0
     query = utils.decode(query)
     query = utils.clean_query(query)
+    safe_sort = valid_post_sort(sort, admin=admin)
+    sort_key, sort_desc = parse_sort_parts(safe_sort, {"date"})
 
-    for post in get_postlist(user_id, only_public=only_listed, include_ip=admin):
-        if only_listed:
-            if not post.listed:
-                continue
+    # Fast path: filter, sort, and paginate directly in SQL when no free-text query
+    # or Python-only sort/media filter is active, hydrating only the current page.
+    if (
+        (not query)
+        and (not random)
+        and (sort_key in POST_SQL_SORT_COLS)
+        and (database.media_type_sql_condition(media_type) is not None)
+    ):
+        offset = (page - 1) * psize if psize > 0 else 0
+        db_posts, total_count, total_size = database.get_posts_page(
+            limit=psize,
+            offset=offset,
+            sort_col=POST_SQL_SORT_COLS[sort_key],
+            descending=sort_desc,
+            user_id=user_id,
+            only_listed=only_listed,
+            media_type=media_type,
+            max_posts=max_posts,
+        )
+
+        now = utils.now()
+        page_posts = [make_post(p, now, include_ip=admin) for p in db_posts]
+        total_size_str = utils.get_size(total_size)
+        total_str = f"{total_size_str} ({total_count})"
+        effective_total = min(total_count, max_posts) if max_posts > 0 else total_count
+        has_next_page = (psize > 0) and ((offset + psize) < effective_total)
+        return page_posts, total_str, has_next_page
+
+    # Fallback path for search queries, random order, or Python-computed sorts.
+    # Avoid fetching last_reactions (and reaction counts / pending views unless sorted on)
+    # for the entire table; hydrate them only for the final page slice.
+    need_counts_all = (not random) and (sort_key == "num_reactions")
+    need_pending_all = (not random) and (sort_key == "views")
+    now = utils.now()
+    db_all = database.get_posts(
+        user_id=user_id,
+        only_listed=only_listed,
+        include_reactions=need_counts_all,
+        include_last_reaction=False,
+        include_pending_views=need_pending_all,
+    )
+
+    matched: list[tuple[Post, DbPost]] = []
+    total_size = 0
+
+    for db_post in db_all:
+        post = make_post(db_post, now, include_ip=admin)
+
+        if only_listed and (not post.listed):
+            continue
 
         props = [
             "username",
@@ -521,29 +600,45 @@ def get_posts(
                 continue
 
         total_size += post.size
-        posts.append(post)
+        matched.append((post, db_post))
 
     total_size_str = utils.get_size(total_size)
-    total_str = f"{total_size_str} ({len(posts)})"
+    total_str = f"{total_size_str} ({len(matched)})"
 
     if random:
-        utils.shuffle(posts)
+        import random as py_random
+
+        py_random.shuffle(matched)
     else:
-        safe_sort = valid_post_sort(sort, admin=admin)
-        utils.do_sort(posts, safe_sort, ["date"])
+        matched.sort(key=lambda pair: getattr(pair[0], sort_key), reverse=sort_desc)
 
     if max_posts > 0:
-        posts = posts[:max_posts]
+        matched = matched[:max_posts]
 
     if psize > 0:
         start_index = (page - 1) * psize
         end_index = start_index + psize
-        has_next_page = end_index < len(posts)
-        posts = posts[start_index:end_index]
+        has_next_page = end_index < len(matched)
+        page_slice = matched[start_index:end_index]
     else:
         has_next_page = False
+        page_slice = matched
 
-    return posts, total_str, has_next_page
+    page_db_posts = [pair[1] for pair in page_slice]
+
+    if page_db_posts:
+        database.hydrate_posts_metadata(
+            page_db_posts,
+            include_counts=not need_counts_all,
+            include_last=True,
+            include_pending=not need_pending_all,
+        )
+
+        result_posts = [make_post(p, now, include_ip=admin) for p in page_db_posts]
+    else:
+        result_posts = []
+
+    return result_posts, total_str, has_next_page
 
 
 def get_post(
@@ -553,6 +648,8 @@ def get_post(
     increase: bool = False,
     full_reactions: bool = False,
     load_text: bool = True,
+    extra: bool = True,
+    pending_out: dict[int, int] | None = None,
 ) -> Post | None:
     if (not post_id) and (not name):
         return None
@@ -565,8 +662,10 @@ def get_post(
     posts = database.get_posts(
         post_id=post_id,
         names=names,
+        extra=extra,
         full_reactions=full_reactions,
         increase=increase,
+        pending_out=pending_out,
     )
 
     post = posts[0] if posts else None
@@ -661,22 +760,34 @@ def get_post_cached(name: str, increase: bool = True) -> Post | None:
             post = post_from_cache_dict(raw_post, utils.now())
 
             if post is not None:
+                cur_pending: int | None = None
+
                 if increase:
-                    recorded = utils.record_post_view(post.id)
+                    recorded, cur_pending = utils.record_post_view_with_pending(post.id)
 
                     if recorded is None:
                         database.increase_post_views(post.id)
                         post.views += 1
+                        cur_pending = 0
+
+                if cur_pending is None:
+                    cur_pending = utils.get_pending_views(post.id)
 
                 cached_pending = int(cached.get("cached_pending", 0))
-                cur_pending = utils.get_pending_views(post.id)
 
                 if cur_pending > cached_pending:
                     post.views += cur_pending - cached_pending
 
                 return post
 
-    post = get_post(name=name, full=True, increase=increase, full_reactions=True)
+    pending_map: dict[int, int] = {}
+    post = get_post(
+        name=name,
+        full=True,
+        increase=increase,
+        full_reactions=True,
+        pending_out=pending_map,
+    )
 
     if not post:
         utils.cache_set_json(cache_key, {"missing": True}, POST_MISS_TTL)
@@ -687,7 +798,7 @@ def get_post_cached(name: str, increase: bool = True) -> Post | None:
             cache_key,
             {
                 "post": post_to_cache_dict(post),
-                "cached_pending": utils.get_pending_views(post.id),
+                "cached_pending": pending_map.get(post.id, 0),
             },
             POST_CACHE_TTL,
         )
@@ -772,15 +883,53 @@ def get_random_post_by_type(
     return None
 
 
+def parse_post_ids(ids: list[Any]) -> list[int]:
+    clean: list[int] = []
+    seen: set[int] = set()
+
+    for raw_id in ids:
+        if isinstance(raw_id, bool):
+            continue
+
+        try:
+            pid = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+
+        if (pid > 0) and (pid not in seen):
+            seen.add(pid)
+            clean.append(pid)
+
+    return clean
+
+
+def do_delete_db_post(db_post: DbPost) -> None:
+    if not config.allow_delete:
+        return
+
+    database.delete_post(db_post.id)
+    try_delete_file(get_full_name(db_post))
+    delete_sample(db_post.name)
+    invalidate_post_cache(post_id=db_post.id, name=db_post.name)
+    invalidate_storage_cache()
+
+
 def delete_posts(ids: list[int]) -> tuple[str, int]:
     if not ids:
         return utils.bad("Post ids were not provided")
 
-    for post_id in ids:
-        post = get_post(post_id)
+    clean_ids = parse_post_ids(ids)
 
-        if post:
-            do_delete_post(post)
+    if not clean_ids:
+        return utils.bad("Post ids were not provided")
+
+    posts_map = database.get_posts_by_ids(clean_ids)
+
+    for post_id in clean_ids:
+        db_post = posts_map.get(post_id)
+
+        if db_post:
+            do_delete_db_post(db_post)
 
     return utils.ok("Post deleted successfully")
 
@@ -789,25 +938,24 @@ def delete_post(post_id: int, user: User) -> tuple[str, int]:
     if not post_id:
         return utils.bad("Post id was not provided")
 
-    if not user.admin:
-        if not config.allow_edit:
-            return utils.bad("Editing is disabled")
+    if (not user.admin) and (not config.allow_edit):
+        return utils.bad("Editing is disabled")
 
-        post = get_post(post_id)
+    clean_ids = parse_post_ids([post_id])
 
-        if not post:
-            return utils.bad("Post not found")
+    if not clean_ids:
+        return utils.bad("Post not found")
 
-        if post.username != user.username:
-            return utils.bad("You are not the uploader")
+    db_post = database.get_posts_by_ids(clean_ids).get(clean_ids[0])
 
-    post = get_post(post_id)
+    if not db_post:
+        return utils.bad("Post not found")
 
-    if post:
-        do_delete_post(post)
-        return utils.ok("Post deleted successfully")
+    if (not user.admin) and (db_post.user != user.id):
+        return utils.bad("You are not the uploader")
 
-    return utils.bad("Post not found")
+    do_delete_db_post(db_post)
+    return utils.ok("Post deleted successfully")
 
 
 def do_delete_post(post: Post) -> None:
@@ -1047,6 +1195,35 @@ def check_storage(incoming_size: int = 0) -> None:
     )
 
 
+def fetch_editable_posts(ids: list[int], user: User) -> tuple[bool, str, list[DbPost]]:
+    clean_ids = parse_post_ids(ids)
+
+    if not clean_ids:
+        return False, "Missing ids", []
+
+    if (not user.admin) and (not config.allow_edit):
+        return False, "You can't edit this", []
+
+    posts_map = database.get_posts_by_ids(clean_ids)
+    ordered: list[DbPost] = []
+
+    for post_id in clean_ids:
+        db_post = posts_map.get(post_id)
+
+        if not db_post:
+            if not user.admin:
+                return False, "You can't edit this", []
+
+            return False, "Post not found", []
+
+        if (not user.admin) and (db_post.user != user.id):
+            return False, "You can't edit this", []
+
+        ordered.append(db_post)
+
+    return True, "", ordered
+
+
 def edit_post_title(ids: list[int], title: str, user: User) -> tuple[str, int]:
     if not ids:
         return utils.bad("Missing ids")
@@ -1062,12 +1239,15 @@ def edit_post_title(ids: list[int], title: str, user: User) -> tuple[str, int]:
     if len(title) > config.max_title_length:
         return utils.bad("Title is too long")
 
-    if not can_edit_post(ids, user):
-        return utils.bad("You can't edit this")
+    ok, err, posts = fetch_editable_posts(ids, user)
 
-    for post_id in ids:
-        database.edit_post_title(post_id, title)
-        invalidate_post_cache(post_id=post_id)
+    if not ok:
+        return utils.bad(err)
+
+    database.edit_posts_title([p.id for p in posts], title)
+
+    for post in posts:
+        invalidate_post_cache(post_id=post.id, name=post.name)
 
     return utils.ok("Title updated", {"title": title})
 
@@ -1083,21 +1263,19 @@ def edit_post_description(
     if len(description) > config.max_description_length:
         return utils.bad("Description is too long")
 
-    if not can_edit_post(ids, user):
-        return utils.bad("You can't edit this")
+    ok, err, posts = fetch_editable_posts(ids, user)
 
-    for post_id in ids:
-        posts = database.get_posts(post_id)
-        post = posts[0] if posts else None
+    if not ok:
+        return utils.bad(err)
 
-        if not post:
-            return utils.bad("Post not found")
-
+    for post in posts:
         if (not description) and (post.mtype == "mode/talk"):
             return utils.bad("Description can't be empty")
 
-        database.edit_post_description(post_id, description)
-        invalidate_post_cache(post_id=post_id, name=post.name)
+    database.edit_posts_description([p.id for p in posts], description)
+
+    for post in posts:
+        invalidate_post_cache(post_id=post.id, name=post.name)
 
     return utils.ok("Description updated", {"description": description})
 
@@ -1111,42 +1289,42 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
     if len(filename) > config.max_filename_length:
         return utils.bad("Filename is too long")
 
-    if not can_edit_post(ids, user):
-        return utils.bad("You can't edit this")
+    ok, err, posts = fetch_editable_posts(ids, user)
 
-    original, ext = utils.ext_split(filename)
+    if not ok:
+        return utils.bad(err)
 
-    for post_id in ids:
-        posts = database.get_posts(post_id)
-        post = posts[0] if posts else None
+    split = utils.ext_split(filename)
+    original = split[0]
+    ext = split[1] if len(split) > 1 else ""
 
-        if not post:
-            return utils.bad("Post not found")
-
+    for post in posts:
         if (not filename) and (post.mtype == "mode/talk"):
             return utils.bad("Filename can't be empty")
 
-        if original:
-            database.edit_post_original(post_id, original)
+        new_mtype: str | None = None
 
         if ext:
-            # Update extension
-            database.edit_post_ext(post_id, ext)
-
-            # Recalculate mimetype based on new extension
             mtype, _ = mimetypes.guess_type(filename)
             mtype = mtype or "text/plain"
 
-            # Only update if different
             if mtype and (mtype != post.mtype):
-                database.edit_post_mtype(post_id, mtype)
+                new_mtype = mtype
+
+        database.edit_post_file_fields(
+            post.id,
+            original=original or None,
+            ext=ext or None,
+            mtype=new_mtype,
+        )
 
         old_filename = get_original_name(post.original, post)
         rename_file(old_filename, filename)
-        invalidate_post_cache(post_id=post_id, name=post.name)
+        invalidate_post_cache(post_id=post.id, name=post.name)
 
     return utils.ok(
-        "Filename updated", {"original": original, "original_full": filename}
+        "Filename updated",
+        {"original": original, "original_full": filename, "ext": ext},
     )
 
 
@@ -1157,17 +1335,14 @@ def edit_post_privacy(ids: list[int], privacy: str, user: User) -> tuple[str, in
     if privacy not in ["public", "private"]:
         return utils.bad("Invalid privacy setting")
 
-    if not can_edit_post(ids, user):
-        return utils.bad("You can't edit this")
+    ok, err, posts = fetch_editable_posts(ids, user)
 
-    for post_id in ids:
-        posts = database.get_posts(post_id)
-        post = posts[0] if posts else None
+    if not ok:
+        return utils.bad(err)
 
-        if not post:
-            return utils.bad("Post not found")
+    database.edit_posts_privacy([p.id for p in posts], privacy)
 
-        database.edit_post_privacy(post.id, privacy)
+    for post in posts:
         invalidate_post_cache(post_id=post.id, name=post.name)
 
     return utils.ok("Privacy updated")
@@ -1236,8 +1411,14 @@ def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
 
             return True, update
 
+    pending_map: dict[int, int] = {}
     post = get_post(
-        pid, full=True, increase=False, full_reactions=True, load_text=False
+        pid,
+        full=True,
+        increase=False,
+        full_reactions=True,
+        load_text=False,
+        pending_out=pending_map,
     )
 
     if post:
@@ -1253,7 +1434,7 @@ def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
             cache_key,
             {
                 "update": update_payload,
-                "cached_pending": utils.get_pending_views(pid),
+                "cached_pending": pending_map.get(pid, 0),
             },
             REFRESH_CACHE_TTL,
         )
@@ -1300,24 +1481,26 @@ def get_overview(
 ) -> list[dict[str, str]]:
     posts = database.get_random_posts(media_type, limit, user_id=user_id)
     samples: list[dict[str, str]] = []
-    now = utils.now()
+    files_dir = utils.files_dir()
 
     for info in posts:
-        post = make_post(info, now, False)
-        title = post.title or post.original or post.name
-        file = get_sample(post.name)
+        title = utils.unescape_html(info.title) or info.original or info.name
+        full = get_full_name(info)
+        file_path = str(files_dir / full) if full else None
+        post_media_type, _, _ = Post.check_media(info.mtype, file_path=file_path)
 
-        if file and (post.media_type in ["video", "image"]):
-            sample = f"/sample/{file.stem}"
+        if post_media_type in ("video", "image"):
+            file = get_sample(info.name)
+            sample = f"/sample/{file.stem}" if file else "/static/img/cover.jpg"
         else:
             sample = "/static/img/cover.jpg"
 
         samples.append(
             {
-                "name": post.name,
+                "name": info.name,
                 "title": title,
                 "sample": sample,
-                "url": f"/post/{post.name}",
+                "url": f"/post/{info.name}",
             }
         )
 
@@ -1334,13 +1517,17 @@ def can_edit_post(ids: list[int], user: User) -> bool:
     if not config.allow_edit:
         return False
 
-    for post_id in ids:
-        post = get_post(post_id)
+    clean_ids = parse_post_ids(ids)
 
-        if not post:
-            return False
+    if not clean_ids:
+        return False
 
-        if post.username != user.username:
+    posts_map = database.get_posts_by_ids(clean_ids)
+
+    for post_id in clean_ids:
+        db_post = posts_map.get(post_id)
+
+        if (not db_post) or (db_post.user != user.id):
             return False
 
     return True
@@ -1350,7 +1537,7 @@ def get_data(name: str) -> Any:
     if not name:
         return jsonify({"error": "Post id is required"})
 
-    post = get_post(name=name)
+    post = get_post(name=name, extra=False, load_text=False)
 
     if not post:
         return jsonify({"error": "Post not found"})

@@ -757,13 +757,15 @@ def cache_delete(*keys: str) -> None:
         error(e)
 
 
-def record_post_view(post_id: int) -> bool | None:
+def record_post_view_with_pending(post_id: int) -> tuple[bool | None, int | None]:
     """Buffer a post view in Redis, respecting config.view_delay.
 
-    Returns True if counted, False if throttled/skipped, or None if Redis failed.
+    Returns (counted, pending_views): counted is True if counted, False if
+    throttled/skipped, or None if Redis failed. pending_views is the new
+    pending count when counted is True, otherwise None.
     """
     if has_request_context() and (flask_request.method == "HEAD"):
-        return False
+        return False, None
 
     try:
         delay = max(0, int(config.view_delay))
@@ -774,20 +776,30 @@ def record_post_view(post_id: int) -> bool | None:
             )
 
             if not allowed:
-                return False
+                return False, None
 
         pipe = redis_client.pipeline(transaction=False)
         pipe.hincrby(VIEW_PENDING_KEY, str(post_id), 1)
         pipe.hset(VIEW_DATE_KEY, str(post_id), str(now()))
-        pipe.execute()
+        results = pipe.execute()
 
         if FLUSHER_STATE["pid"] != os.getpid():
             start_view_flusher()
 
-        return True
+        pending_val = int(results[0]) if results and (results[0] is not None) else None
+        return True, pending_val
     except Exception as e:
         error(e)
-        return None
+        return None, None
+
+
+def record_post_view(post_id: int) -> bool | None:
+    """Buffer a post view in Redis, respecting config.view_delay.
+
+    Returns True if counted, False if throttled/skipped, or None if Redis failed.
+    """
+    recorded, _ = record_post_view_with_pending(post_id)
+    return recorded
 
 
 def get_pending_views(post_id: int) -> int:

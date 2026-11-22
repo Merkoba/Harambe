@@ -128,6 +128,7 @@ class Promptext {
     this.input = input
     this.args = args
     this.msg = msg
+    this.submitting = false
     Promptext.instance = this
     this.update_button()
     msg.show()
@@ -135,17 +136,28 @@ class Promptext {
   }
 
   async submit(alt = false) {
-    let ans
-
-    if (alt && this.args.alt_callback) {
-      ans = await this.args.alt_callback(this.input.value)
-    }
-    else {
-      ans = await this.args.callback(this.input.value)
+    if (this.submitting) {
+      return
     }
 
-    if (!ans) {
-      this.msg.close()
+    this.submitting = true
+
+    try {
+      let ans
+
+      if (alt && this.args.alt_callback) {
+        ans = await this.args.alt_callback(this.input.value)
+      }
+      else {
+        ans = await this.args.callback(this.input.value)
+      }
+
+      if (!ans) {
+        this.msg.close()
+      }
+    }
+    finally {
+      this.submitting = false
     }
   }
 

@@ -74,15 +74,33 @@ App.react_icon = async (id) => {
     return
   }
 
-  if (!App.icons_loaded) {
-    App.msg_icons = Msg.factory({
-      disable_content_padding: true,
-    })
+  if (App.icons_loading) {
+    return
+  }
 
-    let t = DOM.el(`#template_icons`)
-    App.msg_icons.set(t.innerHTML)
-    await App.fill_icons()
-    App.add_icon_events()
+  if (!App.icons_loaded) {
+    App.icons_loading = true
+
+    try {
+      if (!App.msg_icons) {
+        App.msg_icons = Msg.factory({
+          disable_content_padding: true,
+        })
+
+        let t = DOM.el(`#template_icons`)
+        App.msg_icons.set(t.innerHTML)
+        App.add_icon_events()
+      }
+
+      await App.fill_icons()
+
+      if (!App.icons_loaded) {
+        return
+      }
+    }
+    finally {
+      App.icons_loading = false
+    }
   }
   else {
     App.show_all_icons()
@@ -385,7 +403,21 @@ App.send_reaction = async (text) => {
   })
 
   if (response.ok) {
-    await App.refresh(true)
+    let json = await App.json(response)
+
+    if (json && json.reaction) {
+      App.post.reactions = App.post.reactions || []
+      App.post.reactions.push(json.reaction)
+      App.fill_reactions()
+
+      if (!App.reversed()) {
+        App.to_bottom()
+      }
+    }
+    else {
+      await App.refresh(true)
+    }
+
     App.close_flash()
   }
   else {

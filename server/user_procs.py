@@ -235,6 +235,24 @@ def valid_user_sort(sort: str) -> str:
     return "register_date_desc"
 
 
+USER_SQL_SORT_COLS = {
+    "id": "id",
+    "username": "username",
+    "name": "name",
+    "rpm": "rpm",
+    "max_size": "max_size",
+    "admin": "admin",
+    "poster": "poster",
+    "reacter": "reacter",
+    "lister": "lister",
+    "reader": "reader",
+    "mage": "mage",
+    "mark": "mark",
+    "register_date": "register_date",
+    "last_date": "last_date",
+}
+
+
 def get_users(
     page: int = 1,
     page_size: str = "default",
@@ -260,9 +278,30 @@ def get_users(
         if psize <= 0:
             psize = config.admin_page_size
 
-    users = []
     query = utils.decode(query)
     query = utils.clean_query(query)
+    safe_sort = valid_user_sort(sort)
+    parts = safe_sort.split("_")
+    sort_key = "_".join(parts[:-1])
+    sort_order = parts[-1]
+    sort_desc = (sort_key in {"register_date", "last_date"}) ^ (sort_order == "desc")
+
+    if (not query) and (not random) and (sort_key in USER_SQL_SORT_COLS):
+        offset = (page - 1) * psize if psize > 0 else 0
+        db_users, total_count = database.get_users_page(
+            limit=psize,
+            offset=offset,
+            sort_col=USER_SQL_SORT_COLS[sort_key],
+            descending=sort_desc,
+            user_id=user_id,
+        )
+
+        now = utils.now()
+        page_users = [make_user(u, now) for u in db_users]
+        has_next_page = (psize > 0) and ((offset + psize) < total_count)
+        return page_users, f"{total_count}", has_next_page
+
+    users = []
 
     for user in get_userlist(user_id):
         props = [
@@ -292,7 +331,6 @@ def get_users(
     if random:
         utils.shuffle(users)
     else:
-        safe_sort = valid_user_sort(sort)
         utils.do_sort(users, safe_sort, ["register_date", "last_date"])
 
     if psize > 0:
@@ -632,23 +670,39 @@ def register_auth_fail(username: str) -> None:
         utils.error(e)
 
 
-def check_auth(username: str, password: str) -> User | None:
+def check_auth_status(username: str, password: str) -> tuple[User | None, bool]:
     # SECURITY: Consume attempt atomically before slow password hashing
     # to prevent concurrent TOCTOU brute-force bursts.
     if not consume_auth_attempt(username):
-        return None
+        return None, True
 
     user = get_user(username=username)
 
     if user and (user.username == username):
         if checkpass(user.password, password):
             refund_auth_attempt(username)
-            return user
+            return user, False
     else:
         # SECURITY: Equalize timing when username does not exist
         checkpass(DUMMY_PASSWORD_HASH, password)
 
-    return None
+    return None, False
+
+
+def check_auth(username: str, password: str) -> User | None:
+    user, _ = check_auth_status(username, password)
+    return user
+
+
+def verify_user_password(user: User, password: str) -> bool:
+    if not consume_auth_attempt(user.username):
+        return False
+
+    if checkpass(user.password, password):
+        refund_auth_attempt(user.username)
+        return True
+
+    return False
 
 
 def delete_users(ids: list[int], admin: User) -> tuple[str, int]:
@@ -767,12 +821,12 @@ def mod_user(
             if (not isinstance(current_password, str)) or (not current_password):
                 return utils.bad("Current password required")
 
-            if not check_auth(user.username, current_password):
+            if not verify_user_password(user, current_password):
                 return utils.bad("Invalid current password")
         else:
             return utils.bad("Forbidden")
     elif (what == "password") and current_password and (clean_ids == [user.id]):
-        if not check_auth(user.username, current_password):
+        if not verify_user_password(user, current_password):
             return utils.bad("Invalid current password")
 
     new_value: Any = None
@@ -829,7 +883,12 @@ def mod_user(
     except sqlite3.IntegrityError:
         return utils.bad("Username already exists")
 
-    utils.bump_cache_epoch()
+    if user.id in clean_ids:
+        setattr(user, what, checked_value)
+
+    if what in ("username", "name", "lister"):
+        utils.bump_cache_epoch()
+
     return utils.ok()
 
 

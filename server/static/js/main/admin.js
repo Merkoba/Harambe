@@ -2,6 +2,9 @@ App.init = () => {
   App.selected_items = []
   App.last_checkbox = null
   App.sample_name = ``
+  App.sample_cache = {}
+  App.sample_req_id = 0
+  App.inbox_read_inflight = new Set()
 
   App.key_events()
   App.pointer_events()
@@ -13,8 +16,10 @@ App.init = () => {
       App.refresh()
     })
 
-    DOM.ev(refresh_btn, `auxclick`, () => {
-      App.refresh(true)
+    DOM.ev(refresh_btn, `auxclick`, (e) => {
+      if (e.button === 1) {
+        App.refresh(true)
+      }
     })
   }
 
@@ -25,8 +30,10 @@ App.init = () => {
       App.random_page()
     })
 
-    DOM.ev(random_btn, `auxclick`, () => {
-      App.do_random_page()
+    DOM.ev(random_btn, `auxclick`, (e) => {
+      if (e.button === 1) {
+        App.do_random_page()
+      }
     })
   }
 
@@ -128,8 +135,14 @@ App.init = () => {
     let menu = DOM.el(`#menu`)
 
     if (menu) {
-      DOM.evs(menu, [`click`, `auxclick`], (e) => {
+      DOM.ev(menu, `click`, () => {
         App.show_menu()
+      })
+
+      DOM.ev(menu, `auxclick`, (e) => {
+        if (e.button === 1) {
+          App.show_menu()
+        }
       })
     }
   }
@@ -390,7 +403,18 @@ App.edit_post_title = (el) => {
       })
 
       if (response.ok) {
-        App.refresh()
+        let json = await App.json(response)
+        let new_title = json.title || title.trim()
+
+        for (let item of items) {
+          item.dataset.title = new_title
+          let link = DOM.el(`.post_name`, item)
+
+          if (link) {
+            link.textContent = new_title
+            link.title = new_title
+          }
+        }
       }
       else {
         App.feedback(response)
@@ -425,7 +449,25 @@ App.edit_post_privacy = (privacy) => {
       })
 
       if (response.ok) {
-        App.refresh()
+        let priv_label = privacy === `public` ? `Public` : `Private`
+
+        for (let item of items) {
+          let prev_priv = item.dataset.privacy || ``
+          let is_lister = !prev_priv.includes(`Not Lister`) && prev_priv.includes(`Lister`)
+          let lister_str = is_lister ? `Lister` : `Not Lister`
+          let privacy_str = `${priv_label} | ${lister_str}`
+          let listed_str = (privacy === `public`) && is_lister ? `Yes` : `No`
+
+          item.dataset.privacy = privacy_str
+          item.dataset.listed = listed_str
+
+          let cell = DOM.el(`.listed_cell`, item)
+
+          if (cell) {
+            cell.textContent = listed_str
+            cell.title = privacy_str
+          }
+        }
       }
       else {
         App.feedback(response)
@@ -638,6 +680,59 @@ App.mod_user = (what, value, vtype) => {
   App.confirmbox(confirm_args)
 }
 
+App.update_mod_user_ui = (items, what, value) => {
+  if (((what === `rpm`) || (what === `max_size`)) && (parseInt(value, 10) <= 0)) {
+    App.reload()
+    return
+  }
+
+  let bool_fields = [`admin`, `poster`, `reacter`, `lister`, `reader`, `mage`]
+
+  for (let item of items) {
+    if ((what === `admin`) && (parseInt(item.dataset.user_id, 10) === App.user_id)) {
+      continue
+    }
+
+    if (bool_fields.includes(what)) {
+      let str = value ? `Yes` : `No`
+      item.dataset[what] = str
+      let cell = DOM.el(`.user_${what}_cell`, item)
+
+      if (cell) {
+        cell.textContent = str
+      }
+    }
+    else if ((what === `rpm`) || (what === `max_size`)) {
+      let num_str = String(parseInt(value, 10))
+      item.dataset[what] = num_str
+      let cell = DOM.el(`.user_${what}_cell`, item)
+
+      if (cell) {
+        cell.textContent = num_str
+      }
+    }
+    else if (what === `name`) {
+      let name_str = String(value).trim() || `Anon`
+      item.dataset.name = name_str
+      let btn = DOM.el(`.admin_user`, item)
+
+      if (btn) {
+        btn.textContent = name_str
+      }
+    }
+    else if ((what === `username`) || (what === `mark`)) {
+      item.dataset[what] = String(value).trim()
+      let cell = DOM.el(`.user_name_cell`, item)
+
+      if (cell) {
+        let uname = item.dataset.username || ``
+        let mark = item.dataset.mark || ``
+        cell.title = mark ? `${uname} | ${mark}` : uname
+      }
+    }
+  }
+}
+
 App.do_mod_user = async (items, what, value, vtype) => {
   let ids = items.map(x => x.dataset.user_id)
 
@@ -650,7 +745,7 @@ App.do_mod_user = async (items, what, value, vtype) => {
   })
 
   if (response.ok) {
-    App.refresh()
+    App.update_mod_user_ui(items, what, value)
   }
   else {
     App.feedback(response)
@@ -1026,9 +1121,11 @@ App.setup_pages = () => {
       }
     })
 
-    DOM.ev(prev_page, `auxclick`, () => {
-      if (!App.is_disabled(prev_page)) {
-        App.prev_page(true)
+    DOM.ev(prev_page, `auxclick`, (e) => {
+      if (e.button === 1) {
+        if (!App.is_disabled(prev_page)) {
+          App.prev_page(true)
+        }
       }
     })
   }
@@ -1116,18 +1213,62 @@ App.show_sample_video = (path, title) => {
   video.play()
 }
 
-App.show_sample_text = async (path, title = ``) => {
+App.show_sample_text = async (path, title = ``, name = ``, req_id = 0) => {
   App.hide_sample_media()
   App.set_sample_title(title)
+
+  let cached = name ? App.sample_cache[name] : null
+
+  if (cached && (cached.text !== undefined)) {
+    App.hide_sample_media(`text`)
+    DOM.el(`#sample_text`).textContent = cached.text
+    return
+  }
+
   let response = await fetch(path)
 
+  if (req_id && (req_id !== App.sample_req_id)) {
+    return
+  }
+
   if (response.ok) {
-    App.hide_sample_media(`text`)
     let text = await response.text()
+
+    if (req_id && (req_id !== App.sample_req_id)) {
+      return
+    }
+
+    if (cached) {
+      cached.text = text
+    }
+
+    App.hide_sample_media(`text`)
     DOM.el(`#sample_text`).textContent = text
   }
   else {
     App.feedback(response)
+  }
+}
+
+App.render_sample_data = (data, title, name, req_id) => {
+  if (!data || !data.ok) {
+    App.hide_sample_media()
+    App.set_sample_title(`No Sample | ${title}`)
+    return
+  }
+
+  if (data.ext === `jpg`) {
+    App.show_sample_image(data.path, title)
+  }
+  else if (data.ext === `mp3`) {
+    App.show_sample_video(data.path, title)
+  }
+  else if (data.ext === `txt`) {
+    App.show_sample_text(data.path, title, name, req_id)
+  }
+  else {
+    App.hide_sample_media()
+    App.set_sample_title(`No Sample | ${title}`)
   }
 }
 
@@ -1143,11 +1284,20 @@ App.show_sample = async (item, from = `normal`) => {
   }
 
   App.sample_name = name
+  App.sample_req_id = (App.sample_req_id || 0) + 1
+  let req_id = App.sample_req_id
   let title = item.dataset.title || item.dataset.original || item.dataset.full
   App.hide_sample_media()
   App.set_sample_title(title)
   DOM.show(`#sample_container`)
   App.check_sample_buttons()
+
+  let cached = App.sample_cache[name]
+
+  if (cached) {
+    App.render_sample_data(cached, title, name, req_id)
+    return
+  }
 
   let response = await fetch(`/get_sample`, {
     method: `POST`,
@@ -1159,21 +1309,17 @@ App.show_sample = async (item, from = `normal`) => {
 
   let json = await App.json(response)
 
-  if (response.ok) {
-    if (json.ext === `jpg`) {
-      App.show_sample_image(json.path, title)
-    }
-    else if (json.ext === `mp3`) {
-      App.show_sample_video(json.path, title)
-    }
-    else if (json.ext === `txt`) {
-      App.show_sample_text(json.path, title)
-    }
+  let entry = response.ok
+    ? {ok: true, path: json.path, ext: json.ext}
+    : {ok: false}
+
+  App.sample_cache[name] = entry
+
+  if (req_id !== App.sample_req_id) {
+    return
   }
-  else {
-    App.hide_sample_media()
-    App.set_sample_title(`No Sample | ${title}`)
-  }
+
+  App.render_sample_data(entry, title, name, req_id)
 }
 
 App.scroll_text = (direction) => {
@@ -1262,8 +1408,10 @@ App.setup_sample = () => {
     App.open_sample()
   })
 
-  DOM.ev(`#sample_title`, `auxclick`, () => {
-    App.open_sample(true)
+  DOM.ev(`#sample_title`, `auxclick`, (e) => {
+    if (e.button === 1) {
+      App.open_sample(true)
+    }
   })
 
   DOM.ev(`#sample_prev`, `click`, () => {
@@ -1328,9 +1476,12 @@ App.next_sample = (dir = `next`, just_check = false) => {
 
 App.hide_sample_media = (except = ``) => {
   if (except !== `image`) {
-    let img = `#sample_image`
-    img.src = ``
-    DOM.hide(img)
+    let img = DOM.el(`#sample_image`)
+
+    if (img) {
+      img.removeAttribute(`src`)
+      DOM.hide(img)
+    }
   }
 
   if (except !== `video`) {
@@ -1576,7 +1727,15 @@ App.mark_selected_messages = (read) => {
     return
   }
 
-  let ids = items.map(x => parseInt(x.dataset.id))
+  let target = read ? `1` : `0`
+  let ids = items
+    .filter(x => x.dataset.read !== target)
+    .map(x => parseInt(x.dataset.id))
+
+  if (ids.length === 0) {
+    return
+  }
+
   App.mark_messages_read(ids, read)
 }
 
@@ -1663,22 +1822,36 @@ App.show_inbox_message = (item) => {
     toggle_btn.textContent = is_read ? `Mark Unread` : `Mark Read`
   }
 
-  if (item.dataset.read === `0`) {
+  if ((item.dataset.read === `0`) && !App.inbox_read_inflight.has(id)) {
+    App.inbox_read_inflight.add(id)
     App.mark_messages_read([id], true).then((ok) => {
       if (ok) {
         sync_toggle_label()
       }
+    }).finally(() => {
+      App.inbox_read_inflight.delete(id)
     })
   }
 
   sync_toggle_label()
 
   DOM.ev(toggle_btn, `click`, async () => {
-    let next_read = item.dataset.read !== `1`
-    let ok = await App.mark_messages_read([id], next_read)
+    if (App.inbox_read_inflight.has(id)) {
+      return
+    }
 
-    if (ok) {
-      sync_toggle_label()
+    App.inbox_read_inflight.add(id)
+
+    try {
+      let next_read = item.dataset.read !== `1`
+      let ok = await App.mark_messages_read([id], next_read)
+
+      if (ok) {
+        sync_toggle_label()
+      }
+    }
+    finally {
+      App.inbox_read_inflight.delete(id)
     }
   })
 

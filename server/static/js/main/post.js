@@ -68,8 +68,14 @@ App.init = () => {
   let uploader = DOM.el(`#uploader`)
 
   if (uploader) {
-    DOM.evs(uploader, [`click`, `auxclick`], () => {
+    DOM.ev(uploader, `click`, () => {
       App.show_user_opts(App.post.user_id, App.post.uploader_str || uploader.title || uploader.textContent)
+    })
+
+    DOM.ev(uploader, `auxclick`, (e) => {
+      if (e.button === 1) {
+        App.show_user_opts(App.post.user_id, App.post.uploader_str || uploader.title || uploader.textContent)
+      }
     })
   }
 
@@ -330,9 +336,9 @@ App.edit_filename = () => {
     value: App.post.original_full,
     max: App.max_filename_length,
     callback: async (filename) => {
-      filename = filename.trimEnd()
+      filename = filename.trim()
 
-      if (filename === App.post.filename) {
+      if (filename === App.post.original_full) {
         return
       }
 
@@ -355,7 +361,40 @@ App.edit_filename = () => {
       App.close_flash()
 
       if (response.ok) {
-        App.reload()
+        let json = await App.json(response)
+        let old_ext = (App.post.original_full || ``).includes(`.`)
+          ? App.post.original_full.split(`.`).at(-1).toLowerCase()
+          : ``
+        let new_ext = (json.ext || ``).toLowerCase()
+
+        if (new_ext && (new_ext !== old_ext)) {
+          App.reload()
+          return
+        }
+
+        if (json.original) {
+          App.post.original = json.original
+        }
+
+        if (json.original_full) {
+          App.post.original_full = json.original_full
+        }
+
+        let file_btn = DOM.el(`#file_button`)
+
+        if (file_btn && App.post.original_full) {
+          file_btn.dataset.href = `/${App.file_path}/${App.post.name}/${App.post.original_full}`
+          file_btn.title = App.post.original_full
+        }
+
+        if (!App.post.title) {
+          let title_el = DOM.el(`#title`)
+
+          if (title_el) {
+            title_el.textContent = App.post.original
+            title_el.title = App.post.original
+          }
+        }
       }
       else {
         App.feedback(response)
@@ -419,27 +458,41 @@ App.start_flash = async () => {
 }
 
 App.refresh = async (to_bottom = false) => {
+  if (App.refreshing) {
+    return
+  }
+
+  App.refreshing = true
   App.print_info(`Refreshing post...`)
   let post_id = App.post.id
 
-  let response = await fetch(`/refresh`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({post_id}),
-  })
+  try {
+    let response = await fetch(`/refresh`, {
+      method: `POST`,
+      headers: {
+        "Content-Type": `application/json`,
+      },
+      body: JSON.stringify({post_id}),
+    })
 
-  if (response.ok) {
-    let json = await App.json(response)
-    App.apply_update(json.update)
+    if (response.ok) {
+      let json = await App.json(response)
+      App.apply_update(json.update)
 
-    if (to_bottom && !App.reversed()) {
-      App.to_bottom()
+      if (to_bottom && !App.reversed()) {
+        App.to_bottom()
+      }
+    }
+    else {
+      if ((response.status === 400) || (response.status === 404)) {
+        clearInterval(App.refresh_interval)
+      }
+
+      App.feedback(response)
     }
   }
-  else {
-    App.feedback(response)
+  finally {
+    App.refreshing = false
   }
 }
 
@@ -465,8 +518,17 @@ App.apply_update = (update) => {
   DOM.el(`#views`).textContent = `${update.views} ${update.views === 1 ? `view` : `views`}`
 }
 
+App.ensure_modal_image = () => {
+  let img = DOM.el(`#modal_image`)
+
+  if (img && !img.getAttribute(`src`) && img.dataset.src) {
+    img.src = img.dataset.src
+  }
+}
+
 App.show_modal_image = () => {
   App.close_corner_msg()
+  App.ensure_modal_image()
   App.msg_image.show()
 }
 
@@ -475,6 +537,7 @@ App.hide_modal_image = () => {
 }
 
 App.toggle_modal_image = () => {
+  App.ensure_modal_image()
   App.msg_image.toggle()
 }
 
@@ -741,8 +804,10 @@ App.start_embed = () => {
       App.toggle_max()
     })
 
-    DOM.ev(max, `auxclick`, () => {
-      App.reset_media_size()
+    DOM.ev(max, `auxclick`, (e) => {
+      if (e.button === 1) {
+        App.reset_media_size()
+      }
     })
 
     DOM.ev(max, `wheel`, (e) => {
@@ -851,6 +916,10 @@ App.setup_refresh = () => {
 
   if (App.post_refresh_times > 0) {
     App.refresh_interval = setInterval(() => {
+      if (document.hidden) {
+        return
+      }
+
       App.refresh()
       App.refresh_count += 1
 
@@ -926,6 +995,10 @@ App.setup_scrollers = () => {
 }
 
 App.edit_privacy = async (privacy) => {
+  if (privacy === App.post.privacy) {
+    return
+  }
+
   let ids = [App.post.id]
 
   let response = await fetch(`/edit_privacy`, {

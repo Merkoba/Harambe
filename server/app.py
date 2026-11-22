@@ -7,6 +7,7 @@ import hmac
 import time
 import secrets
 import contextlib
+import urllib.parse
 from pathlib import Path
 from typing import Any
 from functools import wraps
@@ -752,6 +753,30 @@ def refresh() -> Any:
     return {"update": update}, 200
 
 
+def should_count_file_view(post_name: str) -> bool:
+    range_header = request.headers.get("Range", "").strip().lower()
+
+    if range_header and (not range_header.startswith("bytes=0-")):
+        return False
+
+    referrer = request.referrer
+
+    if referrer and referrer.startswith(request.host_url):
+        ref_path = utils.decode(urllib.parse.urlsplit(referrer).path).rstrip("/")
+
+        if ref_path == f"/post/{post_name}":
+            return False
+
+    return True
+
+
+def post_navigation_response(db_post: database.Post) -> Any:
+    if request.args.get("json", "") == "true":
+        return post_procs.post_to_json(post_procs.make_post(db_post, utils.now()))
+
+    return redirect(url_for("post", name=db_post.name))
+
+
 # NEXT
 
 
@@ -763,32 +788,20 @@ def next_post() -> Any:
     if not ok:
         return def_url()
 
-    def action() -> Post | None:
-        post_id = request.args.get("post_id")
+    post_id = request.args.get("post_id")
 
-        if not post_id:
-            return None
+    if not post_id:
+        return stay()
 
-        try:
-            pid = int(post_id)
-        except ValueError:
-            return None
+    try:
+        pid = int(post_id)
+    except ValueError:
+        return stay()
 
-        return post_procs.get_next_post(post_id=pid, user_id=target_user_id)
+    db_post = database.get_next_post(post_id=pid, user_id=target_user_id)
 
-    post = action()
-
-    if not post:
-        reset_used_ids(1)
-        post = action()
-
-    if post:
-        json = request.args.get("json", "") == "true"
-
-        if json:
-            return post_procs.post_to_json(post)
-
-        return redirect(url_for("post", name=post.name))
+    if db_post:
+        return post_navigation_response(db_post)
 
     return stay()
 
@@ -804,33 +817,21 @@ def next_by_type(post_type: str) -> Any:
     if post_type not in MEDIA_TYPES:
         return over()
 
-    def action() -> Post | None:
-        post_id = request.args.get("post_id")
+    post_id = request.args.get("post_id")
 
-        if not post_id:
-            return None
-        try:
-            pid = int(post_id)
-        except ValueError:
-            return None
+    if not post_id:
+        return stay()
 
-        return post_procs.get_next_post_by_type(
-            post_type, post_id=pid, user_id=target_user_id
-        )
+    try:
+        pid = int(post_id)
+    except ValueError:
+        return stay()
 
-    post = action()
+    fetch_next = getattr(database, f"get_next_{post_type}_post")
+    db_post: database.Post | None = fetch_next(pid, user_id=target_user_id)
 
-    if not post:
-        reset_used_ids(1)
-        post = action()
-
-    if post:
-        json = request.args.get("json", "") == "true"
-
-        if json:
-            return post_procs.post_to_json(post)
-
-        return redirect(url_for("post", name=post.name))
+    if db_post:
+        return post_navigation_response(db_post)
 
     return stay()
 
@@ -846,24 +847,19 @@ def random_post() -> Any:
     if not ok:
         return def_url()
 
-    def action() -> Any:
+    def action() -> database.Post | None:
         used_ids = get_used_ids()
-        return post_procs.get_random_post(used_ids, user_id=target_user_id)
+        return database.get_random_post(used_ids, user_id=target_user_id)
 
-    post = action()
+    db_post = action()
 
-    if not post:
+    if not db_post:
         reset_used_ids(1)
-        post = action()
+        db_post = action()
 
-    if post:
-        add_used_id(post.id)
-        json = request.args.get("json", "") == "true"
-
-        if json:
-            return post_procs.post_to_json(post)
-
-        return redirect(url_for("post", name=post.name))
+    if db_post:
+        add_used_id(db_post.id)
+        return post_navigation_response(db_post)
 
     return stay()
 
@@ -879,26 +875,22 @@ def random_by_type(post_type: str) -> Any:
     if post_type not in MEDIA_TYPES:
         return over()
 
-    def action() -> Any:
+    fetch_random = getattr(database, f"get_random_{post_type}_post")
+
+    def action() -> database.Post | None:
         used_ids = get_used_ids()
-        return post_procs.get_random_post_by_type(
-            post_type, used_ids, user_id=target_user_id
-        )
+        result: database.Post | None = fetch_random(used_ids, user_id=target_user_id)
+        return result
 
-    post = action()
+    db_post = action()
 
-    if not post:
+    if not db_post:
         reset_used_ids(1)
-        post = action()
+        db_post = action()
 
-    if post:
-        add_used_id(post.id)
-        json = request.args.get("json", "") == "true"
-
-        if json:
-            return post_procs.post_to_json(post)
-
-        return redirect(url_for("post", name=post.name))
+    if db_post:
+        add_used_id(db_post.id)
+        return post_navigation_response(db_post)
 
     return stay()
 
@@ -930,8 +922,9 @@ def get_file(name: str, original: str | None = None) -> Any:
 
     post_id, full_name, _ = file_info
 
-    if utils.record_post_view(post_id) is None:
-        database.increase_post_views(post_id)
+    if should_count_file_view(name):
+        if utils.record_post_view(post_id) is None:
+            database.increase_post_views(post_id)
 
     rootdir = utils.files_dir()
     file_path = rootdir / full_name
@@ -1242,13 +1235,11 @@ def make_captcha(purpose: str) -> tuple[str, str]:
 @limiter.limit(rate_limit(6))
 @payload_check()
 def login() -> Any:
-    user = get_user()
-
     if not config.login_enabled:
+        user = get_user()
+
         # Allow admins to login
-        if user and user.admin:
-            pass
-        else:
+        if (not user) or (not user.admin):
             return over()
 
     message = ""
@@ -1275,13 +1266,11 @@ def login() -> Any:
 @limiter.limit(rate_limit(6))
 @payload_check()
 def register() -> Any:
-    user = get_user()
-
     if not config.register_enabled:
+        user = get_user()
+
         # Allow admins to register accounts
-        if user and user.admin:
-            pass
-        else:
+        if (not user) or (not user.admin):
             return over()
 
     message = ""
@@ -1499,13 +1488,13 @@ def fresh_post() -> Any:
     if not ok:
         return def_url()
 
-    post = post_procs.get_latest_post(user_id=target_user_id)
+    db_post = database.get_latest_post(user_id=target_user_id)
 
-    if not post:
+    if not db_post:
         return stay() if target_user_id else over()
 
     reset_used_ids()
-    return redirect(url_for("post", name=post.name))
+    return redirect(url_for("post", name=db_post.name))
 
 
 @app.route("/fresh/<string:post_type>", methods=["GET"])
@@ -1519,22 +1508,11 @@ def fresh_by_type(post_type: str) -> Any:
     if post_type not in MEDIA_TYPES:
         return over()
 
-    def action() -> Post | None:
-        return post_procs.get_latest_post_by_type(post_type, user_id=target_user_id)
+    fetch_latest = getattr(database, f"get_latest_{post_type}_post")
+    db_post: database.Post | None = fetch_latest(user_id=target_user_id)
 
-    post = action()
-
-    if not post:
-        reset_used_ids()
-        post = action()
-
-    if post:
-        json = request.args.get("json", "") == "true"
-
-        if json:
-            return post_procs.post_to_json(post)
-
-        return redirect(url_for("post", name=post.name))
+    if db_post:
+        return post_navigation_response(db_post)
 
     return stay()
 
@@ -1554,10 +1532,15 @@ def edit_user(user_id: int = 0) -> Any:
 
     admin = get_user()
 
-    def show_edit(message: str = "") -> Any:
-        user = user_procs.get_user(user_id)
+    def show_edit(message: str = "", loaded_user: User | None = None) -> Any:
+        if mode == "edit":
+            user = (
+                loaded_user if loaded_user is not None else user_procs.get_user(user_id)
+            )
+        else:
+            user = None
 
-        if (not user) and mode == "edit":
+        if (not user) and (mode == "edit"):
             return redirect(url_for("admin", what="users"))
 
         if user and (mode == "edit"):
@@ -1587,15 +1570,14 @@ def edit_user(user_id: int = 0) -> Any:
             if mode == "add":
                 return redirect(url_for("admin", what="users"))
 
-            if user_id == admin.id:
-                updated_admin = user_procs.get_user(admin.id)
+            updated_user = user_procs.get_user(user_id)
 
-                if updated_admin:
-                    session["pw_token"] = user_procs.session_token(
-                        updated_admin, str(app.secret_key)
-                    )
+            if updated_user and (user_id == admin.id):
+                session["pw_token"] = user_procs.session_token(
+                    updated_user, str(app.secret_key)
+                )
 
-            return show_edit("Updated")
+            return show_edit("Updated", loaded_user=updated_user)
 
         return show_edit(msg)
 
@@ -1664,12 +1646,7 @@ def mod_user() -> Any:
         clean_ids = user_procs.parse_user_ids(ids)
 
         if clean_ids and (user.id in clean_ids):
-            updated_user = user_procs.get_user(user.id)
-
-            if updated_user:
-                session["pw_token"] = user_procs.session_token(
-                    updated_user, str(app.secret_key)
-                )
+            session["pw_token"] = user_procs.session_token(user, str(app.secret_key))
 
     return resp, status
 

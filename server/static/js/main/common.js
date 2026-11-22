@@ -1460,12 +1460,7 @@ App.render_explore_overview = (items = []) => {
     card.title = item.title || item.name
 
     let thumb = DOM.create(`div`, `explore_overview_thumb`)
-
-    DOM.ev(thumb, `error`, () => {
-      thumb.style.backgroundImage = `/static/img/cover.jpg`
-    })
-
-    thumb.style.backgroundImage = `url(${item.sample})`
+    thumb.style.backgroundImage = `url(${item.sample}), url(/static/img/cover.jpg)`
 
     let title = DOM.create(`div`, `explore_overview_title`)
     title.textContent = item.title || item.name
@@ -1486,7 +1481,7 @@ App.render_explore_overview = (items = []) => {
   }
 }
 
-App.load_explore_overview = async (media_type, user_id = App.explore_user_id) => {
+App.load_explore_overview = async (media_type, user_id = App.explore_user_id, force = false) => {
   if (!App.show_overview) {
     return
   }
@@ -1503,6 +1498,12 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id) =>
   let container = DOM.el(`#explore_overview`)
 
   if (!container) {
+    return
+  }
+
+  let cache_key = `${media_type}:${user_id || 0}`
+
+  if (!force && (App.overview_loaded_key === cache_key) && container.children.length) {
     return
   }
 
@@ -1526,10 +1527,12 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id) =>
     }
 
     if (!response.ok) {
+      App.overview_loaded_key = ``
       App.explore_overview_status(`No results`)
       return
     }
 
+    App.overview_loaded_key = cache_key
     App.render_explore_overview(json.items || [])
   }
   catch (error) {
@@ -1537,6 +1540,7 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id) =>
       return
     }
 
+    App.overview_loaded_key = ``
     App.explore_overview_status(`No results`)
   }
 }
@@ -1552,7 +1556,7 @@ App.show_explore = (what = `menu`, back_button = false, user_id = 0, parent = `m
   }
 
   App.msg_show(`explore`, back_button, title)
-  App.load_explore_overview(``, App.explore_user_id)
+  App.load_explore_overview(``, App.explore_user_id, false)
 }
 
 App.show_random = (what = `menu`, back_button = false) => {
@@ -1880,7 +1884,7 @@ App.setup_overview = () => {
     btn.title = `Roll random ${what}`
 
     DOM.ev(btn, `click`, () => {
-      App.load_explore_overview(media_type, App.explore_user_id)
+      App.load_explore_overview(media_type, App.explore_user_id, true)
     })
   }
 

@@ -162,7 +162,9 @@ def add_reaction(
     if (not config.reactions_enabled) or (not user.reacter):
         return utils.bad("You can't react")
 
-    if database.get_reaction_count(post_id) >= config.post_reaction_limit:
+    total_count, user_count = database.get_reaction_counts_for_post(post_id, user.id)
+
+    if total_count >= config.post_reaction_limit:
         return utils.bad("Reaction limit reached")
 
     text = utils.remove_multiple_lines(text).strip()
@@ -173,7 +175,7 @@ def add_reaction(
     if not check_reaction(text):
         return utils.bad("Invalid reaction")
 
-    if database.get_reaction_count(post_id, user.id) >= config.max_user_reactions:
+    if user_count >= config.max_user_reactions:
         return utils.bad("You can't add more reactions")
 
     client_ip = utils.get_client_ip() if ip is None else ip
@@ -186,7 +188,8 @@ def add_reaction(
 
     if reaction:
         database.update_user_last_date(user.id)
-        post_procs.invalidate_post_cache(post_id=post_id)
+        pname = reaction.pname if reaction.pname != "?" else None
+        post_procs.invalidate_post_cache(post_id=post_id, name=pname)
         return utils.ok(data={"reaction": reaction})
 
     return utils.bad("Reaction failed")
@@ -205,11 +208,25 @@ def get_reaction(reaction_id: int) -> Reaction | None:
     return make_reaction(reaction, utils.now())
 
 
+REACTION_SQL_SORT_COLS = {
+    "id": "r.id",
+    "date": "r.date",
+    "value": "r.value",
+    "ip": "r.ip",
+    "pname": "p.name",
+    "ptitle": "p.title",
+    "username": "u.username",
+    "uname": "u.name",
+}
+
+
 def get_reactionlist(
-    user_id: int | None = None, include_ip: bool = False
+    user_id: int | None = None,
+    include_ip: bool = False,
+    only_listed: bool = False,
 ) -> list[Reaction]:
     now = utils.now()
-    reactions = database.get_reactions(user_id=user_id)
+    reactions = database.get_reactions(user_id=user_id, only_listed=only_listed)
 
     return [
         make_reaction(reaction, now, include_ip=include_ip) for reaction in reactions
@@ -229,6 +246,7 @@ def get_reactions(
     media_type_str: str | None = None,
     random: bool = False,
 ) -> tuple[list[Reaction], str, bool]:
+    page = max(1, page)
     psize = 0
 
     if page_size == "default":
@@ -238,11 +256,45 @@ def get_reactions(
     else:
         psize = int(page_size)
 
-    reactions = []
     query = utils.decode(query)
     query = utils.clean_query(query)
+    safe_sort = valid_reaction_sort(sort, admin=admin)
+    parts = safe_sort.split("_")
+    sort_key = "_".join(parts[:-1])
+    sort_order = parts[-1]
+    sort_desc = (sort_key == "date") ^ (sort_order == "desc")
 
-    for reaction in get_reactionlist(user_id, include_ip=admin):
+    if (
+        (not query)
+        and (not random)
+        and (sort_key in REACTION_SQL_SORT_COLS)
+        and (database.media_type_sql_condition(media_type) is not None)
+    ):
+        offset = (page - 1) * psize if psize > 0 else 0
+        db_reactions, total_count = database.get_reactions_page(
+            limit=psize,
+            offset=offset,
+            sort_col=REACTION_SQL_SORT_COLS[sort_key],
+            descending=sort_desc,
+            user_id=user_id,
+            only_listed=only_listed,
+            media_type=media_type,
+            max_reactions=max_reactions,
+        )
+
+        now = utils.now()
+        page_reactions = [make_reaction(r, now, include_ip=admin) for r in db_reactions]
+        effective_total = (
+            min(total_count, max_reactions) if max_reactions > 0 else total_count
+        )
+        has_next_page = (psize > 0) and ((offset + psize) < effective_total)
+        return page_reactions, f"{total_count}", has_next_page
+
+    reactions = []
+
+    for reaction in get_reactionlist(
+        user_id, include_ip=admin, only_listed=only_listed
+    ):
         if only_listed:
             if not reaction.listed:
                 continue
@@ -280,7 +332,6 @@ def get_reactions(
     if random:
         utils.shuffle(reactions)
     else:
-        safe_sort = valid_reaction_sort(sort, admin=admin)
         utils.do_sort(reactions, safe_sort, ["date"])
 
     if max_reactions > 0:
@@ -329,7 +380,8 @@ def delete_reaction(reaction_id: int, user: User) -> tuple[str, int]:
                 return utils.bad("You can't delete this reaction")
 
     do_delete_reaction(reaction_id)
-    post_procs.invalidate_post_cache(post_id=reaction.post_id)
+    pname = reaction.pname if reaction.pname != "?" else None
+    post_procs.invalidate_post_cache(post_id=reaction.post_id, name=pname)
     return utils.ok("Reaction deleted successfully")
 
 
@@ -377,13 +429,11 @@ def edit_reaction(reaction_id: int, text: str, user: User) -> tuple[str, int]:
             return utils.bad("You can't edit this reaction")
 
     database.edit_reaction(reaction_id, text)
-    post_procs.invalidate_post_cache(post_id=reaction.post_id)
-    new_reaction = get_reaction(reaction_id)
-
-    if new_reaction:
-        return utils.ok(data={"reaction": new_reaction})
-
-    return utils.bad("Reaction edit failed")
+    pname = reaction.pname if reaction.pname != "?" else None
+    post_procs.invalidate_post_cache(post_id=reaction.post_id, name=pname)
+    reaction.value = text
+    reaction.value_sample = utils.space_string(text)[:140]
+    return utils.ok(data={"reaction": reaction})
 
 
 def check_reaction(text: str) -> bool:

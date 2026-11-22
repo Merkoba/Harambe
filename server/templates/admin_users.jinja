@@ -123,36 +123,36 @@
 
             <!-- Name -->
             {% if item.mark %}
-            <div class="table_cell" title="{{item.username}} | {{item.mark}}">
+            <div class="table_cell user_name_cell" title="{{item.username}} | {{item.mark}}">
             {% else %}
-            <div class="table_cell" title="{{item.username}}">
+            <div class="table_cell user_name_cell" title="{{item.username}}">
             {% endif%}
                 <div class="admin_user button">{{item.name or "-"}}</div>
             </div>
 
             <!-- RPM -->
-            <div class="table_cell small">{{item.rpm_fill}}</div>
+            <div class="table_cell small user_rpm_cell">{{item.rpm_fill}}</div>
 
             <!-- Max Size -->
-            <div class="table_cell small">{{item.max_size_fill}}</div>
+            <div class="table_cell small user_max_size_cell">{{item.max_size_fill}}</div>
 
             <!-- Admin -->
-            <div class="table_cell small">{{item.admin_str}}</div>
+            <div class="table_cell small user_admin_cell">{{item.admin_str}}</div>
 
             <!-- Poster -->
-            <div class="table_cell small">{{item.poster_str}}</div>
+            <div class="table_cell small user_poster_cell">{{item.poster_str}}</div>
 
             <!-- Reacter -->
-            <div class="table_cell small">{{item.reacter_str}}</div>
+            <div class="table_cell small user_reacter_cell">{{item.reacter_str}}</div>
 
             <!-- Lister -->
-            <div class="table_cell small">{{item.lister_str}}</div>
+            <div class="table_cell small user_lister_cell">{{item.lister_str}}</div>
 
             <!-- Reader -->
-            <div class="table_cell small">{{item.reader_str}}</div>
+            <div class="table_cell small user_reader_cell">{{item.reader_str}}</div>
 
             <!-- Mage -->
-            <div class="table_cell small">{{item.mage_str}}</div>
+            <div class="table_cell small user_mage_cell">{{item.mage_str}}</div>
 
             <!-- Posts -->
             <div class="table_cell small">{{item.num_posts}}</div>

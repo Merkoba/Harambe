@@ -218,18 +218,17 @@ def submit_message(req: Request, user: User | None = None) -> tuple[bool, str]:
     if not consume_contact_quota():
         return False, "Too many messages sent, try again later"
 
-    if (config.inbox_max_messages > 0) and (
-        database.get_message_count() >= config.inbox_max_messages
-    ):
-        return False, "The inbox is currently full, please try again later"
-
     username = user.username if user else ""
-    message_id = database.add_message(
+    message_id, inbox_full = database.add_message_checked(
         subject=subject,
         contact=contact,
         body=body,
         username=username,
+        max_messages=config.inbox_max_messages,
     )
+
+    if inbox_full:
+        return False, "The inbox is currently full, please try again later"
 
     if not message_id:
         return False, "Failed to send message"
@@ -257,6 +256,17 @@ def get_messagelist() -> list[ContactMessage]:
     return [make_message(message, now) for message in messages]
 
 
+MESSAGE_SQL_SORT_COLS = {
+    "id": "id",
+    "subject": "subject",
+    "contact": "contact",
+    "username": "username",
+    "body": "body",
+    "date": "date",
+    "read": "read",
+}
+
+
 def get_messages(
     page: int = 1,
     page_size: str = "default",
@@ -281,13 +291,42 @@ def get_messages(
         if psize <= 0:
             psize = config.admin_page_size
 
+    query = utils.decode(query)
+    query = utils.clean_query(query)
+    safe_sort = valid_message_sort(sort)
+    parts = safe_sort.split("_")
+    sort_key = "_".join(parts[:-1])
+    sort_order = parts[-1]
+    sort_desc = (sort_key == "date") ^ (sort_order == "desc")
+
+    if (not query) and (not random) and (sort_key in MESSAGE_SQL_SORT_COLS):
+        offset = (page - 1) * psize if psize > 0 else 0
+        db_messages, filtered_total, unread_total, total_stored = (
+            database.get_messages_page(
+                limit=psize,
+                offset=offset,
+                sort_col=MESSAGE_SQL_SORT_COLS[sort_key],
+                descending=sort_desc,
+                status=status,
+            )
+        )
+
+        now = utils.now()
+        page_messages = [make_message(m, now) for m in db_messages]
+
+        if unread_total > 0:
+            total_str = f"{filtered_total} ({unread_total} unread)"
+        else:
+            total_str = f"{filtered_total}"
+
+        has_next_page = (psize > 0) and ((offset + psize) < filtered_total)
+        return page_messages, total_str, has_next_page, total_stored
+
     all_messages = get_messagelist()
     total_stored = len(all_messages)
     unread_total = sum(1 for m in all_messages if not m.read)
 
     messages: list[ContactMessage] = []
-    query = utils.decode(query)
-    query = utils.clean_query(query)
 
     for msg in all_messages:
         if (status == "unread") and msg.read:
@@ -320,7 +359,6 @@ def get_messages(
     if random:
         utils.shuffle(messages)
     else:
-        safe_sort = valid_message_sort(sort)
         utils.do_sort(messages, safe_sort, ["date"])
 
     if psize > 0:

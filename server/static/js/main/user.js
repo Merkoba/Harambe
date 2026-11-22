@@ -26,7 +26,9 @@ App.user_mod_input = (what, o_value, vtype, callback) => {
   }
 
   function send(value) {
-    if (vtype === `password`) {
+    let is_password = vtype === `password`
+
+    if (is_password) {
       vtype = `string`
     }
 
@@ -37,8 +39,17 @@ App.user_mod_input = (what, o_value, vtype, callback) => {
         value = 0
       }
     }
+    else if (!is_password && (typeof value === `string`)) {
+      value = value.trim()
+    }
 
-    if (o_value && (value === o_value)) {
+    let orig = (typeof o_value === `string`) && !is_password ? o_value.trim() : o_value
+
+    if (orig && (value === orig)) {
+      return
+    }
+
+    if (!value && [`name`, `username`, `password`].includes(what)) {
       return
     }
 
@@ -132,6 +143,6 @@ App.do_user_edit = async (what, value, vtype, title, callback, extra = {}) => {
     })
   }
   else {
-    App.print_error(response.status)
+    App.feedback(response)
   }
 }
