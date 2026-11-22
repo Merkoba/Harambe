@@ -320,7 +320,7 @@ App.pophtml = (message, callback) => {
 }
 
 App.remove_multiple_empty_lines = (s) => {
-  return s.replace(/\n\s*\n/g, `\n\n`)
+  return s.replace(/\r\n?/g, `\n`).replace(/\n\s*\n/g, `\n\n`)
 }
 
 App.capitalize = (s) => {
@@ -518,15 +518,15 @@ App.create_debouncer = (func, delay) => {
 
 App.replace_urls = (text) => {
   let here = window.location.origin
-  let re = new RegExp(`${here}/post/([0-9A-Za-z]+)/?(?:\\?.*)?$`, `g`)
+  let re = new RegExp(`${here}/post/([0-9A-Za-z]+)/?(?:\\?.*)?$`, `gm`)
   text = text.replace(re, `/post/$1`)
-  re = /https?:\/\/([a-z]{2,3})\.wikipedia\.org\/wiki\/([0-9A-Za-z_()#-]+)\/?$/g
+  re = /https?:\/\/([a-z]{2,3})\.wikipedia\.org\/wiki\/([0-9A-Za-z_()#-]+)\/?$/gm
   text = text.replace(re, `/wiki/$2`)
-  re = /https?:\/\/www\.youtube\.com\/watch\?v=([0-9A-Za-z_-]+)\/?$/g
+  re = /https?:\/\/www\.youtube\.com\/watch\?v=([0-9A-Za-z_-]+)\/?$/gm
   text = text.replace(re, `/yt/$1`)
-  re = /https?:\/\/youtu\.be\/([0-9A-Za-z_-]+)\/?$/g
+  re = /https?:\/\/youtu\.be\/([0-9A-Za-z_-]+)\/?$/gm
   text = text.replace(re, `/yt/$1`)
-  re = /https?:\/\/github\.com\/([0-9A-Za-z_-]+)\/([0-9A-Za-z_-]+)\/?$/g
+  re = /https?:\/\/github\.com\/([0-9A-Za-z_-]+)\/([0-9A-Za-z_-]+)\/?$/gm
   return text.replace(re, `/github/$1/$2`)
 }
 

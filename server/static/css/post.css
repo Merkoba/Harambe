@@ -256,6 +256,7 @@ a.link:hover,
     padding: 0.35rem;
     align-self: flex-start;
     max-width: 100%;
+    box-sizing: border-box;
 }
 
 .reaction_item {
@@ -264,6 +265,8 @@ a.link:hover,
     align-items: center;
     border: 1px solid var(--frame_color);
     padding: 0.5rem;
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .reaction_uname {
@@ -291,6 +294,7 @@ a.link:hover,
     max-height: 20rem;
     overflow-y: auto;
     overflow-x: hidden;
+    min-width: 0;
 }
 
 .reaction_item img {
@@ -298,7 +302,9 @@ a.link:hover,
 }
 
 .reaction_content {
-    white-space: normal;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    min-width: 0;
 }
 
 .reaction_text {

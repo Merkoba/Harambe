@@ -6,6 +6,8 @@ class Promptext {
       placeholder: `Enter Text`,
       max: 0,
       multi: false,
+      rows: 5,
+      cols: 0,
       value: ``,
       buttons: [],
       password: false,
@@ -25,13 +27,21 @@ class Promptext {
 
     if (args.multi) {
       input = DOM.create(`textarea`)
+      input.rows = Math.max(args.rows || 4, 4)
+
+      if (args.cols > 0) {
+        input.cols = args.cols
+      }
     }
     else {
       input = DOM.create(`input`)
       input.type = `text`
+
+      if (args.password) {
+        input.type = `password`
+      }
     }
 
-    input.rows = 5
     input.id = `prompt_input`
     input.spellcheck = true
     input.placeholder = args.placeholder
@@ -39,10 +49,6 @@ class Promptext {
 
     if (args.max > 0) {
       input.maxLength = args.max
-    }
-
-    if (args.password) {
-      input.type = `password`
     }
 
     c.appendChild(input)
@@ -144,17 +150,20 @@ class Promptext {
   }
 
   insert(text) {
-    let value = this.input.value.trim()
+    let clean = text.trim()
+    let value = this.input.value
 
-    if (value) {
-      this.input.value = `${value} ${text.trim()}`
+    if (value.trim()) {
+      let sep = /\s$/.test(value) ? `` : ` `
+      this.input.value = `${value}${sep}${clean}`
     }
     else {
-      this.input.value = text.trim()
+      this.input.value = clean
     }
 
     this.update_button()
     this.input.selectionStart = this.input.value.length
+    this.input.selectionEnd = this.input.value.length
     this.input.focus()
   }
 

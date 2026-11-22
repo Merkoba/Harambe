@@ -203,6 +203,14 @@ a.linkbutton:hover {
     min-height: 1rem;
 }
 
+textarea#prompt_input {
+    min-height: 6.5em;
+    max-width: 85vw;
+    max-height: 70vh;
+    line-height: 1.35;
+    resize: both;
+}
+
 #prompt_buttons {
     display: flex;
     flex-direction: row;

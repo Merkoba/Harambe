@@ -343,6 +343,7 @@ def contains_url(text: str) -> bool:
 
 
 def remove_multiple_lines(text: str) -> str:
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
     return re.sub(r"\n\s*\n", "\n\n", text)
 
 

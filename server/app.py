@@ -1675,7 +1675,7 @@ def delete_reaction() -> Any:
 
 @app.route("/edit_reaction", methods=["POST"])
 @limiter.limit(rate_limit(config.rate_limit))
-@payload_check()
+@payload_check(max_post=9096)
 @login_required
 def edit_reaction() -> Any:
     user = get_user()
@@ -1689,7 +1689,7 @@ def edit_reaction() -> Any:
     if id_ <= 0:
         return error_json
 
-    text = data.get("text", "")
+    text = str(data.get("text", ""))
     return react_procs.edit_reaction(id_, text, user)
 
 

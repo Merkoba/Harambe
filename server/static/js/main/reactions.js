@@ -303,6 +303,8 @@ App.react_prompt = (id) => {
   let prompt_args = {
     placeholder: `Write a text reaction`,
     max: App.max_reaction_length,
+    multi: true,
+    rows: 5,
     value,
     callback: (text) => {
       if (!text) {
@@ -318,7 +320,12 @@ App.react_prompt = (id) => {
       let n = App.max_reaction_length
       text = App.remove_multiple_empty_lines(text)
       text = App.replace_urls(text)
+      text = text.trim()
       text = Array.from(text).slice(0, n).join(``).trim()
+
+      if (!text) {
+        return
+      }
 
       if (App.contains_url(text)) {
         App.popmsg(`URLs are not allowed`, () => {
@@ -389,6 +396,12 @@ App.send_reaction = async (text) => {
 
 App.edit_reaction = async (id, text) => {
   if (!App.can_react) {
+    return
+  }
+
+  text = text.trim()
+
+  if (!text) {
     return
   }
 
@@ -496,6 +509,7 @@ App.add_icon_events = () => {
     else if (e.key === `Enter`) {
       App.enter_icons()
       e.preventDefault()
+      e.stopPropagation()
     }
     else if (e.key === `ArrowUp`) {
       App.up_icons()
