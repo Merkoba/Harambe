@@ -2,8 +2,8 @@ from __future__ import annotations
 
 # Standard
 import os
-from dataclasses import dataclass
 import mimetypes
+from dataclasses import dataclass, InitVar
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +21,9 @@ from react_procs import Reaction
 
 
 # SECURITY: `Post` is passed to templates, JSON serializers, search, and sort.
-# Never expose `DbPost.ip` here so uploader IPs cannot leak via responses,
-# templates, or `?sort=...` probing.
+# `ip` is stored via an `InitVar` (not a dataclass field) and only populated
+# when `admin=True` on `@admin_required` routes, so it can never leak via
+# `asdict()` / `tojson`, public templates, or non-admin search/sort.
 POST_SORT_FIELDS = {
     "id",
     "name",
@@ -44,14 +45,15 @@ POST_SORT_FIELDS = {
 }
 
 
-def valid_post_sort(sort: str) -> str:
+def valid_post_sort(sort: str, admin: bool = False) -> str:
     parts = sort.split("_") if isinstance(sort, str) else []
+    allowed = (POST_SORT_FIELDS | {"ip"}) if admin else POST_SORT_FIELDS
 
     if len(parts) >= 2:
         key = "_".join(parts[:-1])
         order = parts[-1]
 
-        if (key in POST_SORT_FIELDS) and (order in ("asc", "desc")):
+        if (key in allowed) and (order in ("asc", "desc")):
             return sort
 
     return "date_asc"
@@ -204,6 +206,14 @@ class Post:
     media_type: str = ""
     media_type_str: str = ""
     sample_icon: str = ""
+    _ip: InitVar[str] = ""
+
+    def __post_init__(self, _ip: str) -> None:
+        self._ip_value = _ip
+
+    @property
+    def ip(self) -> str:
+        return self._ip_value
 
 
 def get_full_name(dbpost: DbPost) -> str:
@@ -222,7 +232,9 @@ def get_original_name(original: str, dbpost: DbPost) -> str:
     return full
 
 
-def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
+def make_post(
+    post: DbPost, now: int, all_data: bool = False, include_ip: bool = False
+) -> Post:
     name = post.name
     ext = post.ext
     full = get_full_name(post)
@@ -377,6 +389,7 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
         value,
         has_url,
         youtube_id,
+        _ip=post.ip if include_ip else "",
     )
 
     Post.check_media(obj.mtype, obj, file_path)
@@ -384,7 +397,10 @@ def make_post(post: DbPost, now: int, all_data: bool = False) -> Post:
 
 
 def get_postlist(
-    user_id: int | None = None, full_reactions: bool = False, only_public: bool = False
+    user_id: int | None = None,
+    full_reactions: bool = False,
+    only_public: bool = False,
+    include_ip: bool = False,
 ) -> list[Post]:
     now = utils.now()
 
@@ -392,7 +408,7 @@ def get_postlist(
         user_id=user_id, full_reactions=full_reactions, only_public=only_public
     )
 
-    return [make_post(post, now) for post in posts]
+    return [make_post(post, now, include_ip=include_ip) for post in posts]
 
 
 def get_posts(
@@ -421,7 +437,7 @@ def get_posts(
     query = utils.decode(query)
     query = utils.clean_query(query)
 
-    for post in get_postlist(user_id, only_public=only_listed):
+    for post in get_postlist(user_id, only_public=only_listed, include_ip=admin):
         if only_listed:
             if not post.listed:
                 continue
@@ -442,6 +458,9 @@ def get_posts(
             "description",
             "value",
         ]
+
+        if admin:
+            props.append("ip")
 
         if not utils.do_query(post, query, props):
             continue
@@ -465,7 +484,7 @@ def get_posts(
     if random:
         utils.shuffle(posts)
     else:
-        safe_sort = valid_post_sort(sort)
+        safe_sort = valid_post_sort(sort, admin=admin)
         utils.do_sort(posts, safe_sort, ["date"])
 
     if max_posts > 0:

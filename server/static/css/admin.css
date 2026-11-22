@@ -307,6 +307,10 @@ select {
     font-size: 0.86rem;
 }
 
+.admin_ip {
+    user-select: text;
+}
+
 .no_items_found {
     width: 100%;
     height: 100%;

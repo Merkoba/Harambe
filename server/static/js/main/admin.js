@@ -577,12 +577,14 @@ App.sort_action = (what, desc = false, page = false) => {
 
       if (!value_b) {return desc ? 1 : -1}
 
-      // Try to parse as numbers first
-      let num_a = parseFloat(value_a)
-      let num_b = parseFloat(value_b)
+      // Try to parse as numbers first (skip IP addresses, where parseFloat truncates)
+      if (what !== `ip`) {
+        let num_a = parseFloat(value_a)
+        let num_b = parseFloat(value_b)
 
-      if (!isNaN(num_a) && !isNaN(num_b)) {
-        return desc ? num_b - num_a : num_a - num_b
+        if (!isNaN(num_a) && !isNaN(num_b)) {
+          return desc ? num_b - num_a : num_a - num_b
+        }
       }
 
       // Fall back to string comparison
@@ -732,13 +734,14 @@ App.do_filter = () => {
     let sender = item.dataset.sender
     let body = item.dataset.body
     let read_str = item.dataset.read_str
+    let ip = item.dataset.ip
 
     let opts = [
       post, ago, date, size, title, original, uploader, views, mage,
       listed, mtype, uname, ext, username, rpm, max_size, mark, full, lister,
       reg_date, last_date, admin, reader, value_, num_posts, num_reactions,
       privacy, regdate_ago, lastdate_ago, description,
-      subject, contact, sender, body, read_str,
+      subject, contact, sender, body, read_str, ip,
     ]
 
     opts = opts.filter(x => x)
@@ -1388,6 +1391,13 @@ App.doc_click = (e, mode) => {
     }
 
     App.show_user_opts(item.dataset.user_id, name)
+  }
+  else if (e.target.classList.contains(`admin_ip`)) {
+    let ip = item.dataset.ip
+
+    if (ip) {
+      App.do_search(ip, false, mode === `auxclick`)
+    }
   }
   else if (e.target.classList.contains(`media_type`)) {
     let media_type = item.dataset.media_type

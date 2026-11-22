@@ -107,6 +107,10 @@
         <div id="listed" class="table_cell small" title="The post appears in the list">
             <div class="header_text" data-sort="listed">Listed</div>
         </div>
+
+        <div id="ip" class="table_cell" title="The IP address of the uploader">
+            <div class="header_text" data-sort="ip">IP</div>
+        </div>
         {% endif %}
     </div>
 
@@ -120,7 +124,7 @@
         data-listed="{{item.listed_str}}" data-mtype="{{item.mtype}}" data-mtype_str="{{item.mtype_str}}" data-media_type="{{item.media_type}}" data-username="{{item.username}}"
         data-privacy="{{item.privacy_str}}" data-description="{{item.description}}" data-value="{{item.value}}"
         data-num_reactions="{{item.num_reactions}}" data-sample_icon="{{item.sample_icon}}"
-        data-last_reaction="{{item.last_reaction}}" data-last_reaction_uploader="{{item.last_reaction_uploader}}">
+        data-last_reaction="{{item.last_reaction}}" data-last_reaction_uploader="{{item.last_reaction_uploader}}"{% if mode == "admin_posts" %} data-ip="{{item.ip}}"{% endif %}>
             {% if mode == "admin_posts" %}
             <!-- Checkbox -->
             <div class="table_cell checkbox" title="Select this item">
@@ -177,6 +181,15 @@
             {% if mode == "admin_posts" %}
             <!-- Listed -->
             <div class="table_cell small" title="{{item.privacy_str}}">{{item.listed_str}}</div>
+
+            <!-- IP -->
+            <div class="table_cell" title="{{item.ip or 'Unknown'}}">
+                {% if item.ip %}
+                <div class="admin_ip button">{{item.ip}}</div>
+                {% else %}
+                -
+                {% endif %}
+            </div>
             {% endif %}
         </div>
         {% endfor %}

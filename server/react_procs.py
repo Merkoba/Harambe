@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # Standard
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, InitVar
 from typing import Any
 
 # Modules
@@ -15,7 +15,9 @@ from user_procs import User
 
 # SECURITY: `Reaction` is serialized with `asdict()` / `tojson` in templates,
 # `/refresh`, `/react`, and `/edit_reaction`, and sorted via `?sort=...`.
-# Never expose `DbReaction.ip` here so commenter IPs cannot leak.
+# `ip` is stored via an `InitVar` (not a dataclass field) and only populated
+# when `admin=True` on `@admin_required` routes, so it can never leak via
+# serialization or non-admin search/sort.
 REACTION_SORT_FIELDS = {
     "id",
     "sample_icon",
@@ -29,14 +31,15 @@ REACTION_SORT_FIELDS = {
 }
 
 
-def valid_reaction_sort(sort: str) -> str:
+def valid_reaction_sort(sort: str, admin: bool = False) -> str:
     parts = sort.split("_") if isinstance(sort, str) else []
+    allowed = (REACTION_SORT_FIELDS | {"ip"}) if admin else REACTION_SORT_FIELDS
 
     if len(parts) >= 2:
         key = "_".join(parts[:-1])
         order = parts[-1]
 
-        if (key in REACTION_SORT_FIELDS) and (order in ("asc", "desc")):
+        if (key in allowed) and (order in ("asc", "desc")):
             return sort
 
     return "date_asc"
@@ -64,12 +67,20 @@ class Reaction:
     media_type: str
     media_type_str: str
     sample_icon: str
+    _ip: InitVar[str] = ""
+
+    def __post_init__(self, _ip: str) -> None:
+        self._ip_value = _ip
+
+    @property
+    def ip(self) -> str:
+        return self._ip_value
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
-def make_reaction(reaction: DbReaction, now: int) -> Reaction:
+def make_reaction(reaction: DbReaction, now: int, include_ip: bool = False) -> Reaction:
     ago = utils.time_ago(reaction.date, now)
     value_sample = utils.space_string(reaction.value)[:140]
     date_str = utils.nice_date(reaction.date)
@@ -134,6 +145,7 @@ def make_reaction(reaction: DbReaction, now: int) -> Reaction:
         media_type,
         media_type_str,
         sample_icon,
+        _ip=reaction.ip if include_ip else "",
     )
 
 
@@ -193,10 +205,15 @@ def get_reaction(reaction_id: int) -> Reaction | None:
     return make_reaction(reaction, utils.now())
 
 
-def get_reactionlist(user_id: int | None = None) -> list[Reaction]:
+def get_reactionlist(
+    user_id: int | None = None, include_ip: bool = False
+) -> list[Reaction]:
     now = utils.now()
     reactions = database.get_reactions(user_id=user_id)
-    return [make_reaction(reaction, now) for reaction in reactions]
+
+    return [
+        make_reaction(reaction, now, include_ip=include_ip) for reaction in reactions
+    ]
 
 
 def get_reactions(
@@ -225,7 +242,7 @@ def get_reactions(
     query = utils.decode(query)
     query = utils.clean_query(query)
 
-    for reaction in get_reactionlist(user_id):
+    for reaction in get_reactionlist(user_id, include_ip=admin):
         if only_listed:
             if not reaction.listed:
                 continue
@@ -239,6 +256,9 @@ def get_reactions(
             "ago",
             "pshow",
         ]
+
+        if admin:
+            props.append("ip")
 
         if not utils.do_query(reaction, query, props):
             continue
@@ -260,7 +280,7 @@ def get_reactions(
     if random:
         utils.shuffle(reactions)
     else:
-        safe_sort = valid_reaction_sort(sort)
+        safe_sort = valid_reaction_sort(sort, admin=admin)
         utils.do_sort(reactions, safe_sort, ["date"])
 
     if max_reactions > 0:

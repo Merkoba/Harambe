@@ -1332,7 +1332,7 @@ def show_list(what: str) -> Any:
             sort=sort,
             media_type=media_type,
             random=random,
-            admin=True,
+            admin=False,
         )
     else:
         return over()

@@ -85,6 +85,12 @@
         <div id="date" class="table_cell" title="The date when this reaction was made">
             <div class="header_text" data-sort="date">Date</div>
         </div>
+
+        {% if mode == "admin_reactions" %}
+        <div id="ip" class="table_cell" title="The IP address of the user who made this reaction">
+            <div class="header_text" data-sort="ip">IP</div>
+        </div>
+        {% endif %}
     </div>
 
     <div id="items_container">
@@ -94,7 +100,7 @@
         data-post="{{item.pname}}" data-date="{{item.date_str}}" data-ago="{{item.ago}}"
         data-value="{{item.value}}" data-uname="{{item.uname}}"
         data-mtype="{{item.pmtype}}" data-full="{{item.pfull}}" data-pname="{{item.ptitle or item.poriginal}}"
-        data-title="{{item.ptitle}}" data-original="{{item.poriginal}}" data-sample_icon="{{item.sample_icon}}">
+        data-title="{{item.ptitle}}" data-original="{{item.poriginal}}" data-sample_icon="{{item.sample_icon}}"{% if mode == "admin_reactions" %} data-ip="{{item.ip}}"{% endif %}>
             <!-- Checkbox -->
             <div class="table_cell checkbox" title="Select this item">
                 <input class="select_checkbox" type="checkbox">
@@ -126,6 +132,17 @@
 
             <!-- Date -->
             <div class="table_cell" title="{{item.date_str}}">{{item.ago}}</div>
+
+            {% if mode == "admin_reactions" %}
+            <!-- IP -->
+            <div class="table_cell" title="{{item.ip or 'Unknown'}}">
+                {% if item.ip %}
+                <div class="admin_ip button">{{item.ip}}</div>
+                {% else %}
+                -
+                {% endif %}
+            </div>
+            {% endif %}
         </div>
         {% endfor %}
     </div>
