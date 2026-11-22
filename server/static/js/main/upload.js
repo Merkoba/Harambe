@@ -136,7 +136,7 @@ App.reset_file = (file) => {
   App.reset_image()
   App.reset_video()
   DOM.show(`#image`)
-  App.check_files_used()
+  App.on_picker_change()
 }
 
 App.pick_banner = () => {
@@ -207,7 +207,7 @@ App.add_picker = (show = false) => {
     App.clicked = false
     App.remove_duplicate_files()
     App.check_multi_files(input)
-    App.check_files_used()
+    App.on_picker_change()
     App.file_title(file)
   })
 
@@ -1226,8 +1226,20 @@ App.get_last_used_picker = (get_input = false) => {
 
 App.update_size = () => {
   let el = DOM.el(`#file_size`)
+
+  if (!el) {
+    return
+  }
+
+  let used = App.get_used_pickers()
+
+  if (used.length === 0) {
+    el.innerHTML = `Max ${App.max_size_str} MB`
+    return
+  }
+
   let total = App.get_total_file_size()
-  el.innerHTML = `Used:&nbsp;&nbsp;<b>${total}</b>&nbsp;&nbsp;of&nbsp;&nbsp;${App.max_size_str} MB`
+  el.innerHTML = `<b>${total}</b>&nbsp;&nbsp;of&nbsp;&nbsp;${App.max_size_str} MB`
 }
 
 App.get_total_file_size = () => {
@@ -1241,7 +1253,7 @@ App.get_total_file_size = () => {
   }
 
   let mb = bytes / (1024 * 1024)
-  return Math.round(mb * 10) / 10
+  return mb.toFixed(2)
 }
 
 App.check_max_files = () => {
