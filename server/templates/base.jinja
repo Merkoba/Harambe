@@ -47,6 +47,8 @@
             App.themes = {{themes | default(0) | tojson}}
             App.theme = {{theme | default(0) | tojson | safe}}
             App.font_size = {{font_size | default(0) | tojson | safe}}
+            App.min_font_size = {{min_font_size | default(12)}}
+            App.max_font_size = {{max_font_size | default(42)}}
             App.font_family = {{font_family | default(0) | tojson | safe}}
             App.icons = {{icons | default(0) | tojson | safe}}
             App.media_icons = {{media_icons | default(0) | tojson | safe}}

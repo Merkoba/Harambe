@@ -422,7 +422,10 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         digits = re.sub(r"[^\d]", "", font_size)
         font_size_num = int(digits) if digits else int(config.font_size)
 
-    font_size = str(max(font_size_num, config.min_font_size))
+    font_size = str(
+        min(max(font_size_num, config.min_font_size), config.max_font_size)
+    )
+
     favicon = utils.get_favicon()
 
     return {
@@ -437,6 +440,8 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         "user_name": user.name if user else "",
         "font_family": font_family,
         "font_size": font_size,
+        "min_font_size": config.min_font_size,
+        "max_font_size": config.max_font_size,
         "links": config.links,
         "file_path": config.file_path,
         "list_private": config.list_private,

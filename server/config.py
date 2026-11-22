@@ -245,8 +245,14 @@ class Config:
         # Allow users to change their password
         self.allow_password_edit = True
 
-        # Font size for all pages
+        # Default font size for all pages
         self.font_size = 18
+
+        # Minimum font size in pixels
+        self.min_font_size = 12
+
+        # Maximum font size in pixels
+        self.max_font_size = 42
 
         # Max length for user username
         self.max_user_username_length = 240
@@ -590,9 +596,6 @@ class Config:
 
         # Maximum contact form submissions allowed per IP per hour
         self.contact_rate_limit_hour: int = 5
-
-        # Minimum font size in pixels
-        self.min_font_size = 14
 
     # --- Methods ---
 

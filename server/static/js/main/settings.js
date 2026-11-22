@@ -72,19 +72,11 @@ App.show_settings = () => {
       }
     })
 
-    let fs_cycles = [
-      `14`,
-      `15`,
-      `16`,
-      `17`,
-      `18`,
-      `19`,
-      `20`,
-      `21`,
-      `22`,
-      `23`,
-      `24`,
-    ]
+    let fs_cycles = []
+
+    for (let i = App.min_font_size; i <= App.max_font_size; i += 1) {
+      fs_cycles.push(String(i))
+    }
 
     App.register_cycle(fs_cycles, `font_size`, false)
 
@@ -214,8 +206,6 @@ App.set_theme = (value) => {
   }
 }
 
-App.min_font_size = 14
-
 App.sanitize_font_size = (value) => {
   let num = parseInt(String(value).trim(), 10)
 
@@ -225,6 +215,9 @@ App.sanitize_font_size = (value) => {
 
   if (num < App.min_font_size) {
     num = App.min_font_size
+  }
+  else if (num > App.max_font_size) {
+    num = App.max_font_size
   }
 
   return String(num)
