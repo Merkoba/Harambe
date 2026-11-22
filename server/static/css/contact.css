@@ -49,7 +49,9 @@ body, html {
     margin-top: 0.2rem;
 }
 
-#contact_email_link {
+#contact_email_link,
+#contact_email_link:link,
+#contact_email_link:visited {
     color: var(--link_color);
     text-decoration: none;
     word-break: break-all;
