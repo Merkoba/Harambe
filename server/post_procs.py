@@ -508,7 +508,13 @@ def get_posts(
     elif page_size == "all":
         pass  # Don't slice later
     else:
-        psize = int(page_size)
+        try:
+            psize = int(page_size)
+        except (TypeError, ValueError):
+            psize = config.admin_page_size
+
+        if psize <= 0:
+            psize = config.admin_page_size
 
     query = utils.decode(query)
     query = utils.clean_query(query)
@@ -1284,7 +1290,13 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
     if not ids:
         return utils.bad("Missing ids")
 
+    if not isinstance(filename, str):
+        return utils.bad("Invalid filename")
+
     filename = utils.clean_full_filename(filename)
+
+    if not filename:
+        return utils.bad("Filename can't be empty")
 
     if len(filename) > config.max_filename_length:
         return utils.bad("Filename is too long")
@@ -1298,10 +1310,10 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
     original = split[0]
     ext = split[1] if len(split) > 1 else ""
 
-    for post in posts:
-        if (not filename) and (post.mtype == "mode/talk"):
-            return utils.bad("Filename can't be empty")
+    if not original:
+        return utils.bad("Filename can't be empty")
 
+    for post in posts:
         new_mtype: str | None = None
 
         if ext:
@@ -1311,6 +1323,16 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
             if mtype and (mtype != post.mtype):
                 new_mtype = mtype
 
+        # SECURITY: On-disk files are keyed by `<post.name>.<ext>`, never by
+        # `post.original`. Only rename the post's own `<post.name>.<old_ext>`
+        # file when its extension actually changes.
+        if ext and (ext != post.ext):
+            old_full = get_full_name(post)
+            new_full = f"{post.name}.{ext}"
+
+            if not rename_file(old_full, new_full):
+                return utils.bad("Could not rename file")
+
         database.edit_post_file_fields(
             post.id,
             original=original or None,
@@ -1318,8 +1340,6 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
             mtype=new_mtype,
         )
 
-        old_filename = get_original_name(post.original, post)
-        rename_file(old_filename, filename)
         invalidate_post_cache(post_id=post.id, name=post.name)
 
     final_ext = ext or (posts[0].ext if posts else "")
@@ -1373,13 +1393,21 @@ def get_latest_post_by_type(post_type: str, user_id: int | None = None) -> Post 
     return None
 
 
-def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
+def get_post_update(post_id: int, name: str = "") -> tuple[bool, dict[str, Any]]:
+    if isinstance(post_id, bool):
+        return False, {}
+
     try:
         pid = int(post_id)
     except (TypeError, ValueError):
         return False, {}
 
-    if pid <= 0:
+    if (pid <= 0) or (not isinstance(name, str)):
+        return False, {}
+
+    clean_name = name.strip()
+
+    if not clean_name:
         return False, {}
 
     cache_key = refresh_cache_key(pid)
@@ -1387,6 +1415,13 @@ def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
 
     if isinstance(cached, dict):
         if cached.get("missing"):
+            return False, {}
+
+        # SECURITY: Require the caller to supply the post's unguessable name so
+        # sequential post_id probing cannot enumerate private posts or leak slugs.
+        cached_name = cached.get("name")
+
+        if (not isinstance(cached_name, str)) or (cached_name != clean_name):
             return False, {}
 
         raw_update = cached.get("update")
@@ -1419,7 +1454,7 @@ def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
 
     pending_map: dict[int, int] = {}
     post = get_post(
-        pid,
+        name=clean_name,
         full=True,
         increase=False,
         full_reactions=True,
@@ -1427,7 +1462,7 @@ def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
         pending_out=pending_map,
     )
 
-    if post:
+    if post and (post.id == pid):
         update_payload: dict[str, Any] = {
             "title": post.title,
             "post_title": post.post_title,
@@ -1439,6 +1474,7 @@ def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
         utils.cache_set_json(
             cache_key,
             {
+                "name": post.name,
                 "update": update_payload,
                 "cached_pending": pending_map.get(pid, 0),
             },
@@ -1447,7 +1483,6 @@ def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
 
         return True, update_payload
 
-    utils.cache_set_json(cache_key, {"missing": True}, REFRESH_MISS_TTL)
     return False, {}
 
 
@@ -1569,23 +1604,30 @@ def post_to_json(post: Post) -> Any:
     )
 
 
-def rename_file(old_name: str, new_name: str) -> None:
-    if not old_name or not new_name:
-        return
+def rename_file(old_name: str, new_name: str) -> bool:
+    if (not utils.valid_file_name(old_name)) or (not utils.valid_file_name(new_name)):
+        return False
 
-    old_path = utils.files_dir() / old_name
-    new_path = utils.files_dir() / new_name
+    files_root = utils.files_dir().resolve()
+    old_path = (files_root / old_name).resolve()
+    new_path = (files_root / new_name).resolve()
+
+    if (old_path.parent != files_root) or (new_path.parent != files_root):
+        return False
 
     if not old_path.exists():
-        return
+        return True
 
     if old_path == new_path:
-        return
+        return True
 
     if new_path.exists():
-        return
+        return False
 
     try:
         old_path.rename(new_path)
     except OSError as e:
         utils.log(f"Error renaming file {old_name} to {new_name}: {e}")
+        return False
+
+    return True

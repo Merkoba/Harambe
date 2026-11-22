@@ -1524,7 +1524,7 @@ App.prev_page = (open_tab = false) => {
 }
 
 App.next_page = (open_tab = false) => {
-  if (App.next_page) {
+  if (App.has_next_page) {
     App.goto_page(App.page + 1, open_tab)
   }
 }

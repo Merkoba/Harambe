@@ -254,7 +254,13 @@ def get_reactions(
     elif page_size == "all":
         pass  # Don't slice later
     else:
-        psize = int(page_size)
+        try:
+            psize = int(page_size)
+        except (TypeError, ValueError):
+            psize = config.admin_page_size
+
+        if psize <= 0:
+            psize = config.admin_page_size
 
     query = utils.decode(query)
     query = utils.clean_query(query)

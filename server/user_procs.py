@@ -741,11 +741,27 @@ def delete_user(user_id: int, admin: User) -> tuple[str, int]:
     return utils.ok("User deleted successfully")
 
 
+def cleanup_post_files(files: list[tuple[str, str]]) -> None:
+    if not files:
+        return
+
+    import post_procs
+
+    for name, ext in files:
+        full_name = f"{name}.{ext}" if ext else name
+        post_procs.try_delete_file(full_name)
+        post_procs.delete_sample(name)
+
+    post_procs.invalidate_storage_cache()
+
+
 def do_delete_user(user_id: int) -> None:
     if not user_id:
         return
 
+    files = database.get_user_post_files(user_id)
     database.delete_user(user_id)
+    cleanup_post_files(files)
     utils.bump_cache_epoch()
 
 
@@ -753,7 +769,9 @@ def delete_normal_users(admin: User) -> tuple[str, int]:
     if (not admin) or (not admin.admin):
         return utils.bad("Forbidden")
 
+    files = database.get_normal_users_post_files()
     database.delete_normal_users()
+    cleanup_post_files(files)
     utils.bump_cache_epoch()
     return utils.ok("Normal users deleted")
 

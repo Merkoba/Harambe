@@ -48,6 +48,8 @@ CAPTCHA_KEY_PREFIX = "captcha_"
 CAPTCHA_KEY_RE = re.compile(r"^captcha_[0-9a-f]{32}$")
 URL_CACHE_PREFIX = "url_cache:"
 MAX_CACHED_THUMBNAIL_BYTES = 2 * 1024 * 1024
+MAX_URL_INFO_BYTES = 256 * 1024
+MAX_URL_INFO_SECONDS = 5.0
 VIEW_PENDING_KEY = "post_views:pending"
 VIEW_DATE_KEY = "post_views:dates"
 VIEW_DELAY_PREFIX = "post_views:delay:"
@@ -1052,19 +1054,32 @@ def is_youtube_url(url: str) -> bool:
 
 
 def is_url(s: str, allow_space: bool = False) -> bool:
-    if (not allow_space) and (" " in s):
+    if (not isinstance(s, str)) or (not s):
         return False
 
     if len(s) > config.max_url_length:
         return False
 
-    if any(prefix in s for prefix in ["https://", "http://"]):
-        if len(s) <= (s.find("://") + 3):
-            return False
+    if allow_space:
+        low = s.lower()
 
-        return not s.endswith(("]", "'", '"'))
+        if any(prefix in low for prefix in ("https://", "http://")):
+            if len(s) <= (low.find("://") + 3):
+                return False
 
-    return False
+            return not s.endswith(("]", "'", '"'))
+
+        return False
+
+    if any(c.isspace() for c in s) or any(c in s for c in ('"', "'", "<", ">")):
+        return False
+
+    parsed = urllib.parse.urlparse(s)
+
+    if (parsed.scheme.lower() not in ("http", "https")) or (not parsed.netloc):
+        return False
+
+    return not s.endswith("]")
 
 
 def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
@@ -1123,10 +1138,11 @@ def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
                         break
 
                 if thumbnail_url:
-                    img_response = requests.get(thumbnail_url, timeout=5)
-
-                    if img_response.status_code == 200:
-                        thumbnail = img_response.content
+                    thumbnail = read_bounded_bytes(
+                        thumbnail_url,
+                        max_bytes=MAX_CACHED_THUMBNAIL_BYTES,
+                        max_seconds=MAX_URL_INFO_SECONDS,
+                    )
 
                 thumb_payload = (
                     base64.b64encode(thumbnail).decode("ascii")
@@ -1158,6 +1174,36 @@ def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
     return None
 
 
+def read_bounded_bytes(
+    url: str, max_bytes: int, max_seconds: float
+) -> bytes | None:
+    try:
+        with requests.get(
+            url, timeout=(3, 5), allow_redirects=False, stream=True
+        ) as response:
+            if response.status_code != 200:
+                return None
+
+            buf = bytearray()
+            deadline = time.monotonic() + max_seconds
+
+            for chunk in response.iter_content(chunk_size=8192):
+                if not chunk:
+                    continue
+
+                if (len(buf) + len(chunk)) > max_bytes:
+                    return None
+
+                buf.extend(chunk)
+
+                if time.monotonic() > deadline:
+                    return None
+
+            return bytes(buf)
+    except Exception:
+        return None
+
+
 def is_public_url(url: str) -> bool:
     # SECURITY: Block SSRF. Without this, posting a URL like
     # http://127.0.0.1:xxxx/ or http://169.254.169.254/ made the server fetch
@@ -1173,10 +1219,21 @@ def is_public_url(url: str) -> bool:
 
         infos = socket.getaddrinfo(parsed.hostname, parsed.port or None)
 
+        if not infos:
+            return False
+
         for info in infos:
             ip = ipaddress.ip_address(info[4][0])
 
-            if not ip.is_global:
+            if (
+                (not ip.is_global)
+                or ip.is_multicast
+                or ip.is_private
+                or ip.is_loopback
+                or ip.is_link_local
+                or ip.is_reserved
+                or ip.is_unspecified
+            ):
                 return False
 
         return True
@@ -1196,38 +1253,67 @@ def get_url_info(url: str) -> tuple[str, str] | None:
         if cached is not None:
             return str(cached.get("title", "")), str(cached.get("description", ""))
 
-        # Redirects disabled so a public URL can't bounce to an internal one
-        response = requests.get(url, timeout=5, allow_redirects=False)
+        # SECURITY: Redirects disabled so a public URL can't bounce to an internal
+        # one; stream with strict byte and wall-clock caps to prevent OOM/hang DoS.
+        with requests.get(
+            url, timeout=(3, 5), allow_redirects=False, stream=True
+        ) as response:
+            if response.status_code != 200:
+                return None
 
-        if response.status_code == 200:
-            title = ""
-            description = ""
+            ctype = (response.headers.get("Content-Type") or "").lower()
 
-            title_match = re.search(
-                r"<title>(.*?)</title>", response.text, re.IGNORECASE | re.DOTALL
-            )
+            if ctype and (not any(tok in ctype for tok in ("html", "xml", "text/"))):
+                return None
 
-            if title_match:
-                title = single_line(unescape_html(title_match.group(1)))
+            buf = bytearray()
+            deadline = time.monotonic() + MAX_URL_INFO_SECONDS
 
+            for chunk in response.iter_content(chunk_size=8192):
+                if not chunk:
+                    continue
+
+                remaining = MAX_URL_INFO_BYTES - len(buf)
+
+                if remaining <= 0:
+                    break
+
+                buf.extend(chunk[:remaining])
+
+                if (len(buf) >= MAX_URL_INFO_BYTES) or (time.monotonic() > deadline):
+                    break
+
+            encoding = response.encoding or "utf-8"
+            body = buf.decode(encoding, errors="replace")
+
+        title = ""
+        description = ""
+
+        title_match = re.search(
+            r"<title>(.*?)</title>", body, re.IGNORECASE | re.DOTALL
+        )
+
+        if title_match:
+            title = single_line(unescape_html(title_match.group(1)))
+
+        desc_match = re.search(
+            r'<meta\s+name=["\']description["\']\s+content=["\'](.*?)["\']\s*/?>',
+            body,
+            re.IGNORECASE,
+        )
+
+        if not desc_match:
             desc_match = re.search(
-                r'<meta\s+name=["\']description["\']\s+content=["\'](.*?)["\']\s*/?>',
-                response.text,
+                r'<meta\s+content=["\'](.*?)["\']\s+name=["\']description["\']\s*/?>',
+                body,
                 re.IGNORECASE,
             )
 
-            if not desc_match:
-                desc_match = re.search(
-                    r'<meta\s+content=["\'](.*?)["\']\s+name=["\']description["\']\s*/?>',
-                    response.text,
-                    re.IGNORECASE,
-                )
+        if desc_match:
+            description = unescape_html(desc_match.group(1)).strip()
 
-            if desc_match:
-                description = unescape_html(desc_match.group(1)).strip()
-
-            url_cache_set(cache_key, {"title": title, "description": description})
-            return title, description
+        url_cache_set(cache_key, {"title": title, "description": description})
+        return title, description
     except Exception:
         pass
 

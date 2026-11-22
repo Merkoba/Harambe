@@ -209,28 +209,29 @@ def check_db() -> None:
 
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("select name from sqlite_master where type='table'")
-    tables = [table[0] for table in c.fetchall()]
-
-    if (
-        ("posts" not in tables)
-        or ("reactions" not in tables)
-        or ("users" not in tables)
-        or ("messages" not in tables)
-    ):
-        conn.close()
-        sys.exit(msg)
 
     try:
-        c.execute("PRAGMA journal_mode = WAL;")
+        c.execute("select name from sqlite_master where type='table'")
+        tables = [table[0] for table in c.fetchall()]
 
-        for cmds in indexes.values():
-            for cmd in cmds:
-                c.execute(cmd)
+        if (
+            ("posts" not in tables)
+            or ("reactions" not in tables)
+            or ("users" not in tables)
+            or ("messages" not in tables)
+        ):
+            sys.exit(msg)
 
-        conn.commit()
-    except sqlite3.OperationalError:
-        pass
+        try:
+            c.execute("PRAGMA journal_mode = WAL;")
+
+            for cmds in indexes.values():
+                for cmd in cmds:
+                    c.execute(cmd)
+
+            conn.commit()
+        except sqlite3.OperationalError:
+            pass
     finally:
         conn.close()
 
@@ -478,9 +479,12 @@ def add_post(
 
     placeholders = ", ".join(["?"] * len(values))
     query = f"insert into posts (user, name, ext, date, title, views, original, mtype, view_date, size, file_hash, privacy, description, value, ip) values ({placeholders})"
-    c.execute(query, values)
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute(query, values)
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def make_post(row: dict[str, Any]) -> Post:
@@ -531,143 +535,148 @@ def get_posts(
     from_clause = "posts p join users u on p.user = u.id" if only_listed else "posts p"
     listed_cond = " and u.lister = 1" if only_listed else ""
 
-    if post_id:
-        c.execute(
-            f"select p.* from {from_clause} where p.id = ?{pub}{listed_cond}",
-            (post_id,),
-        )
-        rows = [c.fetchone()]
-    elif names:
-        placeholders = ", ".join("?" for _ in names)
-        c.execute(
-            f"select p.* from {from_clause} where p.name in ({placeholders}){pub}{listed_cond}",
-            names,
-        )
-        rows = c.fetchall()
-    elif name:
-        c.execute(
-            f"select p.* from {from_clause} where p.name = ?{pub}{listed_cond}",
-            (name,),
-        )
-        rows = [c.fetchone()]
-    elif user_id:
-        c.execute(
-            f"select p.* from {from_clause} where p.user = ?{pub}{listed_cond}",
-            (user_id,),
-        )
-        rows = c.fetchall()
-    elif file_hash:
-        c.execute(
-            f"select p.* from {from_clause} where p.file_hash = ?{pub}{listed_cond}",
-            (file_hash,),
-        )
-        rows = c.fetchall()
-    elif title and description:
-        c.execute(
-            f"select p.* from {from_clause} where p.title = ? and p.description = ?{pub}{listed_cond}",
-            (title, description),
-        )
-
-        rows = c.fetchall()
-    elif title:
-        c.execute(
-            f"select p.* from {from_clause} where p.title = ?{pub}{listed_cond}",
-            (title,),
-        )
-        rows = c.fetchall()
-    elif value:
-        c.execute(
-            f"select p.* from {from_clause} where p.value = ?{pub}{listed_cond}",
-            (value,),
-        )
-        rows = c.fetchall()
-    elif only_listed:
-        c.execute(
-            "select p.* from posts p join users u on p.user = u.id where p.privacy = 'public' and u.lister = 1"
-        )
-        rows = c.fetchall()
-    elif only_public:
-        c.execute("select * from posts where privacy = 'public'")
-        rows = c.fetchall()
-    else:
-        c.execute("select * from posts")
-        rows = c.fetchall()
-
-    rows = [row for row in rows if row]
-
-    if ignore_ids:
-        ignore_set = set(ignore_ids)
-        rows = [row for row in rows if row["id"] not in ignore_set]
-
-    posts = [make_post(dict(row)) for row in rows]
-
-    if extra and posts:
-        author_ids = {post.user for post in posts if post.user}
-        authors = fetch_users_by_ids(author_ids, connection)
-
-        for post in posts:
-            post.author = authors.get(post.user)
-
-        if full_reactions:
-            grouped = fetch_reactions_by_posts(posts, connection, known_users=authors)
-
-            for post in posts:
-                post_reactions = grouped.get(post.id, [])
-                post.reactions = post_reactions
-                post.num_reactions = len(post_reactions)
-        elif include_reactions:
-            post_ids = [post.id for post in posts]
-            counts = fetch_reaction_counts_by_posts(post_ids, connection)
-
-            last_reactions = (
-                fetch_last_reactions_by_posts(post_ids, connection, known_users=authors)
-                if include_last_reaction
-                else {}
+    try:
+        if post_id:
+            c.execute(
+                f"select p.* from {from_clause} where p.id = ?{pub}{listed_cond}",
+                (post_id,),
+            )
+            rows = [c.fetchone()]
+        elif names:
+            placeholders = ", ".join("?" for _ in names)
+            c.execute(
+                f"select p.* from {from_clause} where p.name in ({placeholders}){pub}{listed_cond}",
+                names,
+            )
+            rows = c.fetchall()
+        elif name:
+            c.execute(
+                f"select p.* from {from_clause} where p.name = ?{pub}{listed_cond}",
+                (name,),
+            )
+            rows = [c.fetchone()]
+        elif user_id:
+            c.execute(
+                f"select p.* from {from_clause} where p.user = ?{pub}{listed_cond}",
+                (user_id,),
+            )
+            rows = c.fetchall()
+        elif file_hash:
+            c.execute(
+                f"select p.* from {from_clause} where p.file_hash = ?{pub}{listed_cond}",
+                (file_hash,),
+            )
+            rows = c.fetchall()
+        elif title and description:
+            c.execute(
+                f"select p.* from {from_clause} where p.title = ? and p.description = ?{pub}{listed_cond}",
+                (title, description),
             )
 
+            rows = c.fetchall()
+        elif title:
+            c.execute(
+                f"select p.* from {from_clause} where p.title = ?{pub}{listed_cond}",
+                (title,),
+            )
+            rows = c.fetchall()
+        elif value:
+            c.execute(
+                f"select p.* from {from_clause} where p.value = ?{pub}{listed_cond}",
+                (value,),
+            )
+            rows = c.fetchall()
+        elif only_listed:
+            c.execute(
+                "select p.* from posts p join users u on p.user = u.id where p.privacy = 'public' and u.lister = 1"
+            )
+            rows = c.fetchall()
+        elif only_public:
+            c.execute("select * from posts where privacy = 'public'")
+            rows = c.fetchall()
+        else:
+            c.execute("select * from posts")
+            rows = c.fetchall()
+
+        rows = [row for row in rows if row]
+
+        if ignore_ids:
+            ignore_set = set(ignore_ids)
+            rows = [row for row in rows if row["id"] not in ignore_set]
+
+        posts = [make_post(dict(row)) for row in rows]
+
+        if extra and posts:
+            author_ids = {post.user for post in posts if post.user}
+            authors = fetch_users_by_ids(author_ids, connection)
+
             for post in posts:
-                post.num_reactions = counts.get(post.id, 0)
-                last_reaction = last_reactions.get(post.id)
-                post.reactions = [last_reaction] if last_reaction else []
+                post.author = authors.get(post.user)
 
-    recorded_pending: dict[int, int] = {}
+            if full_reactions:
+                grouped = fetch_reactions_by_posts(
+                    posts, connection, known_users=authors
+                )
 
-    if increase and posts:
-        now = utils.now()
+                for post in posts:
+                    post_reactions = grouped.get(post.id, [])
+                    post.reactions = post_reactions
+                    post.num_reactions = len(post_reactions)
+            elif include_reactions:
+                post_ids = [post.id for post in posts]
+                counts = fetch_reaction_counts_by_posts(post_ids, connection)
 
-        for post in posts:
-            recorded, pending_val = utils.record_post_view_with_pending(post.id)
+                last_reactions = (
+                    fetch_last_reactions_by_posts(
+                        post_ids, connection, known_users=authors
+                    )
+                    if include_last_reaction
+                    else {}
+                )
 
-            if recorded is None:
-                diff = now - post.view_date
+                for post in posts:
+                    post.num_reactions = counts.get(post.id, 0)
+                    last_reaction = last_reactions.get(post.id)
+                    post.reactions = [last_reaction] if last_reaction else []
 
-                if diff > config.view_delay:
-                    increase_post_views(post.id, oconn=connection)
-                    post.views += 1
-            elif pending_val is not None:
-                recorded_pending[post.id] = pending_val
+        recorded_pending: dict[int, int] = {}
 
-    if posts and include_pending_views:
-        missing_ids = [post.id for post in posts if post.id not in recorded_pending]
-        pending: dict[int, int] = dict(recorded_pending)
+        if increase and posts:
+            now = utils.now()
 
-        if missing_ids:
-            pending.update(utils.get_pending_views_many(missing_ids))
-
-        if pending:
             for post in posts:
-                extra_views = pending.get(post.id, 0)
+                recorded, pending_val = utils.record_post_view_with_pending(post.id)
 
-                if extra_views:
-                    post.views += extra_views
+                if recorded is None:
+                    diff = now - post.view_date
 
-        if pending_out is not None:
-            pending_out.update(pending)
+                    if diff > config.view_delay:
+                        increase_post_views(post.id, oconn=connection)
+                        post.views += 1
+                elif pending_val is not None:
+                    recorded_pending[post.id] = pending_val
 
-    if not oconn:
-        conn.close()
+        if posts and include_pending_views:
+            missing_ids = [post.id for post in posts if post.id not in recorded_pending]
+            pending: dict[int, int] = dict(recorded_pending)
 
-    return posts
+            if missing_ids:
+                pending.update(utils.get_pending_views_many(missing_ids))
+
+            if pending:
+                for post in posts:
+                    extra_views = pending.get(post.id, 0)
+
+                    if extra_views:
+                        post.views += extra_views
+
+            if pending_out is not None:
+                pending_out.update(pending)
+
+        return posts
+    finally:
+        if not oconn:
+            conn.close()
 
 
 def get_posts_by_ids(post_ids: list[int]) -> dict[int, Post]:
@@ -874,24 +883,28 @@ def get_posts_page(
 def delete_post(post_id: int) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("delete from posts where id = ?", (post_id,))
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("delete from posts where id = ?", (post_id,))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def increase_post_views(post_id: int, oconn: Connection | None = None) -> None:
     connection = get_conn(oconn)
     conn, c = connection.tuple()
 
-    c.execute(
-        "update posts set views = views + 1, view_date = ? where id = ?",
-        (utils.now(), post_id),
-    )
+    try:
+        c.execute(
+            "update posts set views = views + 1, view_date = ? where id = ?",
+            (utils.now(), post_id),
+        )
 
-    conn.commit()
-
-    if not oconn:
-        conn.close()
+        conn.commit()
+    finally:
+        if not oconn:
+            conn.close()
 
 
 def increase_post_views_batch(increments: dict[int, tuple[int, int]]) -> None:
@@ -921,9 +934,12 @@ def increase_post_views_batch(increments: dict[int, tuple[int, int]]) -> None:
 def get_post_file_info(name: str) -> tuple[int, str, str] | None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("select id, name, ext, privacy from posts where name = ?", (name,))
-    row = c.fetchone()
-    conn.close()
+
+    try:
+        c.execute("select id, name, ext, privacy from posts where name = ?", (name,))
+        row = c.fetchone()
+    finally:
+        conn.close()
 
     if not row:
         return None
@@ -939,9 +955,12 @@ def get_post_file_info(name: str) -> tuple[int, str, str] | None:
 def get_post_name_by_id(post_id: int) -> str | None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("select name from posts where id = ?", (post_id,))
-    row = c.fetchone()
-    conn.close()
+
+    try:
+        c.execute("select name from posts where id = ?", (post_id,))
+        row = c.fetchone()
+    finally:
+        conn.close()
 
     if not row:
         return None
@@ -1000,25 +1019,34 @@ def edit_posts_description(post_ids: list[int], description: str) -> None:
 def edit_post_original(post_id: int, original: str) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("update posts set original = ? where id = ?", (original, post_id))
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("update posts set original = ? where id = ?", (original, post_id))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def edit_post_ext(post_id: int, ext: str) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("update posts set ext = ? where id = ?", (ext, post_id))
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("update posts set ext = ? where id = ?", (ext, post_id))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def edit_post_mtype(post_id: int, mtype: str) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("update posts set mtype = ? where id = ?", (mtype, post_id))
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("update posts set mtype = ? where id = ?", (mtype, post_id))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def edit_post_file_fields(
@@ -1151,24 +1179,26 @@ def add_user(
         "mage",
     ]
 
-    if mode == "add":
-        values.extend([date, date])
-        columns.extend(["register_date", "last_date"])
-        placeholders = ", ".join(["?"] * len(values))
-        query = f"insert into users ({', '.join(columns)}) values ({placeholders}) returning id"
-        c.execute(query, values)
-        user_id = c.fetchone()[0]
-    elif mode == "edit":
-        values.append(user_id)
-        clause = ", ".join([f"{col} = ?" for col in columns])
-        query = f"update users set {clause} where id = ?"
-        c.execute(query, values)
-    else:
-        return None
+    try:
+        if mode == "add":
+            values.extend([date, date])
+            columns.extend(["register_date", "last_date"])
+            placeholders = ", ".join(["?"] * len(values))
+            query = f"insert into users ({', '.join(columns)}) values ({placeholders}) returning id"
+            c.execute(query, values)
+            user_id = c.fetchone()[0]
+        elif mode == "edit":
+            values.append(user_id)
+            clause = ", ".join([f"{col} = ?" for col in columns])
+            query = f"update users set {clause} where id = ?"
+            c.execute(query, values)
+        else:
+            return None
 
-    conn.commit()
-    conn.close()
-    return user_id
+        conn.commit()
+        return user_id
+    finally:
+        conn.close()
 
 
 def make_user(row: dict[str, Any]) -> User:
@@ -1200,32 +1230,33 @@ def get_users(
     connection = get_conn(oconn)
     conn, c = connection.tuple()
 
-    if user_id:
-        c.execute("select * from users where id = ?", (user_id,))
-        rows = [c.fetchone()]
-    elif username:
-        c.execute("select * from users where username = ?", (username,))
-        rows = [c.fetchone()]
-    else:
-        c.execute("select * from users")
-        rows = c.fetchall()
+    try:
+        if user_id:
+            c.execute("select * from users where id = ?", (user_id,))
+            rows = [c.fetchone()]
+        elif username:
+            c.execute("select * from users where username = ?", (username,))
+            rows = [c.fetchone()]
+        else:
+            c.execute("select * from users")
+            rows = c.fetchall()
 
-    rows = [row for row in rows if row]
-    users = [make_user(dict(row)) for row in rows]
+        rows = [row for row in rows if row]
+        users = [make_user(dict(row)) for row in rows]
 
-    if include_counts and users:
-        post_counts, reaction_counts = fetch_user_counts(
-            [user.id for user in users], connection
-        )
+        if include_counts and users:
+            post_counts, reaction_counts = fetch_user_counts(
+                [user.id for user in users], connection
+            )
 
-        for user in users:
-            user.num_posts = post_counts.get(user.id, 0)
-            user.num_reactions = reaction_counts.get(user.id, 0)
+            for user in users:
+                user.num_posts = post_counts.get(user.id, 0)
+                user.num_reactions = reaction_counts.get(user.id, 0)
 
-    if not oconn:
-        conn.close()
-
-    return users
+        return users
+    finally:
+        if not oconn:
+            conn.close()
 
 
 def get_users_page(
@@ -1277,21 +1308,59 @@ def get_users_page(
         conn.close()
 
 
+def get_user_post_files(user_id: int) -> list[tuple[str, str]]:
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute("select name, ext from posts where user = ?", (user_id,))
+        return [
+            (str(row["name"] or ""), str(row["ext"] or ""))
+            for row in c.fetchall()
+            if row and row["name"]
+        ]
+    finally:
+        conn.close()
+
+
+def get_normal_users_post_files() -> list[tuple[str, str]]:
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(
+            "select p.name, p.ext from posts p join users u on p.user = u.id where u.admin != 1"
+        )
+        return [
+            (str(row["name"] or ""), str(row["ext"] or ""))
+            for row in c.fetchall()
+            if row and row["name"]
+        ]
+    finally:
+        conn.close()
+
+
 def delete_user(user_id: int) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("delete from users where id = ?", (user_id,))
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("delete from users where id = ?", (user_id,))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def delete_normal_users() -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    query = "delete from users where admin != 1"
-    c.execute(query)
-    conn.commit()
-    conn.close()
+
+    try:
+        query = "delete from users where admin != 1"
+        c.execute(query)
+        conn.commit()
+    finally:
+        conn.close()
 
 
 MOD_USER_COLUMNS = {
@@ -1307,19 +1376,25 @@ def mod_user(ids: list[int], what: str, value: Any) -> None:
 
     connection = get_conn()
     conn, c = connection.tuple()
-    placeholders = ", ".join("?" for _ in ids)
-    query = f"update users set {what} = ? where id in ({placeholders})"
-    c.execute(query, (value, *ids))
-    conn.commit()
-    conn.close()
+
+    try:
+        placeholders = ", ".join("?" for _ in ids)
+        query = f"update users set {what} = ? where id in ({placeholders})"
+        c.execute(query, (value, *ids))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def update_user_last_date(user_id: int) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("update users set last_date = ? where id = ?", (utils.now(), user_id))
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("update users set last_date = ? where id = ?", (utils.now(), user_id))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def get_random_post(ignore_ids: list[int], user_id: int | None = None) -> Post | None:
@@ -1335,9 +1410,11 @@ def get_random_post(ignore_ids: list[int], user_id: int | None = None) -> Post |
         query = f"select p.* from posts p join users u on p.user = u.id where p.id not in ({placeholders}) and u.lister = 1 and p.privacy = 'public' order by random() limit 1"
         params = list(ignore)
 
-    c.execute(query, params)
-    row = c.fetchone()
-    conn.close()
+    try:
+        c.execute(query, params)
+        row = c.fetchone()
+    finally:
+        conn.close()
 
     if row:
         return make_post(dict(row))
@@ -1370,9 +1447,11 @@ def get_random_post_by_ext(
         query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.ext in ({ph_exts}) and p.privacy = 'public'{no_mode_str}order by random() limit 1"
         params = [*ignore, *exts]
 
-    c.execute(query, params)
-    row = c.fetchone()
-    conn.close()
+    try:
+        c.execute(query, params)
+        row = c.fetchone()
+    finally:
+        conn.close()
 
     if row:
         return make_post(dict(row))
@@ -1459,9 +1538,11 @@ def get_random_by_mtype(
         query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.mtype = ? and p.privacy = 'public' order by random() limit 1"
         params = [*ignore, mtype]
 
-    c.execute(query, params)
-    row = c.fetchone()
-    conn.close()
+    try:
+        c.execute(query, params)
+        row = c.fetchone()
+    finally:
+        conn.close()
 
     if row:
         return make_post(dict(row))
@@ -1472,22 +1553,24 @@ def get_random_by_mtype(
 def get_next_post(post_id: int, user_id: int | None = None) -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
-    post = get_post_by_id(post_id, oconn=connection)
 
-    if not post:
+    try:
+        post = get_post_by_id(post_id, oconn=connection)
+
+        if not post:
+            return None
+
+        if user_id:
+            query = "select p.* from posts p where p.user = ? and p.date < ? order by p.date desc limit 1"
+            params: tuple[Any, ...] = (user_id, post.date)
+        else:
+            query = "select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
+            params = (post.date,)
+
+        c.execute(query, params)
+        row = c.fetchone()
+    finally:
         conn.close()
-        return None
-
-    if user_id:
-        query = "select p.* from posts p where p.user = ? and p.date < ? order by p.date desc limit 1"
-        params: tuple[Any, ...] = (user_id, post.date)
-    else:
-        query = "select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
-        params = (post.date,)
-
-    c.execute(query, params)
-    row = c.fetchone()
-    conn.close()
 
     if row:
         return make_post(dict(row))
@@ -1503,29 +1586,31 @@ def get_next_post_by_ext(
 ) -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
-    post = get_post_by_id(post_id, oconn=connection)
 
-    if not post:
+    try:
+        post = get_post_by_id(post_id, oconn=connection)
+
+        if not post:
+            return None
+
+        if no_mode:
+            no_mode_str = " and mtype not like 'mode/%' "
+        else:
+            no_mode_str = " "
+
+        placeholders = ", ".join("?" for _ in exts)
+
+        if user_id:
+            query = f"select p.* from posts p where p.user = ? and p.ext in ({placeholders}) and p.date < ?{no_mode_str}order by p.date desc limit 1"
+            params: list[Any] = [user_id, *exts, post.date]
+        else:
+            query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.ext in ({placeholders}) and p.date < ? and p.privacy = 'public'{no_mode_str}order by p.date desc limit 1"
+            params = [*exts, post.date]
+
+        c.execute(query, params)
+        row = c.fetchone()
+    finally:
         conn.close()
-        return None
-
-    if no_mode:
-        no_mode_str = " and mtype not like 'mode/%' "
-    else:
-        no_mode_str = " "
-
-    placeholders = ", ".join("?" for _ in exts)
-
-    if user_id:
-        query = f"select p.* from posts p where p.user = ? and p.ext in ({placeholders}) and p.date < ?{no_mode_str}order by p.date desc limit 1"
-        params: list[Any] = [user_id, *exts, post.date]
-    else:
-        query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.ext in ({placeholders}) and p.date < ? and p.privacy = 'public'{no_mode_str}order by p.date desc limit 1"
-        params = [*exts, post.date]
-
-    c.execute(query, params)
-    row = c.fetchone()
-    conn.close()
 
     if row:
         return make_post(dict(row))
@@ -1538,22 +1623,24 @@ def get_next_post_by_mtype(
 ) -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
-    post = get_post_by_id(post_id, oconn=connection)
 
-    if not post:
+    try:
+        post = get_post_by_id(post_id, oconn=connection)
+
+        if not post:
+            return None
+
+        if user_id:
+            query = "select p.* from posts p where p.user = ? and p.mtype = ? and p.date < ? order by p.date desc limit 1"
+            params: tuple[Any, ...] = (user_id, mtype, post.date)
+        else:
+            query = "select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.mtype = ? and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
+            params = (mtype, post.date)
+
+        c.execute(query, params)
+        row = c.fetchone()
+    finally:
         conn.close()
-        return None
-
-    if user_id:
-        query = "select p.* from posts p where p.user = ? and p.mtype = ? and p.date < ? order by p.date desc limit 1"
-        params: tuple[Any, ...] = (user_id, mtype, post.date)
-    else:
-        query = "select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.mtype = ? and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
-        params = (mtype, post.date)
-
-    c.execute(query, params)
-    row = c.fetchone()
-    conn.close()
 
     if row:
         return make_post(dict(row))
@@ -1729,9 +1816,12 @@ def get_latest_zip_post(user_id: int | None = None) -> Post | None:
 def update_file_size(name: str, size: int) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("update posts set size = ? where name = ?", (size, name))
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("update posts set size = ? where name = ?", (size, name))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def add_reaction(post_id: int, user_id: int, value: str, ip: str = "") -> int | None:
@@ -1740,15 +1830,17 @@ def add_reaction(post_id: int, user_id: int, value: str, ip: str = "") -> int | 
     cols = ["post", "user", "value", "date", "ip"]
     placeholders = ", ".join("?" for _ in cols)
 
-    c.execute(
-        f"insert into reactions ({','.join(cols)}) values ({placeholders}) returning id",
-        (post_id, user_id, value, utils.now(), ip),
-    )
+    try:
+        c.execute(
+            f"insert into reactions ({','.join(cols)}) values ({placeholders}) returning id",
+            (post_id, user_id, value, utils.now(), ip),
+        )
 
-    reaction_id = c.fetchone()[0]
-    conn.commit()
-    conn.close()
-    return int(reaction_id) if reaction_id is not None else None
+        reaction_id = c.fetchone()[0]
+        conn.commit()
+        return int(reaction_id) if reaction_id is not None else None
+    finally:
+        conn.close()
 
 
 def make_reaction(row: dict[str, Any]) -> Reaction:
@@ -1774,67 +1866,68 @@ def get_reactions(
     connection = get_conn(oconn)
     conn, c = connection.tuple()
 
-    if only_listed and (not reaction_id):
-        where_parts = ["p.privacy = 'public'", "u.lister = 1"]
-        params: list[Any] = []
+    try:
+        if only_listed and (not reaction_id):
+            where_parts = ["p.privacy = 'public'", "u.lister = 1"]
+            params: list[Any] = []
 
-        if post_id:
-            where_parts.append("r.post = ?")
-            params.append(post_id)
+            if post_id:
+                where_parts.append("r.post = ?")
+                params.append(post_id)
+            elif user_id:
+                where_parts.append("r.user = ?")
+                params.append(user_id)
+
+            c.execute(
+                f"select r.* from reactions r join posts p on r.post = p.id join users u on r.user = u.id where {' and '.join(where_parts)}",
+                params,
+            )
+            rows = c.fetchall()
+        elif reaction_id:
+            c.execute("select * from reactions where id = ?", (reaction_id,))
+            rows = [c.fetchone()]
+        elif post_id:
+            c.execute(
+                "select * from reactions where post = ?",
+                (post_id,),
+            )
+
+            rows = c.fetchall()
         elif user_id:
-            where_parts.append("r.user = ?")
-            params.append(user_id)
+            c.execute(
+                "select * from reactions where user = ?",
+                (user_id,),
+            )
 
-        c.execute(
-            f"select r.* from reactions r join posts p on r.post = p.id join users u on r.user = u.id where {' and '.join(where_parts)}",
-            params,
-        )
-        rows = c.fetchall()
-    elif reaction_id:
-        c.execute("select * from reactions where id = ?", (reaction_id,))
-        rows = [c.fetchone()]
-    elif post_id:
-        c.execute(
-            "select * from reactions where post = ?",
-            (post_id,),
-        )
-
-        rows = c.fetchall()
-    elif user_id:
-        c.execute(
-            "select * from reactions where user = ?",
-            (user_id,),
-        )
-
-        rows = c.fetchall()
-    else:
-        c.execute("select * from reactions")
-        rows = c.fetchall()
-
-    rows = [row for row in rows if row]
-    reactions = [make_reaction(dict(row)) for row in rows]
-
-    if extra and reactions:
-        if post:
-            for reaction in reactions:
-                reaction.parent = post
+            rows = c.fetchall()
         else:
-            post_ids = {r.post for r in reactions if r.post}
-            posts_map = fetch_posts_by_ids(post_ids, connection)
+            c.execute("select * from reactions")
+            rows = c.fetchall()
+
+        rows = [row for row in rows if row]
+        reactions = [make_reaction(dict(row)) for row in rows]
+
+        if extra and reactions:
+            if post:
+                for reaction in reactions:
+                    reaction.parent = post
+            else:
+                post_ids = {r.post for r in reactions if r.post}
+                posts_map = fetch_posts_by_ids(post_ids, connection)
+
+                for reaction in reactions:
+                    reaction.parent = posts_map.get(reaction.post)
+
+            user_ids = {r.user for r in reactions if r.user}
+            users_map = fetch_users_by_ids(user_ids, connection)
 
             for reaction in reactions:
-                reaction.parent = posts_map.get(reaction.post)
+                reaction.author = users_map.get(reaction.user)
 
-        user_ids = {r.user for r in reactions if r.user}
-        users_map = fetch_users_by_ids(user_ids, connection)
-
-        for reaction in reactions:
-            reaction.author = users_map.get(reaction.user)
-
-    if not oconn:
-        conn.close()
-
-    return reactions
+        return reactions
+    finally:
+        if not oconn:
+            conn.close()
 
 
 def get_reactions_page(
@@ -1969,52 +2062,53 @@ def get_reaction_count(
     connection = get_conn(oconn)
     conn, c = connection.tuple()
 
-    if post_id and user_id:
-        c.execute(
-            "select count(*) from reactions where post = ? and user = ?",
-            (
-                post_id,
-                user_id,
-            ),
-        )
-    elif user_id:
-        c.execute(
-            "select count(*) from reactions where user = ?",
-            (user_id,),
-        )
-    elif post_id:
-        c.execute("select count(*) from reactions where post = ?", (post_id,))
-    else:
-        c.execute("select count(*) from reactions")
+    try:
+        if post_id and user_id:
+            c.execute(
+                "select count(*) from reactions where post = ? and user = ?",
+                (
+                    post_id,
+                    user_id,
+                ),
+            )
+        elif user_id:
+            c.execute(
+                "select count(*) from reactions where user = ?",
+                (user_id,),
+            )
+        elif post_id:
+            c.execute("select count(*) from reactions where post = ?", (post_id,))
+        else:
+            c.execute("select count(*) from reactions")
 
-    result = c.fetchone()
-    count = result[0] if result is not None else 0
-
-    if not oconn:
-        conn.close()
-
-    return count
+        result = c.fetchone()
+        return result[0] if result is not None else 0
+    finally:
+        if not oconn:
+            conn.close()
 
 
 def get_last_reaction(post_id: int, oconn: Connection | None = None) -> Reaction | None:
     connection = get_conn(oconn)
     conn, c = connection.tuple()
 
-    c.execute(
-        "select * from reactions where post = ? order by date desc limit 1", (post_id,)
-    )
+    try:
+        c.execute(
+            "select * from reactions where post = ? order by date desc limit 1",
+            (post_id,),
+        )
 
-    row = c.fetchone()
-    reaction = None
+        row = c.fetchone()
+        reaction = None
 
-    if row:
-        reaction = make_reaction(dict(row))
-        fill_reaction_author(reaction, oconn=connection)
+        if row:
+            reaction = make_reaction(dict(row))
+            fill_reaction_author(reaction, oconn=connection)
 
-    if not oconn:
-        conn.close()
-
-    return reaction
+        return reaction
+    finally:
+        if not oconn:
+            conn.close()
 
 
 def fill_reaction_author(reaction: Reaction, oconn: Connection) -> None:
@@ -2031,32 +2125,34 @@ def fill_reaction_author(reaction: Reaction, oconn: Connection) -> None:
 def get_post_count(user_id: int | None = None, oconn: Connection | None = None) -> int:
     connection = get_conn(oconn)
     conn, c = connection.tuple()
-    c.execute("select count(*) from posts where user = ?", (user_id,))
-    result = c.fetchone()
-    count = result[0] if result is not None else 0
 
-    if not oconn:
-        conn.close()
-
-    return count
+    try:
+        c.execute("select count(*) from posts where user = ?", (user_id,))
+        result = c.fetchone()
+        return result[0] if result is not None else 0
+    finally:
+        if not oconn:
+            conn.close()
 
 
 def get_latest_post(user_id: int | None = None) -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
 
-    if user_id:
-        c.execute(
-            "select p.* from posts p where p.user = ? order by date desc limit 1",
-            (user_id,),
-        )
-    else:
-        c.execute(
-            "select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 order by date desc limit 1"
-        )
+    try:
+        if user_id:
+            c.execute(
+                "select p.* from posts p where p.user = ? order by date desc limit 1",
+                (user_id,),
+            )
+        else:
+            c.execute(
+                "select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 order by date desc limit 1"
+            )
 
-    row = c.fetchone()
-    conn.close()
+        row = c.fetchone()
+    finally:
+        conn.close()
 
     if row:
         return make_post(dict(row))
@@ -2076,19 +2172,21 @@ def get_latest_post_by_ext(
     else:
         no_mode_str = " "
 
-    if user_id:
-        c.execute(
-            f"select p.* from posts p where p.user = ? and p.ext in ({ph_exts}){no_mode_str}order by date desc limit 1",
-            [user_id, *exts],
-        )
-    else:
-        c.execute(
-            f"select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.ext in ({ph_exts}) {no_mode_str}order by date desc limit 1",
-            exts,
-        )
+    try:
+        if user_id:
+            c.execute(
+                f"select p.* from posts p where p.user = ? and p.ext in ({ph_exts}){no_mode_str}order by date desc limit 1",
+                [user_id, *exts],
+            )
+        else:
+            c.execute(
+                f"select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.ext in ({ph_exts}) {no_mode_str}order by date desc limit 1",
+                exts,
+            )
 
-    row = c.fetchone()
-    conn.close()
+        row = c.fetchone()
+    finally:
+        conn.close()
 
     if row:
         return make_post(dict(row))
@@ -2100,15 +2198,17 @@ def get_latest_post_by_mtype(mtype: str, user_id: int | None = None) -> Post | N
     connection = get_conn()
     conn, c = connection.tuple()
 
-    if user_id:
-        query = "select p.* from posts p where p.user = ? and p.mtype = ? order by date desc limit 1"
-        c.execute(query, (user_id, mtype))
-    else:
-        query = "select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.mtype = ? order by date desc limit 1"
-        c.execute(query, (mtype,))
+    try:
+        if user_id:
+            query = "select p.* from posts p where p.user = ? and p.mtype = ? order by date desc limit 1"
+            c.execute(query, (user_id, mtype))
+        else:
+            query = "select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.mtype = ? order by date desc limit 1"
+            c.execute(query, (mtype,))
 
-    row = c.fetchone()
-    conn.close()
+        row = c.fetchone()
+    finally:
+        conn.close()
 
     if row:
         return make_post(dict(row))
@@ -2119,52 +2219,65 @@ def get_latest_post_by_mtype(mtype: str, user_id: int | None = None) -> Post | N
 def delete_reaction(reaction_id: int) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("delete from reactions where id = ?", (reaction_id,))
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("delete from reactions where id = ?", (reaction_id,))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def delete_all_posts() -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("delete from posts")
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("delete from posts")
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def delete_all_reactions() -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("delete from reactions")
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("delete from reactions")
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def edit_reaction(reaction_id: int, value: str) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
 
-    c.execute(
-        "update reactions set value = ? where id = ?",
-        (value, reaction_id),
-    )
+    try:
+        c.execute(
+            "update reactions set value = ? where id = ?",
+            (value, reaction_id),
+        )
 
-    conn.commit()
-    conn.close()
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def username_exists(username: str) -> bool:
     connection = get_conn()
     conn, c = connection.tuple()
 
-    # SECURITY: Case-insensitive uniqueness prevents 'Admin' / 'admin' spoofing
-    c.execute(
-        "select username from users where lower(username) = lower(?)", (username,)
-    )
+    try:
+        # SECURITY: Case-insensitive uniqueness prevents 'Admin' / 'admin' spoofing
+        c.execute(
+            "select username from users where lower(username) = lower(?)", (username,)
+        )
 
-    result = c.fetchone()
-    conn.close()
-    return result is not None
+        result = c.fetchone()
+        return result is not None
+    finally:
+        conn.close()
 
 
 def add_message_checked(
@@ -2237,19 +2350,18 @@ def get_messages(
     connection = get_conn(oconn)
     conn, c = connection.tuple()
 
-    if message_id:
-        c.execute("select * from messages where id = ?", (message_id,))
-        rows = [c.fetchone()]
-    else:
-        c.execute("select * from messages")
-        rows = c.fetchall()
+    try:
+        if message_id:
+            c.execute("select * from messages where id = ?", (message_id,))
+            rows = [c.fetchone()]
+        else:
+            c.execute("select * from messages")
+            rows = c.fetchall()
 
-    messages = [make_message(dict(row)) for row in rows if row]
-
-    if not oconn:
-        conn.close()
-
-    return messages
+        return [make_message(dict(row)) for row in rows if row]
+    finally:
+        if not oconn:
+            conn.close()
 
 
 def get_messages_page(
@@ -2312,18 +2424,17 @@ def get_message_count(
     connection = get_conn(oconn)
     conn, c = connection.tuple()
 
-    if unread_only:
-        c.execute("select count(*) from messages where read = 0")
-    else:
-        c.execute("select count(*) from messages")
+    try:
+        if unread_only:
+            c.execute("select count(*) from messages where read = 0")
+        else:
+            c.execute("select count(*) from messages")
 
-    result = c.fetchone()
-    count = int(result[0]) if result is not None else 0
-
-    if not oconn:
-        conn.close()
-
-    return count
+        result = c.fetchone()
+        return int(result[0]) if result is not None else 0
+    finally:
+        if not oconn:
+            conn.close()
 
 
 def set_messages_read(ids: list[int], read: bool) -> None:
@@ -2332,28 +2443,37 @@ def set_messages_read(ids: list[int], read: bool) -> None:
 
     connection = get_conn()
     conn, c = connection.tuple()
-    placeholders = ", ".join("?" for _ in ids)
 
-    c.execute(
-        f"update messages set read = ? where id in ({placeholders})",
-        (1 if read else 0, *ids),
-    )
+    try:
+        placeholders = ", ".join("?" for _ in ids)
 
-    conn.commit()
-    conn.close()
+        c.execute(
+            f"update messages set read = ? where id in ({placeholders})",
+            (1 if read else 0, *ids),
+        )
+
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def delete_message(message_id: int) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("delete from messages where id = ?", (message_id,))
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("delete from messages where id = ?", (message_id,))
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def delete_all_messages() -> None:
     connection = get_conn()
     conn, c = connection.tuple()
-    c.execute("delete from messages")
-    conn.commit()
-    conn.close()
+
+    try:
+        c.execute("delete from messages")
+        conn.commit()
+    finally:
+        conn.close()

@@ -144,7 +144,7 @@ App.setup_keyboard = () => {
         if (dialog) {
           let buttons = DOM.els(`.aero_button`, dialog)
 
-          if (n <= buttons.length) {
+          if ((n >= 1) && (n <= buttons.length)) {
             e.preventDefault()
 
             if (e.shiftKey) {
@@ -156,7 +156,7 @@ App.setup_keyboard = () => {
           }
         }
       }
-      else if (App.multimedia_embed()){
+      else if (App.multimedia_embed() && !App.input_focused()) {
         App.video_percentage(n)
       }
     }
@@ -181,7 +181,7 @@ App.setup_keyboard = () => {
       }
     }
     else if (e.key === ` `) {
-      if (App.multimedia_embed()) {
+      if (App.multimedia_embed() && !App.input_focused()) {
         if (!App.any_modal_open(`higher`)) {
           App.toggle_play()
           e.preventDefault()
@@ -535,6 +535,21 @@ App.safe_html = (text) => {
   return text.replace(/>/g, `&gt;`)
 }
 
+App.safe_url = (url) => {
+  try {
+    let parsed = new URL(String(url || ``).trim())
+
+    if ((parsed.protocol === `http:`) || (parsed.protocol === `https:`)) {
+      return parsed.href
+    }
+  }
+  catch (err) {
+    return ``
+  }
+
+  return ``
+}
+
 App.text_html = (text, markdown = true) => {
   // Remove < and > to prevent XSS
   text = App.safe_html(text)
@@ -675,7 +690,6 @@ App.bind_button = (args = {}) => {
   let text = DOM.create(`div`, `aero_text`)
   let text_label = DOM.create(`div`, `button_text_label`)
   text_label.textContent = otext
-  let current_letter = 0
 
   if (numbers) {
     let text_num = DOM.create(`div`, `button_text_number`)
@@ -684,8 +698,11 @@ App.bind_button = (args = {}) => {
       text_num.textContent = `${index + 1}.`
     }
     else {
-      text_num.textContent = `${App.LETTERS[current_letter]}.`
-      current_letter += 1
+      let letter = App.LETTERS[index - 9]
+
+      if (letter) {
+        text_num.textContent = `${letter}.`
+      }
     }
 
     text.append(text_num)
@@ -1118,8 +1135,17 @@ App.is_a_url = (s) => {
 }
 
 App.urlize = (text) => {
-  let re = /(\bhttps?:\/\/\S+)/gi
-  return text.replace(re, `<a href="$1">$1</a>`)
+  let re = /(\bhttps?:\/\/[^\s"'<>]+)/gi
+  return text.replace(re, (match) => {
+    let href = App.safe_url(match)
+
+    if (!href) {
+      return match
+    }
+
+    let safe_href = href.replace(/"/g, `&quot;`)
+    return `<a href="${safe_href}">${App.safe_html(match)}</a>`
+  })
 }
 
 App.untab_string = (s) => {

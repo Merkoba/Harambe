@@ -474,7 +474,7 @@ App.refresh = async (to_bottom = false) => {
       headers: {
         "Content-Type": `application/json`,
       },
-      body: JSON.stringify({post_id}),
+      body: JSON.stringify({post_id, name: App.post.name}),
     })
 
     if (response.ok) {
@@ -932,6 +932,66 @@ App.setup_refresh = () => {
   }
 }
 
+App.sanitize_markdown_fragment = (html) => {
+  let doc = new DOMParser().parseFromString(html, `text/html`)
+  let blocked_tags = new Set([
+    `SCRIPT`, `IFRAME`, `OBJECT`, `EMBED`, `STYLE`, `LINK`,
+    `META`, `BASE`, `FORM`, `SVG`, `MATH`, `TEMPLATE`,
+  ])
+  let url_attrs = new Set([`href`, `src`, `action`, `xlink:href`])
+  let allowed_protocols = new Set([`http:`, `https:`, `mailto:`])
+
+  for (let el of Array.from(doc.body.querySelectorAll(`*`))) {
+    if (blocked_tags.has(el.tagName)) {
+      el.remove()
+      continue
+    }
+
+    for (let attr of Array.from(el.attributes)) {
+      let name = attr.name.toLowerCase()
+
+      if (name.startsWith(`on`) || (name === `style`) || (name === `srcdoc`) || (name === `formaction`)) {
+        el.removeAttribute(attr.name)
+        continue
+      }
+
+      if (url_attrs.has(name)) {
+        let raw_val = attr.value.trim()
+
+        if (raw_val.startsWith(`#`)) {
+          continue
+        }
+
+        let safe = false
+
+        try {
+          let parsed = new URL(raw_val, window.location.origin)
+          safe = allowed_protocols.has(parsed.protocol)
+        }
+        catch (err) {
+          safe = false
+        }
+
+        if (!safe) {
+          el.removeAttribute(attr.name)
+        }
+      }
+    }
+
+    if ((el.tagName === `A`) && el.hasAttribute(`href`)) {
+      el.setAttribute(`rel`, `noopener noreferrer`)
+    }
+  }
+
+  let frag = document.createDocumentFragment()
+
+  while (doc.body.firstChild) {
+    frag.appendChild(doc.body.firstChild)
+  }
+
+  return frag
+}
+
 App.start_markdown = async () => {
   await App.load_script(`/static/js/libs/marked.js`)
 
@@ -971,7 +1031,8 @@ App.start_markdown = async () => {
       text.replace(/[\u200B-\u200F\uFEFF]/g, ``).trim(),
     )
 
-    DOM.el(`#markdown`).innerHTML = html
+    view.textContent = ``
+    view.appendChild(App.sanitize_markdown_fragment(html))
   }
   catch (e) {
     App.print_error(e)
@@ -1051,8 +1112,20 @@ App.start_youtube = () => {
 
 App.show_url = () => {
   let c = DOM.el(`#url_container`)
-  let text = App.safe_html(App.post.text)
-  c.innerHTML = `<a href="${text}">${text}</a>`
+  let raw = (App.post.text || ``).trim()
+  let href = App.safe_url(raw)
+  c.textContent = ``
+
+  if (href) {
+    let a = DOM.create(`a`)
+    a.href = href
+    a.textContent = raw
+    a.rel = `noopener noreferrer`
+    c.appendChild(a)
+  }
+  else {
+    c.textContent = raw
+  }
 }
 
 App.format_description = () => {

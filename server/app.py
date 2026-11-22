@@ -446,6 +446,21 @@ def get_cookie(name: str, default: Any) -> str:
     return str(request.cookies.get(name, default))
 
 
+def parse_int_arg(raw: Any, default: int = 0, min_val: int | None = None) -> int:
+    if isinstance(raw, bool):
+        return default
+
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return default
+
+    if (min_val is not None) and (value < min_val):
+        return min_val
+
+    return value
+
+
 static_configs_state: dict[str, Any] = {
     "version": -1,
     "data": ({}, [], {}),
@@ -739,13 +754,18 @@ def post(name: str) -> Any:
 @app.route("/refresh", methods=["POST"])
 @payload_check()
 def refresh() -> Any:
+    if not config.public_posts:
+        if not get_user():
+            return error_json
+
     data = request.get_json(silent=True) or {}
     post_id = data.get("post_id", None)
+    name = data.get("name", "")
 
-    if not post_id:
+    if (not post_id) or (not isinstance(name, str)) or (not name.strip()):
         return error_json
 
-    ok, update = post_procs.get_post_update(post_id)
+    ok, update = post_procs.get_post_update(post_id, name=name.strip())
 
     if not ok:
         return error_json
@@ -949,6 +969,10 @@ def get_sample(name: str) -> Any:
         if (not referrer) or (not referrer.startswith(host)):
             abort(403)
 
+    if not config.public_posts:
+        if not get_user():
+            return over()
+
     file = post_procs.get_sample(name)
 
     if not file:
@@ -963,10 +987,14 @@ def get_sample(name: str) -> Any:
 @app.route("/get_sample", methods=["POST"])
 @payload_check()
 def get_sample_2() -> Any:
+    if not config.public_posts:
+        if not get_user():
+            return error_json
+
     data = request.get_json(silent=True) or {}
     name = data.get("name", "")
 
-    if not name:
+    if (not isinstance(name, str)) or (not name):
         return error_json
 
     file = post_procs.get_sample(name)
@@ -1017,10 +1045,10 @@ def admin(what: str) -> Any:
     query = request.args.get("query", "")
     def_date = "register_date_asc" if what == "users" else "date_asc"
     sort = request.args.get("sort", def_date)
-    user_id = int(request.args.get("user_id", 0))
+    user_id = parse_int_arg(request.args.get("user_id", 0), default=0, min_val=0)
     media_type = request.args.get("media_type", None)
     random = request.args.get("random", "false") == "true"
-    page = int(request.args.get("page", 1))
+    page = parse_int_arg(request.args.get("page", 1), default=1, min_val=1)
     page_size = str(request.args.get("page_size", config.admin_page_size))
     post_items: list[Post] = []
     user_items: list[User] = []
@@ -1382,7 +1410,7 @@ def show_list(what: str) -> Any:
 
     if user:
         admin = user.admin
-        user_id = int(request.args.get("user_id", 0))
+        user_id = parse_int_arg(request.args.get("user_id", 0), default=0, min_val=0)
         history = user.id == user_id
     else:
         admin = False
@@ -1400,7 +1428,7 @@ def show_list(what: str) -> Any:
             if not user.reader:
                 return def_url()
 
-    page = int(request.args.get("page", 1))
+    page = parse_int_arg(request.args.get("page", 1), default=1, min_val=1)
     page_size = str(request.args.get("page_size", config.list_page_size))
     sort = request.args.get("sort", "date_asc")
     query = request.args.get("query", "")
@@ -1674,7 +1702,11 @@ def add_reaction() -> Any:
         return error_json
 
     data = request.get_json(silent=True) or {}
-    post_id = int(data.get("post_id", 0))
+    post_id = parse_int_arg(data.get("post_id", 0), default=0)
+
+    if post_id <= 0:
+        return error_json
+
     text = str(data.get("text", ""))
     ip = utils.get_client_ip(request)
     return react_procs.add_reaction(post_id, text, user, ip=ip)
@@ -1721,7 +1753,7 @@ def edit_reaction() -> Any:
         return error_json
 
     data = request.get_json(silent=True) or {}
-    id_ = int(data.get("id", 0))
+    id_ = parse_int_arg(data.get("id", 0), default=0)
 
     if id_ <= 0:
         return error_json
@@ -1744,6 +1776,10 @@ def delete_all_reactions() -> Any:
 @app.route("/data/<string:name>", methods=["GET"])
 @payload_check()
 def get_data(name: str) -> Any:
+    if not config.public_posts:
+        if not get_user():
+            return over()
+
     return post_procs.get_data(name)
 
 
