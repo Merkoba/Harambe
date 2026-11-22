@@ -189,15 +189,26 @@ class Connection:
         return (self.conn, self.c)
 
 
+@dataclass(frozen=True)
+class PostTypeSpec:
+    exts: tuple[str, ...] = ()
+    mtype: str | None = None
+    no_mode: bool = False
+
+
 db_path = "database.sqlite3"
-text_exts = ["txt", "md"]
-image_exts = ["jpg", "jpeg", "png", "gif", "webp"]
-audio_exts = ["mp3", "ogg", "flac", "wav"]
-video_exts = ["mp4", "webm"]
-flash_exts = ["swf"]
-zip_exts = ["zip"]
-doc_exts = ["pdf", "epub"]
-talk_mtype = "mode/talk"
+
+POST_TYPES: dict[str, PostTypeSpec] = {
+    "video": PostTypeSpec(exts=("mp4", "webm")),
+    "image": PostTypeSpec(exts=("jpg", "jpeg", "png", "gif", "webp")),
+    "audio": PostTypeSpec(exts=("mp3", "ogg", "flac", "wav")),
+    "text": PostTypeSpec(exts=("txt", "md"), no_mode=True),
+    "doc": PostTypeSpec(exts=("pdf", "epub"), no_mode=True),
+    "talk": PostTypeSpec(mtype="mode/talk"),
+    "url": PostTypeSpec(mtype="mode/url"),
+    "flash": PostTypeSpec(exts=("swf",)),
+    "zip": PostTypeSpec(exts=("zip",)),
+}
 
 
 def check_db() -> None:
@@ -1397,116 +1408,68 @@ def update_user_last_date(user_id: int) -> None:
         conn.close()
 
 
-def get_random_post(ignore_ids: list[int], user_id: int | None = None) -> Post | None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-    ignore = ignore_ids or [-1]
-    placeholders = ", ".join("?" for _ in ignore)
-
+def build_post_scope(user_id: int | None) -> tuple[str, list[str], list[Any]]:
     if user_id:
-        query = f"select p.* from posts p where p.user = ? and p.id not in ({placeholders}) order by random() limit 1"
-        params: list[Any] = [user_id, *ignore]
-    else:
-        query = f"select p.* from posts p join users u on p.user = u.id where p.id not in ({placeholders}) and u.lister = 1 and p.privacy = 'public' order by random() limit 1"
-        params = list(ignore)
+        return "posts p", ["p.user = ?"], [user_id]
 
-    try:
-        c.execute(query, params)
-        row = c.fetchone()
-    finally:
-        conn.close()
-
-    if row:
-        return make_post(dict(row))
-
-    return None
+    return (
+        "posts p join users u on p.user = u.id",
+        ["u.lister = 1", "p.privacy = 'public'"],
+        [],
+    )
 
 
-def get_random_post_by_ext(
-    exts: list[str],
-    ignore_ids: list[int],
-    no_mode: bool = False,
-    user_id: int | None = None,
-) -> Post | None:
-    connection = get_conn()
-    conn, c = connection.tuple()
+def build_post_type_filter(
+    post_type: str | None,
+) -> tuple[list[str], list[Any]] | None:
+    if post_type in (None, "any"):
+        return [], []
 
-    if no_mode:
-        no_mode_str = " and mtype not like 'mode/%' "
-    else:
-        no_mode_str = " "
+    spec = POST_TYPES.get(post_type)
 
-    ph_exts = ", ".join("?" for _ in exts)
-    ignore = ignore_ids or [-1]
-    ph_ignore = ", ".join("?" for _ in ignore)
+    if spec is None:
+        return None
 
-    if user_id:
-        query = f"select p.* from posts p where p.user = ? and p.id not in ({ph_ignore}) and p.ext in ({ph_exts}){no_mode_str}order by random() limit 1"
-        params: list[Any] = [user_id, *ignore, *exts]
-    else:
-        query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.ext in ({ph_exts}) and p.privacy = 'public'{no_mode_str}order by random() limit 1"
-        params = [*ignore, *exts]
+    clauses: list[str] = []
+    params: list[Any] = []
 
-    try:
-        c.execute(query, params)
-        row = c.fetchone()
-    finally:
-        conn.close()
+    if spec.exts:
+        placeholders = ", ".join("?" for _ in spec.exts)
+        clauses.append(f"p.ext in ({placeholders})")
+        params.extend(spec.exts)
 
-    if row:
-        return make_post(dict(row))
+        if spec.no_mode:
+            clauses.append("p.mtype not like 'mode/%'")
+    elif spec.mtype:
+        clauses.append("p.mtype = ?")
+        params.append(spec.mtype)
 
-    return None
+    return clauses, params
 
 
 def get_random_posts(
-    media_type: str, limit: int = 10, user_id: int | None = None
+    media_type: str | None = None,
+    limit: int = 10,
+    user_id: int | None = None,
+    ignore_ids: list[int] | None = None,
 ) -> list[Post]:
+    type_filter = build_post_type_filter(media_type)
+
+    if type_filter is None:
+        return []
+
     if limit <= 0:
         limit = 10
 
-    exts_map: dict[str, tuple[list[str], bool]] = {
-        "video": (video_exts, False),
-        "audio": (audio_exts, False),
-        "image": (image_exts, False),
-        "text": (text_exts, True),
-        "doc": (doc_exts, True),
-        "flash": (flash_exts, False),
-        "zip": (zip_exts, False),
-    }
+    from_clause, where_parts, params = build_post_scope(user_id)
+    type_clauses, type_params = type_filter
+    where_parts.extend(type_clauses)
+    params.extend(type_params)
 
-    mtype_map: dict[str, str] = {
-        "talk": talk_mtype,
-        "url": "mode/url",
-    }
-
-    where_parts: list[str] = []
-    params: list[Any] = []
-
-    if user_id:
-        from_clause = "posts p"
-        where_parts.append("p.user = ?")
-        params.append(user_id)
-    else:
-        from_clause = "posts p join users u on p.user = u.id"
-        where_parts.append("u.lister = 1")
-        where_parts.append("p.privacy = 'public'")
-
-    if media_type == "any":
-        pass
-    elif media_type in exts_map:
-        exts, no_mode = exts_map[media_type]
-        ph_exts = ", ".join("?" for _ in exts)
-        where_parts.append(f"p.ext in ({ph_exts})")
-        params.extend(exts)
-
-        if no_mode:
-            where_parts.append("p.mtype not like 'mode/%'")
-    elif media_type in mtype_map:
-        where_parts.append("p.mtype = ?")
-        params.append(mtype_map[media_type])
-    else:
-        return []
+    if ignore_ids:
+        ph_ignore = ", ".join("?" for _ in ignore_ids)
+        where_parts.append(f"p.id not in ({ph_ignore})")
+        params.extend(ignore_ids)
 
     where_sql = " and ".join(where_parts)
     query = f"select p.* from {from_clause} where {where_sql} order by random() limit ?"
@@ -1523,67 +1486,31 @@ def get_random_posts(
         conn.close()
 
 
-def get_random_by_mtype(
-    mtype: str, ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-    ignore = ignore_ids or [-1]
-    ph_ignore = ", ".join("?" for _ in ignore)
-
-    if user_id:
-        query = f"select p.* from posts p where p.user = ? and p.id not in ({ph_ignore}) and p.mtype = ? order by random() limit 1"
-        params: list[Any] = [user_id, *ignore, mtype]
-    else:
-        query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.id not in ({ph_ignore}) and p.mtype = ? and p.privacy = 'public' order by random() limit 1"
-        params = [*ignore, mtype]
-
-    try:
-        c.execute(query, params)
-        row = c.fetchone()
-    finally:
-        conn.close()
-
-    if row:
-        return make_post(dict(row))
-
-    return None
-
-
-def get_next_post(post_id: int, user_id: int | None = None) -> Post | None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-
-    try:
-        post = get_post_by_id(post_id, oconn=connection)
-
-        if not post:
-            return None
-
-        if user_id:
-            query = "select p.* from posts p where p.user = ? and p.date < ? order by p.date desc limit 1"
-            params: tuple[Any, ...] = (user_id, post.date)
-        else:
-            query = "select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
-            params = (post.date,)
-
-        c.execute(query, params)
-        row = c.fetchone()
-    finally:
-        conn.close()
-
-    if row:
-        return make_post(dict(row))
-
-    return None
-
-
-def get_next_post_by_ext(
-    post_id: int,
-    exts: list[str],
-    no_mode: bool = False,
+def get_random_post(
+    ignore_ids: list[int],
     user_id: int | None = None,
+    post_type: str | None = None,
 ) -> Post | None:
+    posts = get_random_posts(
+        media_type=post_type,
+        limit=1,
+        user_id=user_id,
+        ignore_ids=ignore_ids,
+    )
+
+    return posts[0] if posts else None
+
+
+def get_next_post(
+    post_id: int,
+    user_id: int | None = None,
+    post_type: str | None = None,
+) -> Post | None:
+    type_filter = build_post_type_filter(post_type)
+
+    if type_filter is None:
+        return None
+
     connection = get_conn()
     conn, c = connection.tuple()
 
@@ -1593,20 +1520,15 @@ def get_next_post_by_ext(
         if not post:
             return None
 
-        if no_mode:
-            no_mode_str = " and mtype not like 'mode/%' "
-        else:
-            no_mode_str = " "
+        from_clause, where_parts, params = build_post_scope(user_id)
+        type_clauses, type_params = type_filter
+        where_parts.extend(type_clauses)
+        params.extend(type_params)
+        where_parts.append("p.date < ?")
+        params.append(post.date)
 
-        placeholders = ", ".join("?" for _ in exts)
-
-        if user_id:
-            query = f"select p.* from posts p where p.user = ? and p.ext in ({placeholders}) and p.date < ?{no_mode_str}order by p.date desc limit 1"
-            params: list[Any] = [user_id, *exts, post.date]
-        else:
-            query = f"select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.ext in ({placeholders}) and p.date < ? and p.privacy = 'public'{no_mode_str}order by p.date desc limit 1"
-            params = [*exts, post.date]
-
+        where_sql = " and ".join(where_parts)
+        query = f"select p.* from {from_clause} where {where_sql} order by p.date desc limit 1"
         c.execute(query, params)
         row = c.fetchone()
     finally:
@@ -1618,25 +1540,29 @@ def get_next_post_by_ext(
     return None
 
 
-def get_next_post_by_mtype(
-    post_id: int, mtype: str, user_id: int | None = None
+def get_latest_post(
+    user_id: int | None = None,
+    post_type: str | None = None,
 ) -> Post | None:
+    type_filter = build_post_type_filter(post_type)
+
+    if type_filter is None:
+        return None
+
+    from_clause, where_parts, params = build_post_scope(user_id)
+    type_clauses, type_params = type_filter
+    where_parts.extend(type_clauses)
+    params.extend(type_params)
+
+    where_sql = " and ".join(where_parts)
+    query = (
+        f"select p.* from {from_clause} where {where_sql} order by p.date desc limit 1"
+    )
+
     connection = get_conn()
     conn, c = connection.tuple()
 
     try:
-        post = get_post_by_id(post_id, oconn=connection)
-
-        if not post:
-            return None
-
-        if user_id:
-            query = "select p.* from posts p where p.user = ? and p.mtype = ? and p.date < ? order by p.date desc limit 1"
-            params: tuple[Any, ...] = (user_id, mtype, post.date)
-        else:
-            query = "select p.* from posts p join users u on p.user = u.id where u.lister = 1 and p.mtype = ? and p.date < ? and p.privacy = 'public' order by p.date desc limit 1"
-            params = (mtype, post.date)
-
         c.execute(query, params)
         row = c.fetchone()
     finally:
@@ -1646,171 +1572,6 @@ def get_next_post_by_mtype(
         return make_post(dict(row))
 
     return None
-
-
-def get_random_any_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    return get_random_post(ignore_ids, user_id=user_id)
-
-
-def get_random_video_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    exts = video_exts
-    return get_random_post_by_ext(exts, ignore_ids, user_id=user_id)
-
-
-def get_random_audio_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    exts = audio_exts
-    return get_random_post_by_ext(exts, ignore_ids, user_id=user_id)
-
-
-def get_random_image_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    exts = image_exts
-    return get_random_post_by_ext(exts, ignore_ids, user_id=user_id)
-
-
-def get_random_text_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    exts = text_exts
-
-    return get_random_post_by_ext(
-        exts,
-        ignore_ids,
-        no_mode=True,
-        user_id=user_id,
-    )
-
-
-def get_random_doc_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    exts = doc_exts
-
-    return get_random_post_by_ext(
-        exts,
-        ignore_ids,
-        no_mode=True,
-        user_id=user_id,
-    )
-
-
-def get_random_talk_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    return get_random_by_mtype(talk_mtype, ignore_ids, user_id=user_id)
-
-
-def get_random_flash_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    exts = flash_exts
-    return get_random_post_by_ext(exts, ignore_ids, user_id=user_id)
-
-
-def get_random_url_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    return get_random_by_mtype("mode/url", ignore_ids, user_id=user_id)
-
-
-def get_random_zip_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
-    exts = zip_exts
-    return get_random_post_by_ext(exts, ignore_ids, user_id=user_id)
-
-
-def get_next_video_post(post_id: int, user_id: int | None = None) -> Post | None:
-    exts = video_exts
-    return get_next_post_by_ext(post_id, exts, user_id=user_id)
-
-
-def get_next_audio_post(post_id: int, user_id: int | None = None) -> Post | None:
-    exts = audio_exts
-    return get_next_post_by_ext(post_id, exts, user_id=user_id)
-
-
-def get_next_image_post(post_id: int, user_id: int | None = None) -> Post | None:
-    exts = image_exts
-    return get_next_post_by_ext(post_id, exts, user_id=user_id)
-
-
-def get_next_text_post(post_id: int, user_id: int | None = None) -> Post | None:
-    exts = text_exts
-    return get_next_post_by_ext(post_id, exts, no_mode=True, user_id=user_id)
-
-
-def get_next_doc_post(post_id: int, user_id: int | None = None) -> Post | None:
-    exts = doc_exts
-    return get_next_post_by_ext(post_id, exts, no_mode=True, user_id=user_id)
-
-
-def get_next_talk_post(post_id: int, user_id: int | None = None) -> Post | None:
-    return get_next_post_by_mtype(post_id, talk_mtype, user_id=user_id)
-
-
-def get_next_flash_post(post_id: int, user_id: int | None = None) -> Post | None:
-    exts = flash_exts
-    return get_next_post_by_ext(post_id, exts, user_id=user_id)
-
-
-def get_next_url_post(post_id: int, user_id: int | None = None) -> Post | None:
-    return get_next_post_by_mtype(post_id, "mode/url", user_id=user_id)
-
-
-def get_next_zip_post(post_id: int, user_id: int | None = None) -> Post | None:
-    exts = zip_exts
-    return get_next_post_by_ext(post_id, exts, user_id=user_id)
-
-
-def get_latest_video_post(user_id: int | None = None) -> Post | None:
-    exts = video_exts
-    return get_latest_post_by_ext(exts, user_id=user_id)
-
-
-def get_latest_audio_post(user_id: int | None = None) -> Post | None:
-    exts = audio_exts
-    return get_latest_post_by_ext(exts, user_id=user_id)
-
-
-def get_latest_image_post(user_id: int | None = None) -> Post | None:
-    exts = image_exts
-    return get_latest_post_by_ext(exts, user_id=user_id)
-
-
-def get_latest_text_post(user_id: int | None = None) -> Post | None:
-    exts = text_exts
-    return get_latest_post_by_ext(exts, no_mode=True, user_id=user_id)
-
-
-def get_latest_doc_post(user_id: int | None = None) -> Post | None:
-    exts = doc_exts
-    return get_latest_post_by_ext(exts, no_mode=True, user_id=user_id)
-
-
-def get_latest_talk_post(user_id: int | None = None) -> Post | None:
-    return get_latest_post_by_mtype(talk_mtype, user_id=user_id)
-
-
-def get_latest_flash_post(user_id: int | None = None) -> Post | None:
-    exts = flash_exts
-    return get_latest_post_by_ext(exts, user_id=user_id)
-
-
-def get_latest_url_post(user_id: int | None = None) -> Post | None:
-    return get_latest_post_by_mtype("mode/url", user_id=user_id)
-
-
-def get_latest_zip_post(user_id: int | None = None) -> Post | None:
-    exts = zip_exts
-    return get_latest_post_by_ext(exts, user_id=user_id)
 
 
 def update_file_size(name: str, size: int) -> None:
@@ -2134,86 +1895,6 @@ def get_post_count(user_id: int | None = None, oconn: Connection | None = None) 
         if not oconn:
             conn.close()
 
-
-def get_latest_post(user_id: int | None = None) -> Post | None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-
-    try:
-        if user_id:
-            c.execute(
-                "select p.* from posts p where p.user = ? order by date desc limit 1",
-                (user_id,),
-            )
-        else:
-            c.execute(
-                "select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 order by date desc limit 1"
-            )
-
-        row = c.fetchone()
-    finally:
-        conn.close()
-
-    if row:
-        return make_post(dict(row))
-
-    return None
-
-
-def get_latest_post_by_ext(
-    exts: list[str], no_mode: bool = False, user_id: int | None = None
-) -> Post | None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-    ph_exts = ", ".join("?" for _ in exts)
-
-    if no_mode:
-        no_mode_str = " and mtype not like 'mode/%' "
-    else:
-        no_mode_str = " "
-
-    try:
-        if user_id:
-            c.execute(
-                f"select p.* from posts p where p.user = ? and p.ext in ({ph_exts}){no_mode_str}order by date desc limit 1",
-                [user_id, *exts],
-            )
-        else:
-            c.execute(
-                f"select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.ext in ({ph_exts}) {no_mode_str}order by date desc limit 1",
-                exts,
-            )
-
-        row = c.fetchone()
-    finally:
-        conn.close()
-
-    if row:
-        return make_post(dict(row))
-
-    return None
-
-
-def get_latest_post_by_mtype(mtype: str, user_id: int | None = None) -> Post | None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-
-    try:
-        if user_id:
-            query = "select p.* from posts p where p.user = ? and p.mtype = ? order by date desc limit 1"
-            c.execute(query, (user_id, mtype))
-        else:
-            query = "select p.* from posts p join users u on p.user = u.id where privacy = 'public' and u.lister = 1 and p.mtype = ? order by date desc limit 1"
-            c.execute(query, (mtype,))
-
-        row = c.fetchone()
-    finally:
-        conn.close()
-
-    if row:
-        return make_post(dict(row))
-
-    return None
 
 
 def delete_reaction(reaction_id: int) -> None:

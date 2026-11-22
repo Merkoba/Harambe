@@ -847,20 +847,12 @@ def get_file_info(name: str) -> tuple[int, str, str] | None:
     return info
 
 
-def get_next_post(post_id: int, user_id: int | None = None) -> Post | None:
-    db_post = database.get_next_post(post_id, user_id=user_id)
-
-    if db_post:
-        return make_post(db_post, utils.now())
-
-    return None
-
-
-def get_next_post_by_type(
-    post_type: str, post_id: int, user_id: int | None = None
+def get_next_post(
+    post_id: int,
+    user_id: int | None = None,
+    post_type: str | None = None,
 ) -> Post | None:
-    func = getattr(database, f"get_next_{post_type}_post")
-    db_post = func(post_id, user_id=user_id)
+    db_post = database.get_next_post(post_id, user_id=user_id, post_type=post_type)
 
     if db_post:
         return make_post(db_post, utils.now())
@@ -868,20 +860,12 @@ def get_next_post_by_type(
     return None
 
 
-def get_random_post(used_ids: list[int], user_id: int | None = None) -> Post | None:
-    db_post = database.get_random_post(used_ids, user_id=user_id)
-
-    if db_post:
-        return make_post(db_post, utils.now())
-
-    return None
-
-
-def get_random_post_by_type(
-    post_type: str, ignore_ids: list[int], user_id: int | None = None
+def get_random_post(
+    used_ids: list[int],
+    user_id: int | None = None,
+    post_type: str | None = None,
 ) -> Post | None:
-    func = getattr(database, f"get_random_{post_type}_post")
-    db_post = func(ignore_ids, user_id=user_id)
+    db_post = database.get_random_post(used_ids, user_id=user_id, post_type=post_type)
 
     if db_post:
         return make_post(db_post, utils.now())
@@ -1374,21 +1358,18 @@ def edit_post_privacy(ids: list[int], privacy: str, user: User) -> tuple[str, in
     return utils.ok("Privacy updated")
 
 
-def get_latest_post(user_id: int | None = None) -> Post | None:
-    post = database.get_latest_post(user_id=user_id)
-
-    if post:
-        return make_post(post, utils.now(), False)
-
-    return None
-
-
-def get_latest_post_by_type(post_type: str, user_id: int | None = None) -> Post | None:
-    func = getattr(database, f"get_latest_{post_type}_post")
-    db_post = func(user_id=user_id)
+def get_latest_post(
+    user_id: int | None = None,
+    post_type: str | None = None,
+) -> Post | None:
+    db_post = database.get_latest_post(user_id=user_id, post_type=post_type)
 
     if db_post:
-        return make_post(db_post, utils.now())
+        return (
+            make_post(db_post, utils.now())
+            if post_type
+            else make_post(db_post, utils.now(), False)
+        )
 
     return None
 

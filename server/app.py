@@ -46,17 +46,7 @@ MAX_USED_IDS = 10
 USED_IDS = "used_ids"
 ICONS = utils.load_icons()
 
-MEDIA_TYPES = [
-    "video",
-    "image",
-    "audio",
-    "text",
-    "doc",
-    "talk",
-    "url",
-    "flash",
-    "zip",
-]
+MEDIA_TYPES = tuple(database.POST_TYPES)
 
 app = Flask(__name__)
 app.url_map.strict_slashes = False
@@ -783,40 +773,15 @@ def post_navigation_response(db_post: database.Post) -> Any:
 
 
 @app.route("/next", methods=["GET"])
-@payload_check()
-def next_post() -> Any:
-    ok, target_user_id = resolve_explore_user()
-
-    if not ok:
-        return def_url()
-
-    post_id = request.args.get("post_id")
-
-    if not post_id:
-        return stay()
-
-    try:
-        pid = int(post_id)
-    except ValueError:
-        return stay()
-
-    db_post = database.get_next_post(post_id=pid, user_id=target_user_id)
-
-    if db_post:
-        return post_navigation_response(db_post)
-
-    return stay()
-
-
 @app.route("/next/<string:post_type>", methods=["GET"])
 @payload_check()
-def next_by_type(post_type: str) -> Any:
+def next_post(post_type: str | None = None) -> Any:
     ok, target_user_id = resolve_explore_user()
 
     if not ok:
         return def_url()
 
-    if post_type not in MEDIA_TYPES:
+    if (post_type is not None) and (post_type not in MEDIA_TYPES):
         return over()
 
     post_id = request.args.get("post_id")
@@ -829,8 +794,9 @@ def next_by_type(post_type: str) -> Any:
     except ValueError:
         return stay()
 
-    fetch_next = getattr(database, f"get_next_{post_type}_post")
-    db_post: database.Post | None = fetch_next(pid, user_id=target_user_id)
+    db_post = database.get_next_post(
+        post_id=pid, user_id=target_user_id, post_type=post_type
+    )
 
     if db_post:
         return post_navigation_response(db_post)
@@ -842,47 +808,22 @@ def next_by_type(post_type: str) -> Any:
 
 
 @app.route("/random", methods=["GET"])
-@payload_check()
-def random_post() -> Any:
-    ok, target_user_id = resolve_explore_user()
-
-    if not ok:
-        return def_url()
-
-    def action() -> database.Post | None:
-        used_ids = get_used_ids()
-        return database.get_random_post(used_ids, user_id=target_user_id)
-
-    db_post = action()
-
-    if not db_post:
-        reset_used_ids(1)
-        db_post = action()
-
-    if db_post:
-        add_used_id(db_post.id)
-        return post_navigation_response(db_post)
-
-    return stay()
-
-
 @app.route("/random/<string:post_type>", methods=["GET"])
 @payload_check()
-def random_by_type(post_type: str) -> Any:
+def random_post(post_type: str | None = None) -> Any:
     ok, target_user_id = resolve_explore_user()
 
     if not ok:
         return def_url()
 
-    if post_type not in MEDIA_TYPES:
+    if (post_type is not None) and (post_type not in MEDIA_TYPES):
         return over()
-
-    fetch_random = getattr(database, f"get_random_{post_type}_post")
 
     def action() -> database.Post | None:
         used_ids = get_used_ids()
-        result: database.Post | None = fetch_random(used_ids, user_id=target_user_id)
-        return result
+        return database.get_random_post(
+            used_ids, user_id=target_user_id, post_type=post_type
+        )
 
     db_post = action()
 
@@ -1507,8 +1448,7 @@ def fresh_by_type(post_type: str) -> Any:
     if post_type not in MEDIA_TYPES:
         return over()
 
-    fetch_latest = getattr(database, f"get_latest_{post_type}_post")
-    db_post: database.Post | None = fetch_latest(user_id=target_user_id)
+    db_post = database.get_latest_post(user_id=target_user_id, post_type=post_type)
 
     if db_post:
         return post_navigation_response(db_post)
