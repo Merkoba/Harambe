@@ -717,7 +717,7 @@ App.start_embed = () => {
           App.increase_media_size()
         }
         else {
-          App.decrease_video_size()
+          App.decrease_media_size()
         }
 
         e.preventDefault()
@@ -728,8 +728,12 @@ App.start_embed = () => {
   let max = DOM.el(`#max`)
 
   if (max) {
-    DOM.evs(max, [`click`, `auxclick`], () => {
+    DOM.ev(max, `click`, () => {
       App.toggle_max()
+    })
+
+    DOM.ev(max, `auxclick`, () => {
+      App.reset_media_size()
     })
 
     DOM.ev(max, `wheel`, (e) => {
@@ -748,7 +752,7 @@ App.start_embed = () => {
           return
         }
 
-        App.decrease_video_size()
+        App.decrease_media_size()
       }
     })
 
@@ -818,7 +822,7 @@ App.start_embed = () => {
           App.increase_media_size()
         }
         else {
-          App.decrease_video_size()
+          App.decrease_media_size()
         }
 
         e.preventDefault()
@@ -1251,6 +1255,11 @@ App.change_media_size = (what, size) => {
     }
   }
 
+  if (!App.original_width) {
+    App.original_width = original_width
+    App.original_height = original_height
+  }
+
   set_width(`${new_width}px`)
   set_height(`${new_height}px`)
 
@@ -1270,8 +1279,29 @@ App.increase_media_size = () => {
   App.change_media_size(`increase`, 50)
 }
 
-App.decrease_video_size = () => {
+App.decrease_media_size = () => {
   App.change_media_size(`decrease`, 50)
+}
+
+App.reset_media_size = () => {
+  function set_height(h) {
+    el.style.height = h
+    el.style.maxHeight = h
+  }
+
+  function set_width(w) {
+    el.style.width = w
+    el.style.maxWidth = w
+  }
+
+  let el = DOM.el(`#image`) || App.get_video() || DOM.el(`#flash`)
+
+  if (!el) {
+    return
+  }
+
+  set_width(App.original_width)
+  set_height(App.original_height)
 }
 
 App.check_max_editor = () => {
