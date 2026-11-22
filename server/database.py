@@ -1330,10 +1330,12 @@ def set_messages_read(ids: list[int], read: bool) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
     placeholders = ", ".join("?" for _ in ids)
+
     c.execute(
         f"update messages set read = ? where id in ({placeholders})",
         (1 if read else 0, *ids),
     )
+
     conn.commit()
     conn.close()
 
