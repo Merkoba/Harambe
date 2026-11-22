@@ -117,6 +117,16 @@ App.setup_keyboard = () => {
       }
     }
     else if (e.key === `Backspace`) {
+      if (App.input_focused()) {
+        return
+      }
+
+      let pmt = Promptext.instance
+
+      if (pmt && pmt.is_open()) {
+        return
+      }
+
       if (App.current_msg) {
         let msg = App[App.current_msg]
 
@@ -763,6 +773,22 @@ App.modal_open = () => {
 
 App.settings_open = () => {
   return App.msg_settings && App.msg_settings.is_open()
+}
+
+App.input_focused = () => {
+  let el = document.activeElement
+
+  if (!el) {
+    return false
+  }
+
+  let tag = el.tagName
+
+  if ((tag === `INPUT`) || (tag === `TEXTAREA`) || (tag === `SELECT`)) {
+    return true
+  }
+
+  return Boolean(el.isContentEditable)
 }
 
 App.open_tab = (url, target = `_blank`) => {
