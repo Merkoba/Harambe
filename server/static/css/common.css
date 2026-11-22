@@ -252,8 +252,8 @@ textarea#prompt_input {
     background-color: rgb(80 169 179);
 }
 
-.Msg-content {
-    font-family: var(--font_family);
+.Msg-content, .Msg-titlebar {
+    font-family: var(--font_family) !important;
     font-size: var(--font_size) !important;
 }
 
