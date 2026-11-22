@@ -966,21 +966,35 @@ def check_storage(incoming_size: int = 0) -> None:
     max_posts = config.max_posts
     max_storage = config.get_max_storage()
 
+    now = utils.now()
     cached = utils.cache_get_json(STORAGE_CACHE_KEY)
 
     if isinstance(cached, dict):
         c_files = cached.get("files")
         c_size = cached.get("size")
+        scanned_at = cached.get("scanned_at")
 
-        if isinstance(c_files, int) and isinstance(c_size, int):
+        if (
+            isinstance(c_files, int)
+            and isinstance(c_size, int)
+            and isinstance(scanned_at, int)
+            and ((now - scanned_at) < STORAGE_CACHE_TTL)
+        ):
             if ((c_files + 1) <= max_posts) and (
                 (c_size + incoming_size) <= max_storage
             ):
+                remaining_ttl = max(1, STORAGE_CACHE_TTL - (now - scanned_at))
+
                 utils.cache_set_json(
                     STORAGE_CACHE_KEY,
-                    {"files": c_files + 1, "size": c_size + max(0, incoming_size)},
-                    STORAGE_CACHE_TTL,
+                    {
+                        "files": c_files + 1,
+                        "size": c_size + max(0, incoming_size),
+                        "scanned_at": scanned_at,
+                    },
+                    remaining_ttl,
                 )
+
                 return
 
     directory = utils.files_dir()
@@ -1027,6 +1041,7 @@ def check_storage(incoming_size: int = 0) -> None:
         {
             "files": total_files + 1,
             "size": max(0, total_size) + max(0, incoming_size),
+            "scanned_at": utils.now(),
         },
         STORAGE_CACHE_TTL,
     )

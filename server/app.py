@@ -186,22 +186,22 @@ def get_user_id() -> int | None:
 
 
 def get_user() -> User | None:
-    if getattr(g, "_current_user_loaded", False):
-        cached: User | None = getattr(g, "_current_user", None)
+    if getattr(g, "current_user_loaded", False):
+        cached: User | None = getattr(g, "current_user", None)
         return cached
 
     user_id = get_user_id()
 
     if not user_id:
-        g._current_user_loaded = True
-        g._current_user = None
+        g.current_user_loaded = True
+        g.current_user = None
         return None
 
     user = user_procs.get_user(user_id)
 
     if not user:
-        g._current_user_loaded = True
-        g._current_user = None
+        g.current_user_loaded = True
+        g.current_user = None
         return None
 
     # SECURITY: Reject sessions whose password-bound token no longer matches
@@ -211,12 +211,12 @@ def get_user() -> User | None:
 
     if (not isinstance(token, str)) or (not hmac.compare_digest(token, expected)):
         session.clear()
-        g._current_user_loaded = True
-        g._current_user = None
+        g.current_user_loaded = True
+        g.current_user = None
         return None
 
-    g._current_user_loaded = True
-    g._current_user = user
+    g.current_user_loaded = True
+    g.current_user = user
     return user
 
 
@@ -360,8 +360,8 @@ def fill_session(user: User) -> None:
     session["user_id"] = user.id
     session["pw_token"] = user_procs.session_token(user, str(app.secret_key))
     session.permanent = True
-    g._current_user_loaded = True
-    g._current_user = user
+    g.current_user_loaded = True
+    g.current_user = user
 
 
 def def_url() -> Any:
@@ -1338,8 +1338,8 @@ def welcome() -> Any:
 @payload_check()
 def logout() -> Any:
     session.clear()
-    g._current_user_loaded = True
-    g._current_user = None
+    g.current_user_loaded = True
+    g.current_user = None
     return def_url()
 
 
@@ -1766,6 +1766,12 @@ def terms() -> Any:
 @payload_check()
 def privacy() -> Any:
     return send_info_page("privacy.html")
+
+
+@app.route("/robots.txt", methods=["GET"])
+@payload_check()
+def robots() -> Any:
+    return send_info_page("robots.txt")
 
 
 # CONTACT & INBOX

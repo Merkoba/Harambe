@@ -906,12 +906,12 @@ def start_view_flusher(interval: float = 30.0) -> None:
 
         FLUSHER_STATE["started"] = True
 
-    def _loop() -> None:
+    def run_flusher() -> None:
         while True:
             time.sleep(interval)
             flush_pending_views(force=False)
 
-    thread = threading.Thread(target=_loop, name="view-flusher", daemon=True)
+    thread = threading.Thread(target=run_flusher, name="view-flusher", daemon=True)
     thread.start()
     atexit.register(flush_pending_views, True)
 
