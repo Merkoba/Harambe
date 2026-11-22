@@ -1,0 +1,33 @@
+<VirtualHost *:443>
+    ServerName metrodagger.com
+    SSLEngine on
+    SSLCertificateFile /etc/lego/certificates/metrodagger.com.crt
+    SSLCertificateKeyFile /etc/lego/certificates/metrodagger.com.key
+
+    # 1. Serve /static directly from Apache (never hits Gunicorn)
+    ProxyPass /static !
+    Alias /static /home/joe/harambe/server/static
+    <Directory /home/joe/harambe/server/static>
+        Require all granted
+        Options -Indexes
+        <IfModule mod_headers.c>
+            Header set Cache-Control "public, max-age=86400"
+        </IfModule>
+    </Directory>
+
+    # 2. Let Flask hand off /file, /sample, /terms, /privacy, /robots.txt to Apache
+    XSendFile on
+    XSendFilePath /home/joe/harambe_files/harambe
+    XSendFilePath /home/joe/harambe_files/harambe_samples
+    XSendFilePath /home/joe/harambe/server/static
+
+    # 3. Proxy everything else to Gunicorn
+    ProxyPreserveHost On
+    RequestHeader set X-Forwarded-Proto "https"
+    ProxyPass / http://127.0.0.1:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
+    ProxyPassReverse / http://127.0.0.1:4040/
+
+    ErrorLog ${APACHE_LOG_DIR}/error.log
+    CustomLog ${APACHE_LOG_DIR}/access.log combined
+    LimitRequestBody 522144000
+</VirtualHost>
