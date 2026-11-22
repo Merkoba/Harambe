@@ -30,7 +30,7 @@
             App.used_user_id = {{used_user_id | default(0)}}
             App.max_size = {{max_size | default(0)}}
             App.max_title_length = {{max_title_length | default(0)}}
-            App.banner = {{banner | default(0) | tojson | safe}}
+            App.banners = {{banners | default([]) | tojson}}
             App.max_name_length = {{max_name_length | default(0)}}
             App.max_username_length = {{max_username_length | default(0)}}
             App.max_password_length = {{max_password_length | default(0)}}

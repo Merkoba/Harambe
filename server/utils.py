@@ -393,7 +393,7 @@ def check_dir(direc: str) -> bool:
     return direc != "/home"
 
 
-def get_banner() -> str:
+def get_banners() -> list[str]:
     now_mono = time.monotonic()
     items: list[str] = BANNER_CACHE["items"]
     ts: float = BANNER_CACHE["ts"]
@@ -403,22 +403,28 @@ def get_banner() -> str:
         custom_path = Path("static/img/custom_banners")
 
         if custom_path.exists():
-            fresh = [
+            fresh = sorted(
                 f"custom_banners/{f.name}"
                 for f in custom_path.glob("*")
                 if not f.name.startswith(".")
-            ]
+            )
 
         if not fresh:
-            fresh = [
+            fresh = sorted(
                 f"banners/{f.name}"
                 for f in Path("static/img/banners").glob("*")
                 if not f.name.startswith(".")
-            ]
+            )
 
         BANNER_CACHE["items"] = fresh
         BANNER_CACHE["ts"] = now_mono
         items = fresh
+
+    return items
+
+
+def get_banner() -> str:
+    items = get_banners()
 
     if not items:
         return ""

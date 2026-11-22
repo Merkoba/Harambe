@@ -139,9 +139,33 @@ App.reset_file = (file) => {
   App.check_files_used()
 }
 
+App.pick_banner = () => {
+  if (!Array.isArray(App.banners) || !App.banners.length) {
+    return ``
+  }
+
+  let idx = Math.floor(Math.random() * App.banners.length)
+  return App.banners[idx]
+}
+
 App.reset_image = () => {
   let image = DOM.el(`#image`)
-  image.src = `/static/img/${App.banner}`
+
+  if (!image) {
+    return
+  }
+
+  if (!App.banner) {
+    App.banner = App.pick_banner()
+  }
+
+  if (App.banner) {
+    let target = `/static/img/${App.banner}`
+
+    if (image.getAttribute(`src`) !== target) {
+      image.src = target
+    }
+  }
 }
 
 App.reset_video = () => {
@@ -800,6 +824,8 @@ App.setup_image = () => {
   let image = DOM.el(`#image`)
 
   if (image) {
+    App.reset_image()
+
     DOM.ev(image, `click`, (e) => {
       if (!App.is_user) {
         App.login_feedback()

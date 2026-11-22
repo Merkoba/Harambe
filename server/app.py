@@ -447,41 +447,6 @@ def get_static_configs() -> tuple[
     return data
 
 
-static_configs_state: dict[str, Any] = {
-    "version": -1,
-    "data": ({}, [], {}),
-}
-
-
-def get_static_configs() -> (
-    tuple[dict[str, Any], list[tuple[str, str, str]], dict[str, Any]]
-):
-    if static_configs_state["version"] != config.version:
-        magics = {
-            key: getattr(config, key)
-            for key in dir(config)
-            if key.endswith("magic_enabled")
-        }
-
-        themes = [
-            (key, theme.get("name", key), theme.get("description", ""))
-            for key, theme in config.themes.items()
-        ]
-
-        theme_colors = {
-            key: theme.get("colors", {}) for key, theme in config.themes.items()
-        }
-
-        static_configs_state["data"] = (magics, themes, theme_colors)
-        static_configs_state["version"] = config.version
-
-    data: tuple[dict[str, Any], list[tuple[str, str, str]], dict[str, Any]] = (
-        static_configs_state["data"]
-    )
-
-    return data
-
-
 def common_configs(user: User | None = None) -> dict[str, Any]:
     theme_ = get_cookie("theme", config.theme)
     theme = config.themes.get(theme_) or config.themes.get(config.theme, {})
@@ -611,7 +576,7 @@ def upload() -> Any:
         max_size *= 1_000_000
         poster = user.poster
 
-    banner = utils.get_banner()
+    banners = utils.get_banners()
     upload_enabled = config.web_upload_enabled and poster
     show_privacy_select = config.show_privacy_select and (user and user.lister)
 
@@ -652,7 +617,7 @@ def upload() -> Any:
         max_pastebin_length=config.max_pastebin_length,
         max_description_length=config.max_description_length,
         default_privacy=default_privacy,
-        banner=banner,
+        banners=banners,
         **common_configs(user),
     )
 
