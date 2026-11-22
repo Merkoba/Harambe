@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 # Libraries
 from flask import Flask, render_template, request, send_file, jsonify
-from flask import redirect, url_for, session, abort
+from flask import redirect, url_for, session, abort, make_response
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -328,13 +328,54 @@ def def_url() -> Any:
     return redirect(url_for("upload"))
 
 
+def after_login_url() -> Any:
+    if (not request.cookies.get("welcomed")) and (not request.cookies.get("theme")):
+        return redirect(url_for("welcome"))
+
+    return def_url()
+
+
+def safe_next_url(raw: str | None) -> str:
+    if not raw:
+        return url_for("upload")
+
+    cleaned = raw.strip()
+
+    if (
+        cleaned.startswith("/")
+        and (not cleaned.startswith("//"))
+        and (not cleaned.startswith("/\\"))
+        and (not cleaned.startswith("/welcome"))
+        and ("\r" not in cleaned)
+        and ("\n" not in cleaned)
+    ):
+        return cleaned
+
+    return url_for("upload")
+
+
+def is_dark_rgb(rgb_str: str) -> bool:
+    parts = [part.strip() for part in rgb_str.split(",")]
+
+    if len(parts) != 3:
+        return True
+
+    try:
+        r, g, b = (int(parts[0]), int(parts[1]), int(parts[2]))
+    except ValueError:
+        return True
+
+    luminance = (0.299 * r) + (0.587 * g) + (0.114 * b)
+    return luminance < 140
+
+
 def get_cookie(name: str, default: Any) -> str:
     return str(request.cookies.get(name, default))
 
 
 def common_configs(user: User | None = None) -> dict[str, Any]:
     theme_ = get_cookie("theme", config.theme)
-    theme = config.themes.get(theme_, {})
+    theme = config.themes.get(theme_) or config.themes.get(config.theme, {})
     colors = theme.get("colors", {})
 
     magics = {
@@ -1095,7 +1136,7 @@ def login() -> Any:
 
         if ok and user:
             fill_session(user)
-            return def_url()
+            return after_login_url()
 
     captcha, captcha_key = make_captcha("login")
 
@@ -1128,7 +1169,7 @@ def register() -> Any:
 
         if ok and user:
             fill_session(user)
-            return def_url()
+            return after_login_url()
 
     captcha, captcha_key = make_captcha("register")
 
@@ -1140,6 +1181,79 @@ def register() -> Any:
         captcha_key=captcha_key,
         **common_configs(),
     )
+
+
+@app.route("/welcome", methods=["GET"])
+@limiter.limit(rate_limit(config.rate_limit))
+@payload_check()
+@login_required
+def welcome() -> Any:
+    user = get_user()
+
+    if not user:
+        return redirect(url_for("login"))
+
+    from_settings = request.args.get("from", "") == "settings"
+    next_url = safe_next_url(request.args.get("next", ""))
+    current_theme = get_cookie("theme", config.theme)
+
+    if current_theme not in config.themes:
+        current_theme = config.theme
+
+    has_theme_cookie = "theme" in request.cookies
+    theme_items: list[dict[str, Any]] = []
+    theme_colors: dict[str, dict[str, str]] = {}
+
+    for key, data in config.themes.items():
+        colors = data.get("colors", {})
+        bg = str(colors.get("background_color", "0, 0, 0"))
+        tone = "dark" if is_dark_rgb(bg) else "light"
+
+        theme_items.append(
+            {
+                "key": key,
+                "name": data.get("name", key),
+                "description": data.get("description", ""),
+                "colors": colors,
+                "tone": tone,
+                "is_default": key == config.theme,
+            }
+        )
+
+        theme_colors[key] = colors
+
+    dark_count = sum(1 for item in theme_items if item["tone"] == "dark")
+    light_count = len(theme_items) - dark_count
+    display_name = (user.name or "").strip() or user.username
+
+    resp = make_response(
+        render_template(
+            "welcome.jinja",
+            mode="welcome",
+            main_title=config.main_title,
+            display_name=display_name,
+            from_settings=from_settings,
+            next_url=next_url,
+            current_theme=current_theme,
+            has_theme_cookie=has_theme_cookie,
+            theme_items=theme_items,
+            theme_colors=theme_colors,
+            dark_count=dark_count,
+            light_count=light_count,
+            **common_configs(user),
+        )
+    )
+
+    resp.set_cookie(
+        "welcomed",
+        "1",
+        max_age=900 * 24 * 60 * 60,
+        path="/",
+        samesite="Lax",
+        secure=config.secure_cookies,
+    )
+
+    return resp
 
 
 @app.route("/logout", methods=["GET"])

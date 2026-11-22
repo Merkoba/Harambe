@@ -1,0 +1,499 @@
+body, html {
+    color: var(--text_color);
+    background-color: var(--background_color);
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+#welcome_page {
+    max-width: 72rem;
+    width: 100%;
+    margin: 0 auto;
+    padding: 2.25rem 1.25rem 6.5rem 1.25rem;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+#welcome_header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.55rem;
+}
+
+#welcome_badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 999px;
+    background-color: var(--contrast_background);
+    border: 1px solid var(--frame_color);
+    font-size: 0.8rem;
+    font-weight: bold;
+    letter-spacing: 0.02em;
+}
+
+#welcome_title {
+    margin: 0.15rem 0 0 0;
+    font-size: 2rem;
+    line-height: 1.2;
+    font-weight: bold;
+}
+
+#welcome_subtitle {
+    margin: 0;
+    max-width: 38rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    opacity: 0.85;
+}
+
+#welcome_toolbar {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.25rem;
+}
+
+#tone_filters,
+#welcome_quick_actions {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.filter_pill,
+.tool_btn {
+    font-family: inherit;
+    font-size: 0.85rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 999px;
+    border: 1px solid var(--frame_color);
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    user-select: none;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+
+.filter_pill:hover,
+.tool_btn:hover {
+    border-color: var(--accent_color);
+    transform: translateY(-1px);
+}
+
+.filter_pill.active {
+    background-color: var(--accent_color);
+    color: var(--accent_color_text);
+    border-color: var(--accent_color);
+    font-weight: bold;
+}
+
+#themes_grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+    gap: 1.1rem;
+    width: 100%;
+}
+
+.theme_card {
+    appearance: none;
+    font-family: inherit;
+    text-align: left;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: 0.65rem;
+    overflow: hidden;
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    border: 2px solid var(--frame_color);
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+}
+
+.theme_card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent_color);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+}
+
+.theme_card:focus-visible {
+    outline: 3px solid var(--link_color);
+    outline-offset: 2px;
+}
+
+.theme_card.selected {
+    border-color: var(--accent_color);
+    box-shadow: 0 0 0 2px var(--accent_color), 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+/* Isolated mini-app preview using the theme's own palette */
+.theme_preview {
+    background-color: var(--p_bg);
+    color: var(--p_text);
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    border-bottom: 1px solid var(--p_frame);
+}
+
+.preview_topbar {
+    background-color: var(--p_accent);
+    color: var(--p_accent_text);
+    padding: 0.45rem 0.65rem;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-size: 0.72rem;
+    font-weight: bold;
+}
+
+.preview_brand {
+    letter-spacing: 0.02em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.preview_badges {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex-shrink: 0;
+}
+
+.preview_default_tag,
+.preview_selected_badge {
+    font-size: 0.62rem;
+    padding: 0.1rem 0.42rem;
+    border-radius: 999px;
+    line-height: 1.3;
+    letter-spacing: 0.02em;
+}
+
+.preview_default_tag {
+    background-color: rgba(0, 0, 0, 0.22);
+    color: var(--p_accent_text);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.preview_selected_badge {
+    display: none;
+    background-color: var(--p_bg);
+    color: var(--p_text);
+    font-weight: bold;
+    border: 1px solid var(--p_frame);
+}
+
+.theme_card.selected .preview_selected_badge {
+    display: inline-flex;
+    align-items: center;
+}
+
+.preview_body {
+    padding: 0.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.preview_card {
+    background-color: var(--p_contrast);
+    border: 1px solid var(--p_frame);
+    border-radius: 0.35rem;
+    padding: 0.5rem 0.6rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.preview_line_title {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-size: 0.78rem;
+    font-weight: bold;
+    color: var(--p_text);
+}
+
+.preview_highlight {
+    color: var(--p_alt);
+    font-size: 0.7rem;
+    font-weight: bold;
+}
+
+.preview_line_sub {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.68rem;
+}
+
+.preview_link {
+    color: var(--p_link);
+    text-decoration: underline;
+}
+
+.preview_dot {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background-color: var(--p_text);
+    opacity: 0.45;
+}
+
+.preview_muted {
+    color: var(--p_text);
+    opacity: 0.65;
+}
+
+.preview_actions {
+    display: flex;
+    flex-direction: row;
+    gap: 0.45rem;
+}
+
+.preview_btn_accent,
+.preview_btn_aero {
+    flex: 1;
+    text-align: center;
+    font-size: 0.68rem;
+    font-weight: bold;
+    padding: 0.28rem 0.45rem;
+    border-radius: 0.28rem;
+    box-sizing: border-box;
+    user-select: none;
+}
+
+.preview_btn_accent {
+    background-color: var(--p_accent);
+    color: var(--p_accent_text);
+    border: 1px solid transparent;
+}
+
+.preview_btn_aero {
+    background: linear-gradient(to bottom, var(--p_btn1), var(--p_btn2));
+    color: var(--p_btn_text);
+    border: 1px solid rgba(120, 120, 120, 0.55);
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+}
+
+.theme_card:hover .preview_btn_aero {
+    background: linear-gradient(to bottom, var(--p_btn1), var(--p_btn3));
+}
+
+/* Card metadata footer */
+.theme_meta {
+    padding: 0.7rem 0.8rem 0.75rem 0.8rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex-grow: 1;
+    justify-content: space-between;
+}
+
+.theme_meta_top {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+}
+
+.theme_name {
+    font-size: 0.95rem;
+    font-weight: bold;
+    color: var(--text_color);
+}
+
+.theme_tone {
+    font-size: 0.68rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: 999px;
+    border: 1px solid var(--frame_color);
+    opacity: 0.8;
+    flex-shrink: 0;
+}
+
+.theme_desc {
+    font-size: 0.8rem;
+    opacity: 0.8;
+    line-height: 1.35;
+}
+
+.theme_swatches {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.35rem;
+    padding-top: 0.25rem;
+}
+
+.swatch {
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    border: 1px solid var(--frame_color);
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.swatch_grad {
+    width: 1.55rem;
+    border-radius: 999px;
+}
+
+/* Sticky bottom confirmation bar */
+#welcome_bar_wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0.85rem 1.25rem;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 20;
+}
+
+#welcome_bar {
+    pointer-events: auto;
+    width: 100%;
+    max-width: 54rem;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.7rem 1rem;
+    border-radius: 0.7rem;
+    background-color: var(--modal_background);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--frame_color);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+    box-sizing: border-box;
+}
+
+#welcome_status {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.92rem;
+    min-width: 0;
+}
+
+#status_swatch {
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 50%;
+    background-color: var(--accent_color);
+    border: 2px solid var(--text_color);
+    flex-shrink: 0;
+}
+
+.status_label {
+    opacity: 0.8;
+    white-space: nowrap;
+}
+
+#selected_theme_name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#welcome_bar_actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.bar_btn {
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: bold;
+    padding: 0.45rem 1.15rem;
+    border-radius: 0.4rem;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: filter 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+    user-select: none;
+}
+
+.bar_btn:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+}
+
+.bar_btn_primary {
+    background-color: var(--accent_color);
+    color: var(--accent_color_text);
+    border-color: var(--button_border);
+}
+
+.bar_btn_secondary {
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    border-color: var(--frame_color);
+}
+
+@media (max-width: 640px) {
+    #welcome_page {
+        padding: 1.5rem 0.9rem 7rem 0.9rem;
+    }
+
+    #welcome_title {
+        font-size: 1.55rem;
+    }
+
+    #welcome_toolbar {
+        justify-content: center;
+    }
+
+    #welcome_bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.6rem;
+    }
+
+    #welcome_status {
+        justify-content: center;
+    }
+
+    #welcome_bar_actions {
+        justify-content: stretch;
+    }
+
+    .bar_btn {
+        flex: 1;
+        text-align: center;
+    }
+}
+

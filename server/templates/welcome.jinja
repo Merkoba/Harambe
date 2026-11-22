@@ -1,0 +1,157 @@
+{% extends "base.jinja" %}
+
+{% block head %}
+<title>{% if from_settings %}Themes{% else %}Welcome{% endif %} - {{main_title}}</title>
+<link rel="stylesheet" href="/static/css/welcome.css">
+<script>
+    App.theme_colors = {{theme_colors | tojson | safe}}
+    App.welcome_next = {{next_url | tojson | safe}}
+    App.welcome_initial_theme = {{current_theme | tojson | safe}}
+    App.welcome_had_theme_cookie = {{has_theme_cookie | tojson}}
+    App.welcome_from_settings = {{from_settings | tojson}}
+</script>
+<script src="/static/js/main/welcome.js"></script>
+{% endblock %}
+
+{% block body %}
+<div id="welcome_page">
+    <header id="welcome_header">
+        <div id="welcome_badge">
+            <span>{{icons.settings}}</span>
+            <span>{% if from_settings %}Theme Gallery{% else %}First-Time Setup{% endif %}</span>
+        </div>
+
+        <h1 id="welcome_title">
+            {% if from_settings %}
+            Choose Your Theme
+            {% else %}
+            Welcome, {{display_name}}!
+            {% endif %}
+        </h1>
+
+        <p id="welcome_subtitle">
+            {% if from_settings %}
+            Click any preview to try it live across the page. Your choice is saved for this device.
+            {% else %}
+            Pick a look for {{main_title}} on this device. Click any card to preview it live — you can change it anytime in Settings.
+            {% endif %}
+        </p>
+    </header>
+
+    <div id="welcome_toolbar">
+        <div id="tone_filters" role="group" aria-label="Filter themes by tone">
+            <button type="button" class="filter_pill active" data-filter="all">All ({{theme_items | length}})</button>
+            <button type="button" class="filter_pill" data-filter="dark">Dark ({{dark_count}})</button>
+            <button type="button" class="filter_pill" data-filter="light">Light ({{light_count}})</button>
+        </div>
+
+        <div id="welcome_quick_actions">
+            <button type="button" class="tool_btn" id="random_theme_btn" title="Try a random theme">
+                <span>{{icons.random}}</span>
+                <span>Surprise Me</span>
+            </button>
+            <button type="button" class="tool_btn" id="default_theme_btn" title="Select the default theme">
+                <span>{{icons.reset}}</span>
+                <span>Default</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="themes_grid">
+        {% for item in theme_items %}
+        {% set c = item.colors %}
+        <button
+            type="button"
+            class="theme_card{% if item.key == current_theme %} selected{% endif %}"
+            data-theme="{{item.key}}"
+            data-name="{{item.name}}"
+            data-tone="{{item.tone}}"
+            aria-pressed="{{'true' if item.key == current_theme else 'false'}}"
+            style="
+                --p_bg: rgb({{c.background_color}});
+                --p_accent: rgb({{c.accent_color}});
+                --p_accent_text: rgb({{c.accent_color_text}});
+                --p_text: rgb({{c.text_color}});
+                --p_link: rgb({{c.link_color}});
+                --p_alt: rgb({{c.alt_color}});
+                --p_frame: rgba({{c.text_color}}, 0.35);
+                --p_contrast: rgba({{c.text_color}}, 0.11);
+                --p_btn1: rgb({{c.button_background_color_1}});
+                --p_btn2: rgb({{c.button_background_color_2}});
+                --p_btn3: rgb({{c.button_background_color_3}});
+                --p_btn_text: rgb({{c.button_text_color}});
+            "
+        >
+            <div class="theme_preview" aria-hidden="true">
+                <div class="preview_topbar">
+                    <span class="preview_brand">{{main_title}}</span>
+                    <span class="preview_badges">
+                        {% if item.is_default %}
+                        <span class="preview_default_tag">Default</span>
+                        {% endif %}
+                        <span class="preview_selected_badge">Active</span>
+                    </span>
+                </div>
+
+                <div class="preview_body">
+                    <div class="preview_card">
+                        <div class="preview_line_title">
+                            <span>Sample Post</span>
+                            <span class="preview_highlight">#tag</span>
+                        </div>
+                        <div class="preview_line_sub">
+                            <span class="preview_link">View file &rarr;</span>
+                            <span class="preview_dot"></span>
+                            <span class="preview_muted">2m ago</span>
+                        </div>
+                    </div>
+
+                    <div class="preview_actions">
+                        <span class="preview_btn_accent">Upload</span>
+                        <span class="preview_btn_aero">Menu</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="theme_meta">
+                <div class="theme_meta_top">
+                    <span class="theme_name">{{item.name}}</span>
+                    <span class="theme_tone">{{item.tone | capitalize}}</span>
+                </div>
+
+                <div class="theme_desc">{{item.description}}</div>
+
+                <div class="theme_swatches" aria-hidden="true">
+                    <span class="swatch" style="background: rgb({{c.background_color}});" title="Background"></span>
+                    <span class="swatch" style="background: rgb({{c.accent_color}});" title="Accent"></span>
+                    <span class="swatch" style="background: rgb({{c.text_color}});" title="Text"></span>
+                    <span class="swatch" style="background: rgb({{c.link_color}});" title="Links"></span>
+                    <span class="swatch" style="background: rgb({{c.alt_color}});" title="Highlight"></span>
+                    <span class="swatch swatch_grad" style="background: linear-gradient(to bottom, rgb({{c.button_background_color_1}}), rgb({{c.button_background_color_2}}));" title="Buttons"></span>
+                </div>
+            </div>
+        </button>
+        {% endfor %}
+    </div>
+</div>
+
+<div id="welcome_bar_wrap">
+    <div id="welcome_bar">
+        <div id="welcome_status">
+            <span id="status_swatch"></span>
+            <span class="status_label">Selected:</span>
+            <strong id="selected_theme_name"></strong>
+        </div>
+
+        <div id="welcome_bar_actions">
+            {% if from_settings %}
+            <button type="button" id="welcome_cancel_btn" class="bar_btn bar_btn_secondary">Cancel</button>
+            <button type="button" id="welcome_continue_btn" class="bar_btn bar_btn_primary">Done</button>
+            {% else %}
+            <button type="button" id="welcome_continue_btn" class="bar_btn bar_btn_primary">Continue &rarr;</button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -7,6 +7,14 @@ App.show_settings = () => {
 
   App.msg_settings.show()
 
+  if (created) {
+    let select = DOM.el(`#settings_theme`)
+
+    if (select) {
+      select.value = App.get_cookie(`theme`) || App.theme
+    }
+  }
+
   if (!created) {
     let select = DOM.el(`#settings_theme`)
 
@@ -35,6 +43,16 @@ App.show_settings = () => {
     })
 
     App.cycle_select(`theme`)
+
+    DOM.ev(`#settings_theme_picker`, `click`, () => {
+      if (window.location.pathname === `/welcome`) {
+        App.msg_settings.close()
+        return
+      }
+
+      let next = encodeURIComponent(`${window.location.pathname}${window.location.search}`)
+      App.location(`/welcome?from=settings&next=${next}`)
+    })
 
     let font_size = DOM.el(`#settings_font_size`)
     font_size.value = App.get_cookie(`font_size`) || App.font_size
@@ -176,6 +194,12 @@ App.cycle_select = (name) => {
 
 App.set_theme = (value) => {
   App.set_cookie(`theme`, value)
+
+  let select = DOM.el(`#settings_theme`)
+
+  if (select && (select.value !== value)) {
+    select.value = value
+  }
 }
 
 App.register_default_setting = (name, value) => {
