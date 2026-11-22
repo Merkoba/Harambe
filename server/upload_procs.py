@@ -490,6 +490,7 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
         original = Path(files[0].filename or "file").stem
 
     original = utils.clean_filename(original)
+    ip = utils.get_client_ip(request)
 
     database.add_post(
         user_id=user.id,
@@ -503,6 +504,7 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
         privacy=privacy,
         description=description,
         value=value,
+        ip=ip,
     )
 
     if config.remove_metadata:

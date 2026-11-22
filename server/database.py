@@ -28,6 +28,7 @@ schemas = {
         "value": "text default ''",
         "file_hash": "text default 'none'",
         "privacy": "text default 'public'",
+        "ip": "text default ''",
         # Foreign keys
         "user": "integer",
         # On Delete
@@ -37,6 +38,7 @@ schemas = {
         "id": "integer primary key autoincrement",
         "value": "text default ''",
         "date": "int default 0",
+        "ip": "text default ''",
         # Foreign keys
         "post": "integer",
         "user": "integer",
@@ -80,12 +82,14 @@ indexes = {
         "CREATE INDEX IF NOT EXISTS idx_posts_user ON posts(user);",
         "CREATE INDEX IF NOT EXISTS idx_posts_date ON posts(date);",
         "CREATE INDEX IF NOT EXISTS idx_posts_file_hash ON posts(file_hash);",
+        "CREATE INDEX IF NOT EXISTS idx_posts_ip ON posts(ip);",
     ],
     "reactions": [
         "CREATE INDEX IF NOT EXISTS idx_reactions_id ON reactions(id);",
         "CREATE INDEX IF NOT EXISTS idx_reactions_post ON reactions(post);",
         "CREATE INDEX IF NOT EXISTS idx_reactions_user ON reactions(user);",
         "CREATE INDEX IF NOT EXISTS idx_reactions_date ON reactions(date);",
+        "CREATE INDEX IF NOT EXISTS idx_reactions_ip ON reactions(ip);",
     ],
     "users": [
         "CREATE INDEX IF NOT EXISTS idx_users_id ON users(id);",
@@ -121,6 +125,7 @@ class Post:
     privacy: str
     description: str
     value: str
+    ip: str = field(default="", repr=False)
     reactions: list[Reaction] = field(default_factory=list)
     num_reactions: int = 0
     author: User | None = None
@@ -133,6 +138,7 @@ class Reaction:
     user: int
     value: str
     date: int
+    ip: str = field(default="", repr=False)
     parent: Post | None = None
     author: User | None = None
 
@@ -241,6 +247,7 @@ def add_post(
     privacy: str,
     description: str,
     value: str,
+    ip: str = "",
 ) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
@@ -261,10 +268,11 @@ def add_post(
         privacy,
         description,
         value,
+        ip,
     ]
 
     placeholders = ", ".join(["?"] * len(values))
-    query = f"insert into posts (user, name, ext, date, title, views, original, mtype, view_date, size, file_hash, privacy, description, value) values ({placeholders})"
+    query = f"insert into posts (user, name, ext, date, title, views, original, mtype, view_date, size, file_hash, privacy, description, value, ip) values ({placeholders})"
     c.execute(query, values)
     conn.commit()
     conn.close()
@@ -287,6 +295,7 @@ def make_post(row: dict[str, Any]) -> Post:
         privacy=row.get("privacy") or "none",
         description=row.get("description") or "",
         value=row.get("value") or "",
+        ip=row.get("ip") or "",
     )
 
 
@@ -968,15 +977,15 @@ def update_file_size(name: str, size: int) -> None:
     conn.close()
 
 
-def add_reaction(post_id: int, user_id: int, value: str) -> int | None:
+def add_reaction(post_id: int, user_id: int, value: str, ip: str = "") -> int | None:
     connection = get_conn()
     conn, c = connection.tuple()
-    cols = ["post", "user", "value", "date"]
+    cols = ["post", "user", "value", "date", "ip"]
     placeholders = ", ".join("?" for _ in cols)
 
     c.execute(
         f"insert into reactions ({','.join(cols)}) values ({placeholders}) returning id",
-        (post_id, user_id, value, utils.now()),
+        (post_id, user_id, value, utils.now(), ip),
     )
 
     reaction_id = c.fetchone()[0]
@@ -992,6 +1001,7 @@ def make_reaction(row: dict[str, Any]) -> Reaction:
         user=int(row.get("user") or 0),
         value=row.get("value") or "",
         date=int(row.get("date") or 0),
+        ip=row.get("ip") or "",
     )
 
 

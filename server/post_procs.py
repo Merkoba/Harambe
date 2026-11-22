@@ -20,6 +20,43 @@ from user_procs import User
 from react_procs import Reaction
 
 
+# SECURITY: `Post` is passed to templates, JSON serializers, search, and sort.
+# Never expose `DbPost.ip` here so uploader IPs cannot leak via responses,
+# templates, or `?sort=...` probing.
+POST_SORT_FIELDS = {
+    "id",
+    "name",
+    "sample_icon",
+    "title",
+    "post_title",
+    "media_type",
+    "media_type_str",
+    "mtype",
+    "size",
+    "uploader",
+    "uploader_str",
+    "username",
+    "date",
+    "views",
+    "num_reactions",
+    "listed",
+    "privacy",
+}
+
+
+def valid_post_sort(sort: str) -> str:
+    parts = sort.split("_") if isinstance(sort, str) else []
+
+    if len(parts) >= 2:
+        key = "_".join(parts[:-1])
+        order = parts[-1]
+
+        if (key in POST_SORT_FIELDS) and (order in ("asc", "desc")):
+            return sort
+
+    return "date_asc"
+
+
 @dataclass
 class Post:
     @staticmethod
@@ -428,7 +465,8 @@ def get_posts(
     if random:
         utils.shuffle(posts)
     else:
-        utils.do_sort(posts, sort, ["date"])
+        safe_sort = valid_post_sort(sort)
+        utils.do_sort(posts, safe_sort, ["date"])
 
     if max_posts > 0:
         posts = posts[:max_posts]

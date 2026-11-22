@@ -1580,7 +1580,8 @@ def add_reaction() -> Any:
     data = request.get_json(silent=True) or {}
     post_id = int(data.get("post_id", 0))
     text = str(data.get("text", ""))
-    return react_procs.add_reaction(post_id, text, user)
+    ip = utils.get_client_ip(request)
+    return react_procs.add_reaction(post_id, text, user, ip=ip)
 
 
 @app.route("/delete_reactions", methods=["POST"])

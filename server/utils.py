@@ -24,7 +24,7 @@ from io import BytesIO
 import redis
 import q as qlib  # type: ignore
 import libarchive  # type: ignore
-from flask import jsonify, Request
+from flask import jsonify, Request, has_request_context, request as flask_request
 from werkzeug.datastructures import FileStorage
 from captcha.image import ImageCaptcha
 
@@ -111,6 +111,23 @@ archive_extensions = [
 
 def now() -> int:
     return int(time.time())
+
+
+def get_client_ip(req: Any = None) -> str:
+    # SECURITY: Rely on Werkzeug's remote_addr (rewritten by ProxyFix when
+    # config.proxy_count > 0) rather than raw X-Forwarded-For headers that a
+    # client could spoof.
+    raw: Any = None
+
+    if req is not None:
+        raw = getattr(req, "remote_addr", None)
+    elif has_request_context():
+        raw = flask_request.remote_addr
+
+    if not isinstance(raw, str):
+        return ""
+
+    return raw.strip()[:64]
 
 
 def numstring(n: int) -> str:

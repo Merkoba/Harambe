@@ -13,6 +13,35 @@ from database import Reaction as DbReaction
 from user_procs import User
 
 
+# SECURITY: `Reaction` is serialized with `asdict()` / `tojson` in templates,
+# `/refresh`, `/react`, and `/edit_reaction`, and sorted via `?sort=...`.
+# Never expose `DbReaction.ip` here so commenter IPs cannot leak.
+REACTION_SORT_FIELDS = {
+    "id",
+    "sample_icon",
+    "pname",
+    "ptitle",
+    "value",
+    "uname",
+    "username",
+    "date",
+    "media_type",
+}
+
+
+def valid_reaction_sort(sort: str) -> str:
+    parts = sort.split("_") if isinstance(sort, str) else []
+
+    if len(parts) >= 2:
+        key = "_".join(parts[:-1])
+        order = parts[-1]
+
+        if (key in REACTION_SORT_FIELDS) and (order in ("asc", "desc")):
+            return sort
+
+    return "date_asc"
+
+
 @dataclass
 class Reaction:
     id: int
@@ -108,7 +137,9 @@ def make_reaction(reaction: DbReaction, now: int) -> Reaction:
     )
 
 
-def add_reaction(post_id: int, text: str, user: User) -> tuple[str, int]:
+def add_reaction(
+    post_id: int, text: str, user: User, ip: str | None = None
+) -> tuple[str, int]:
     if not user:
         return utils.bad("You are not logged in")
 
@@ -134,7 +165,8 @@ def add_reaction(post_id: int, text: str, user: User) -> tuple[str, int]:
     if database.get_reaction_count(post_id, user.id) >= config.max_user_reactions:
         return utils.bad("You can't add more reactions")
 
-    reaction_id = database.add_reaction(post_id, user.id, text)
+    client_ip = utils.get_client_ip() if ip is None else ip
+    reaction_id = database.add_reaction(post_id, user.id, text, ip=client_ip)
 
     if not reaction_id:
         return utils.bad("Reaction failed")
@@ -228,7 +260,8 @@ def get_reactions(
     if random:
         utils.shuffle(reactions)
     else:
-        utils.do_sort(reactions, sort, ["date"])
+        safe_sort = valid_reaction_sort(sort)
+        utils.do_sort(reactions, safe_sort, ["date"])
 
     if max_reactions > 0:
         reactions = reactions[:max_reactions]
