@@ -1174,9 +1174,7 @@ def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
     return None
 
 
-def read_bounded_bytes(
-    url: str, max_bytes: int, max_seconds: float
-) -> bytes | None:
+def read_bounded_bytes(url: str, max_bytes: int, max_seconds: float) -> bytes | None:
     try:
         with requests.get(
             url, timeout=(3, 5), allow_redirects=False, stream=True
