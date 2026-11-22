@@ -1322,9 +1322,15 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
         rename_file(old_filename, filename)
         invalidate_post_cache(post_id=post.id, name=post.name)
 
+    final_ext = ext or (posts[0].ext if posts else "")
+    final_original = original or (posts[0].original if posts else "")
+    final_full = (
+        f"{final_original}.{final_ext}" if (final_original and final_ext) else filename
+    )
+
     return utils.ok(
         "Filename updated",
-        {"original": original, "original_full": filename, "ext": ext},
+        {"original": final_original, "original_full": final_full, "ext": final_ext},
     )
 
 

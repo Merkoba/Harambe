@@ -394,6 +394,8 @@ App.edit_filename = () => {
             title_el.textContent = App.post.original
             title_el.title = App.post.original
           }
+
+          document.title = App.post.original || App.post.name
         }
       }
       else {

@@ -1313,7 +1313,9 @@ App.show_sample = async (item, from = `normal`) => {
     ? {ok: true, path: json.path, ext: json.ext}
     : {ok: false}
 
-  App.sample_cache[name] = entry
+  if (response.ok || (response.status === 400) || (response.status === 404)) {
+    App.sample_cache[name] = entry
+  }
 
   if (req_id !== App.sample_req_id) {
     return
