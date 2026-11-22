@@ -1778,9 +1778,7 @@ def contact() -> Any:
     captcha, captcha_key = make_captcha("contact")
 
     contact_email = (
-        config.contact_email.strip()
-        if isinstance(config.contact_email, str)
-        else ""
+        config.contact_email.strip() if isinstance(config.contact_email, str) else ""
     )
 
     return render_template(
