@@ -247,7 +247,7 @@ App.setup_you_opts = (show = false, parent = ``) => {
       App.bind_button({
         what: `${name}_opts_explore`,
         func: () => {
-          App.show_explore(`menu`, true, user_id, name)
+          App.show_explore(`menu`, false, user_id, name)
         },
         mfunc: () => {
           App.random_post(user_id)
