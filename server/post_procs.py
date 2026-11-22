@@ -339,27 +339,46 @@ def make_post(
         all_data
         and load_text
         and (not is_doc)
-        and (not image_embed)
-        and (not video_embed)
-        and (not audio_embed)
-        and (not flash_embed)
+        and (not Post.is_image(mtype))
+        and (not Post.is_video(mtype))
+        and (not Post.is_audio(mtype))
+        and (not Post.is_flash(mtype))
+        and (not Post.is_talk(mtype))
     ):
-        text_file: Path | None = None
+        if Post.is_url(mtype) and post.value:
+            text = post.value
+        else:
+            text_file: Path | None = None
 
-        if is_text:
-            text_file = Path(utils.files_dir() / full)
+            if zip_embed:
+                candidate = utils.samples_dir() / f"{name}.txt"
 
-        if (not text_file) or (not text_file.exists()):
-            text_file = Path(utils.files_dir() / f"{name}.txt")
+                if candidate.is_file():
+                    text_file = candidate
+            else:
+                if is_text:
+                    candidate = utils.files_dir() / full
 
-        if (not text_file) or (not text_file.exists()):
-            text_file = Path(utils.samples_dir() / f"{name}.txt")
+                    if candidate.is_file():
+                        text_file = candidate
 
-        if text_file and text_file.exists():
-            max_bytes = config.embed_max_size_text * 1024 * 1024
+                if not text_file:
+                    candidate = utils.files_dir() / f"{name}.txt"
 
-            with text_file.open("r", encoding="utf-8", errors="replace") as f:
-                text = f.read(max_bytes)
+                    if candidate.is_file():
+                        text_file = candidate
+
+                if not text_file:
+                    candidate = utils.samples_dir() / f"{name}.txt"
+
+                    if candidate.is_file():
+                        text_file = candidate
+
+            if text_file:
+                max_bytes = config.embed_max_size_text * 1024 * 1024
+
+                with text_file.open("r", encoding="utf-8", errors="replace") as f:
+                    text = f.read(max_bytes) if max_bytes > 0 else f.read()
 
     has_url = utils.is_url(text)
     youtube_id = ""
@@ -803,6 +822,7 @@ def do_delete_post(post: Post) -> None:
     try_delete_file(file_name)
     delete_sample(post.name)
     invalidate_post_cache(post_id=post.id, name=post.name)
+    invalidate_storage_cache()
 
 
 def delete_sample(name: str) -> None:
@@ -854,6 +874,7 @@ def delete_all_posts() -> tuple[str, int]:
     database.delete_all_reactions()
     delete_all_files()
     utils.bump_cache_epoch()
+    invalidate_storage_cache()
     return utils.ok("All posts deleted")
 
 
@@ -877,59 +898,138 @@ def delete_all_files() -> None:
             try_delete_file(name, "sample")
 
 
+STORAGE_CACHE_KEY = "storage:usage"
+STORAGE_CACHE_TTL = 300
+
+
+def scan_dir_files(directory: Path) -> list[tuple[Path, int, float]]:
+    entries: list[tuple[Path, int, float]] = []
+
+    if not directory.is_dir():
+        return entries
+
+    stack: list[Path] = [directory]
+
+    while stack:
+        current = stack.pop()
+
+        try:
+            with os.scandir(current) as it:
+                for entry in it:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(Path(entry.path))
+                        elif entry.is_file(follow_symlinks=False):
+                            st = entry.stat(follow_symlinks=False)
+                            entries.append((Path(entry.path), st.st_size, st.st_mtime))
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+
+    return entries
+
+
+def scan_dir_size(directory: Path) -> int:
+    total = 0
+
+    if not directory.is_dir():
+        return total
+
+    stack: list[Path] = [directory]
+
+    while stack:
+        current = stack.pop()
+
+        try:
+            with os.scandir(current) as it:
+                for entry in it:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(Path(entry.path))
+                        elif entry.is_file(follow_symlinks=False):
+                            total += entry.stat(follow_symlinks=False).st_size
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+
+    return total
+
+
+def invalidate_storage_cache() -> None:
+    utils.cache_delete(STORAGE_CACHE_KEY)
+
+
 # Remove old files if limits are exceeded
 def check_storage(incoming_size: int = 0) -> None:
-    directory = utils.files_dir()
     max_posts = config.max_posts
     max_storage = config.get_max_storage()
 
-    total_files = 0
-    total_size = 0
-    files = []
+    cached = utils.cache_get_json(STORAGE_CACHE_KEY)
 
-    for root, _, filenames in os.walk(directory):
-        for name in filenames:
-            file_path = Path(root) / Path(name)
-            stat = file_path.stat()
-            files.append((file_path, stat.st_size, stat.st_mtime))
-            total_files += 1
-            total_size += stat.st_size
+    if isinstance(cached, dict):
+        c_files = cached.get("files")
+        c_size = cached.get("size")
+
+        if isinstance(c_files, int) and isinstance(c_size, int):
+            if ((c_files + 1) <= max_posts) and (
+                (c_size + incoming_size) <= max_storage
+            ):
+                utils.cache_set_json(
+                    STORAGE_CACHE_KEY,
+                    {"files": c_files + 1, "size": c_size + max(0, incoming_size)},
+                    STORAGE_CACHE_TTL,
+                )
+                return
+
+    directory = utils.files_dir()
+    files = scan_dir_files(directory)
+    total_files = len(files)
+    total_size = sum(item[1] for item in files)
 
     sd = utils.samples_dir()
 
     if utils.check_dir(str(sd)):
-        for root, _, filenames in os.walk(sd):
-            for name in filenames:
-                file_path = Path(root) / Path(name)
-                total_size += file_path.stat().st_size
-
-    files.sort(key=lambda x: x[2])
+        total_size += scan_dir_size(sd)
 
     def exceeds() -> bool:
         return (total_files + 1 > max_posts) or (
             (total_size + incoming_size) > max_storage
         )
 
-    while exceeds():
-        if not files:
-            break
+    if exceeds():
+        files.sort(key=lambda x: x[2])
 
-        oldest_file = files.pop(0)
-        total_files -= 1
-        total_size -= oldest_file[1]
-        name = oldest_file[0].name.split(".")[0]
-        post = get_post(name=name)
+        while exceeds():
+            if not files:
+                break
 
-        if post:
-            sample_file = get_sample(post.name)
+            oldest_file = files.pop(0)
+            total_files -= 1
+            total_size -= oldest_file[1]
+            name = oldest_file[0].name.split(".")[0]
+            post = get_post(name=name)
 
-            if sample_file and sample_file.exists():
-                total_size -= sample_file.stat().st_size
+            if post:
+                sample_file = get_sample(post.name)
 
-            do_delete_post(post)
-        else:
-            try_delete_file(oldest_file[0].name)
-            delete_sample(name)
+                if sample_file and sample_file.exists():
+                    total_size -= sample_file.stat().st_size
+
+                do_delete_post(post)
+            else:
+                try_delete_file(oldest_file[0].name)
+                delete_sample(name)
+
+    utils.cache_set_json(
+        STORAGE_CACHE_KEY,
+        {
+            "files": total_files + 1,
+            "size": max(0, total_size) + max(0, incoming_size),
+        },
+        STORAGE_CACHE_TTL,
+    )
 
 
 def edit_post_title(ids: list[int], title: str, user: User) -> tuple[str, int]:

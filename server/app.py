@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import hmac
+import time
 import secrets
 import contextlib
 from pathlib import Path
@@ -1732,13 +1733,27 @@ def get_data(name: str) -> Any:
 # LEGAL
 
 
+info_page_cache: dict[str, tuple[float, str]] = {}
+INFO_PAGE_CACHE_TTL = 60.0
+
+
 def send_info_page(filename: str) -> Any:
+    now_mono = time.monotonic()
+    cached = info_page_cache.get(filename)
+
+    if cached and ((now_mono - cached[0]) <= INFO_PAGE_CACHE_TTL):
+        return app.send_static_file(cached[1])
+
     static_root = Path(app.static_folder or "static")
 
-    if (static_root / "pages" / filename).is_file():
-        return app.send_static_file(f"pages/{filename}")
+    rel = (
+        f"pages/{filename}"
+        if (static_root / "pages" / filename).is_file()
+        else f"info/{filename}"
+    )
 
-    return app.send_static_file(f"info/{filename}")
+    info_page_cache[filename] = (now_mono, rel)
+    return app.send_static_file(rel)
 
 
 @app.route("/terms", methods=["GET"])
