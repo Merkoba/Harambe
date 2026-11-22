@@ -63,13 +63,7 @@ App.setup_keyboard = () => {
     }
 
     if (e.key === `Enter`) {
-      if (App.is_upload) {
-        if (e.ctrlKey && !e.shiftKey) {
-          App.submit_form()
-          e.preventDefault()
-        }
-      }
-      else if (Popmsg.instance && Popmsg.instance.msg.is_open()) {
+      if (Popmsg.instance && Popmsg.instance.msg.is_open()) {
         let now = Date.now()
 
         if ((now - Popmsg.instance.date) > 100) {
@@ -108,6 +102,12 @@ App.setup_keyboard = () => {
               first.click()
             }
           }
+        }
+      }
+      else if (App.is_upload) {
+        if (e.ctrlKey && !e.shiftKey) {
+          App.submit_form()
+          e.preventDefault()
         }
       }
     }
