@@ -45,6 +45,7 @@
             App.max_description_preview_lines = {{max_description_preview_lines | default(0)}}
             App.max_filename_length = {{max_filename_length | default(0)}}
             App.themes = {{themes | default(0) | tojson}}
+            App.theme_colors = {{theme_colors | default({}) | tojson}}
             App.theme = {{theme | default(0) | tojson | safe}}
             App.font_size = {{font_size | default(0) | tojson | safe}}
             App.min_font_size = {{min_font_size | default(12)}}

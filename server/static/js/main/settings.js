@@ -231,3 +231,326 @@ App.register_default_setting = (name, value) => {
     }
   })
 }
+
+App.theme_css_vars = [
+  `background_color`,
+  `accent_color`,
+  `accent_color_text`,
+  `text_color`,
+  `link_color`,
+  `frame_color`,
+  `button_border`,
+  `button_background_color_1`,
+  `button_background_color_2`,
+  `button_background_color_3`,
+  `button_text_color`,
+  `alt_color`,
+  `highlight_color`,
+  `modal_background`,
+  `contrast_background`,
+]
+
+App.apply_theme_colors = (colors) => {
+  if (!colors) {
+    return
+  }
+
+  App.set_css_var(`background_color`, `rgb(${colors.background_color})`)
+  App.set_css_var(`accent_color`, `rgb(${colors.accent_color})`)
+  App.set_css_var(`accent_color_text`, `rgb(${colors.accent_color_text})`)
+  App.set_css_var(`text_color`, `rgb(${colors.text_color})`)
+  App.set_css_var(`link_color`, `rgb(${colors.link_color})`)
+  App.set_css_var(`frame_color`, `rgba(${colors.text_color}, 0.5)`)
+  App.set_css_var(`button_border`, `rgba(${colors.text_color}, 0.25)`)
+  App.set_css_var(`button_background_color_1`, `rgb(${colors.button_background_color_1})`)
+  App.set_css_var(`button_background_color_2`, `rgb(${colors.button_background_color_2})`)
+  App.set_css_var(`button_background_color_3`, `rgb(${colors.button_background_color_3})`)
+  App.set_css_var(`button_text_color`, `rgb(${colors.button_text_color})`)
+  App.set_css_var(`alt_color`, `rgb(${colors.alt_color})`)
+  App.set_css_var(`highlight_color`, `rgba(${colors.text_color}, 0.2)`)
+  App.set_css_var(`modal_background`, `rgba(${colors.background_color}, 0.8)`)
+  App.set_css_var(`contrast_background`, `rgba(${colors.text_color}, 0.1)`)
+}
+
+App.themes_demo = async (args = {}) => {
+  if (App.themes_demo_running) {
+    App.print_error(`Themes demo is already running`)
+    return
+  }
+
+  if (typeof args === `number`) {
+    args = {delay: args}
+  }
+
+  let def_args = {
+    delay: 5,
+    step_delay: 250,
+    save: `zip`,
+    filename: `themes_demo.zip`,
+  }
+
+  App.fill_def_args(def_args, args)
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    App.print_error(`Screen capture requires Chrome on localhost or HTTPS`)
+    return
+  }
+
+  let themes = (App.themes || []).filter(t => App.theme_colors && App.theme_colors[t[0]])
+
+  if (!themes.length) {
+    App.print_error(`No themes available to capture`)
+    return
+  }
+
+  function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms))
+  }
+
+  function next_frame() {
+    return new Promise(resolve => requestAnimationFrame(() => resolve()))
+  }
+
+  function wait_video_frame(video, timeout_ms) {
+    if (typeof video.requestVideoFrameCallback !== `function`) {
+      return sleep(timeout_ms)
+    }
+
+    return new Promise((resolve) => {
+      let done = false
+
+      let timer = setTimeout(() => {
+        if (!done) {
+          done = true
+          resolve()
+        }
+      }, timeout_ms)
+
+      video.requestVideoFrameCallback(() => {
+        if (!done) {
+          done = true
+          clearTimeout(timer)
+          resolve()
+        }
+      })
+    })
+  }
+
+  function download_blob(blob, filename) {
+    let url = URL.createObjectURL(blob)
+    let a = DOM.create(`a`)
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+
+    setTimeout(() => {
+      URL.revokeObjectURL(url)
+    }, 5000)
+  }
+
+  let root_style = document.documentElement.style
+  let saved_vars = {}
+
+  for (let name of App.theme_css_vars) {
+    saved_vars[name] = root_style.getPropertyValue(`--${name}`)
+  }
+
+  let stream
+
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: {
+        displaySurface: `browser`,
+        cursor: `never`,
+      },
+      audio: false,
+      preferCurrentTab: true,
+      selfBrowserSurface: `include`,
+      surfaceSwitching: `exclude`,
+    })
+  }
+  catch (err) {
+    App.print_info(`Themes demo cancelled`)
+    return
+  }
+
+  App.themes_demo_running = true
+  let track = stream.getVideoTracks()[0]
+  let stopped = false
+
+  if (track) {
+    track.addEventListener(`ended`, () => {
+      stopped = true
+    })
+  }
+
+  let video = DOM.create(`video`)
+  video.muted = true
+  video.playsInline = true
+  video.srcObject = stream
+
+  let style_el
+  let captures = []
+
+  try {
+    if (video.readyState < 2) {
+      await new Promise((resolve) => {
+        video.onloadedmetadata = resolve
+      })
+    }
+
+    await video.play()
+
+    let delay_sec = Math.max(0, Number(args.delay) || 0)
+    let delay_ms = Math.round(delay_sec * 1000)
+    let step_delay = Math.max(50, Number(args.step_delay) || 250)
+
+    if (delay_ms > 0) {
+      App.print_info(`Themes demo: close the console now! Starting in ${delay_sec}s...`)
+      let end_time = Date.now() + delay_ms
+
+      while (Date.now() < end_time) {
+        if (stopped || (track && (track.readyState !== `live`))) {
+          break
+        }
+
+        await sleep(Math.min(100, end_time - Date.now()))
+      }
+    }
+
+    style_el = DOM.create(`style`)
+    style_el.id = `themes_demo_no_transition`
+    style_el.textContent = `*, *::before, *::after { transition: none !important; }`
+    document.head.appendChild(style_el)
+
+    let canvas = DOM.create(`canvas`)
+    let ctx = canvas.getContext(`2d`)
+
+    for (let theme of themes) {
+      if (stopped || (track && (track.readyState !== `live`))) {
+        App.print_info(`Themes demo stopped early`)
+        break
+      }
+
+      let key = theme[0]
+      App.apply_theme_colors(App.theme_colors[key])
+
+      await next_frame()
+      await next_frame()
+      await sleep(step_delay)
+      await wait_video_frame(video, 200)
+
+      if ((video.videoWidth === 0) || (video.videoHeight === 0)) {
+        continue
+      }
+
+      if ((canvas.width !== video.videoWidth) || (canvas.height !== video.videoHeight)) {
+        canvas.width = video.videoWidth
+        canvas.height = video.videoHeight
+      }
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+
+      let blob = await new Promise((resolve) => {
+        canvas.toBlob(resolve, `image/png`)
+      })
+
+      if (blob) {
+        captures.push({
+          key,
+          filename: `${key}.png`,
+          blob,
+        })
+
+        App.print_info(`Captured ${captures.length}/${themes.length}: ${key}.png`)
+      }
+    }
+  }
+  finally {
+    for (let t of stream.getTracks()) {
+      t.stop()
+    }
+
+    video.srcObject = null
+
+    if (style_el) {
+      style_el.remove()
+    }
+
+    for (let name of App.theme_css_vars) {
+      if (saved_vars[name]) {
+        root_style.setProperty(`--${name}`, saved_vars[name])
+      }
+      else {
+        root_style.removeProperty(`--${name}`)
+      }
+    }
+
+    App.themes_demo_running = false
+  }
+
+  if (!captures.length) {
+    App.print_error(`No screenshots were captured`)
+    return
+  }
+
+  async function save_zip() {
+    zip.configure({
+      useWebWorkers: false,
+    })
+
+    let writer = new zip.ZipWriter(new zip.BlobWriter(`application/zip`))
+
+    for (let item of captures) {
+      await writer.add(item.filename, new zip.BlobReader(item.blob), {level: 0})
+    }
+
+    let zip_blob = await writer.close()
+    download_blob(zip_blob, args.filename)
+    App.popmsg(`Saved ${captures.length} theme screenshots to ${args.filename}`)
+  }
+
+  if (args.save === `files`) {
+    for (let item of captures) {
+      download_blob(item.blob, item.filename)
+      await sleep(200)
+    }
+
+    App.popmsg(`Downloaded ${captures.length} theme screenshots`)
+  }
+  else if ((args.save === `folder`) && (typeof window.showDirectoryPicker === `function`)) {
+    App.confirmbox({
+      message: `Captured ${captures.length} themes. Choose a folder to save the PNG files`,
+      yes: `Choose Folder`,
+      no: `Save as Zip`,
+      callback_yes: async () => {
+        try {
+          let dir = await window.showDirectoryPicker({mode: `readwrite`})
+
+          for (let item of captures) {
+            let handle = await dir.getFileHandle(item.filename, {create: true})
+            let writable = await handle.createWritable()
+            await writable.write(item.blob)
+            await writable.close()
+          }
+
+          App.popmsg(`Saved ${captures.length} PNG files to "${dir.name}"`)
+        }
+        catch (err) {
+          if (err && (err.name !== `AbortError`)) {
+            App.print_error(err)
+            await save_zip()
+          }
+        }
+      },
+      callback_no: async () => {
+        await save_zip()
+      },
+    })
+  }
+  else {
+    await save_zip()
+  }
+}

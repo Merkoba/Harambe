@@ -413,6 +413,10 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         for key, theme in config.themes.items()
     ]
 
+    theme_colors = {
+        key: theme.get("colors", {}) for key, theme in config.themes.items()
+    }
+
     font_family = get_cookie("font_family", config.font_family)
     font_size = get_cookie("font_size", config.font_size).strip()
 
@@ -448,6 +452,7 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         "icons": config.icons,
         "media_icons": config.media_icons,
         "themes": themes,
+        "theme_colors": theme_colors,
         "theme": config.theme,
         "max_title_length": config.max_title_length,
         "max_name_length": config.max_user_name_length,
@@ -1256,7 +1261,6 @@ def welcome() -> Any:
 
     has_theme_cookie = "theme" in request.cookies
     theme_items: list[dict[str, Any]] = []
-    theme_colors: dict[str, dict[str, str]] = {}
 
     for key, data in config.themes.items():
         colors = data.get("colors", {})
@@ -1274,8 +1278,6 @@ def welcome() -> Any:
             }
         )
 
-        theme_colors[key] = colors
-
     dark_count = sum(1 for item in theme_items if item["tone"] == "dark")
     light_count = len(theme_items) - dark_count
     display_name = (user.name or "").strip() or user.username
@@ -1291,7 +1293,6 @@ def welcome() -> Any:
             current_theme=current_theme,
             has_theme_cookie=has_theme_cookie,
             theme_items=theme_items,
-            theme_colors=theme_colors,
             dark_count=dark_count,
             light_count=light_count,
             **common_configs(user),

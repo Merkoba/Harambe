@@ -4,7 +4,6 @@
 <title>{% if from_settings %}Themes{% else %}Welcome{% endif %} - {{main_title}}</title>
 <link rel="stylesheet" href="/static/css/welcome.css">
 <script>
-    App.theme_colors = {{theme_colors | tojson | safe}}
     App.welcome_next = {{next_url | tojson | safe}}
     App.welcome_initial_theme = {{current_theme | tojson | safe}}
     App.welcome_had_theme_cookie = {{has_theme_cookie | tojson}}

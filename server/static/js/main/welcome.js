@@ -1,25 +1,3 @@
-App.apply_theme_colors = (colors) => {
-  if (!colors) {
-    return
-  }
-
-  App.set_css_var(`background_color`, `rgb(${colors.background_color})`)
-  App.set_css_var(`accent_color`, `rgb(${colors.accent_color})`)
-  App.set_css_var(`accent_color_text`, `rgb(${colors.accent_color_text})`)
-  App.set_css_var(`text_color`, `rgb(${colors.text_color})`)
-  App.set_css_var(`link_color`, `rgb(${colors.link_color})`)
-  App.set_css_var(`frame_color`, `rgba(${colors.text_color}, 0.5)`)
-  App.set_css_var(`button_border`, `rgba(${colors.text_color}, 0.25)`)
-  App.set_css_var(`button_background_color_1`, `rgb(${colors.button_background_color_1})`)
-  App.set_css_var(`button_background_color_2`, `rgb(${colors.button_background_color_2})`)
-  App.set_css_var(`button_background_color_3`, `rgb(${colors.button_background_color_3})`)
-  App.set_css_var(`button_text_color`, `rgb(${colors.button_text_color})`)
-  App.set_css_var(`alt_color`, `rgb(${colors.alt_color})`)
-  App.set_css_var(`highlight_color`, `rgba(${colors.text_color}, 0.2)`)
-  App.set_css_var(`modal_background`, `rgba(${colors.background_color}, 0.8)`)
-  App.set_css_var(`contrast_background`, `rgba(${colors.text_color}, 0.1)`)
-}
-
 App.init = () => {
   let cards = DOM.els(`.theme_card`)
   let filter_btns = DOM.els(`.filter_pill`)
