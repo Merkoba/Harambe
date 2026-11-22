@@ -110,18 +110,16 @@ a.link:hover,
 }
 
 #image {
-    min-width: 1000px;
+    width: min(max(1000px, var(--img_natural_width)), 90%, calc(var(--max_media_height) * var(--img_ratio)));
     max-width: 90%;
     height: auto;
     max-height: var(--max_media_height);
     cursor: pointer;
-    object-fit: contain;
-    object-position: left;
 }
 
 #image.max {
-    width: var(--max_width);
-    height: var(--max_height);
+    width: min(var(--max_width), calc(var(--max_height) * var(--img_ratio)));
+    height: auto;
     max-width: var(--max_width);
     max-height: var(--max_height);
 }

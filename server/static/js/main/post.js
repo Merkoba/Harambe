@@ -516,8 +516,8 @@ App.toggle_max = (max_on) => {
   if (App.max_on) {
     App.max_og_width = el.style.width
     App.max_og_height = el.style.height
-    App.max_og_max_width = el.style.max_width
-    App.max_og_max_height = el.style.max_height
+    App.max_og_max_width = el.style.maxWidth
+    App.max_og_max_height = el.style.maxHeight
 
     el.style.width = ``
     el.style.height = ``
@@ -600,6 +600,11 @@ App.on_image_load = () => {
     let h = img.naturalHeight
     DOM.el(`#resolution`).textContent = `${w} x ${h}`
     DOM.show(`#resolution_container`)
+
+    if (w && h) {
+      img.style.setProperty(`--img_ratio`, w / h)
+      img.style.setProperty(`--img_natural_width`, `${w}px`)
+    }
   }
 }
 
@@ -707,6 +712,10 @@ App.start_embed = () => {
   let image = DOM.el(`#image`)
 
   if (image) {
+    if (image.complete && image.naturalWidth) {
+      App.on_image_load()
+    }
+
     DOM.ev(image, `click`, () => {
       App.show_modal_image()
     })
