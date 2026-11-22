@@ -1896,7 +1896,6 @@ def get_post_count(user_id: int | None = None, oconn: Connection | None = None) 
             conn.close()
 
 
-
 def delete_reaction(reaction_id: int) -> None:
     connection = get_conn()
     conn, c = connection.tuple()
