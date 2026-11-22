@@ -459,7 +459,7 @@ def upload() -> Any:
 
         # SECURITY: These were only used to hide the upload form in the UI,
         # the POST itself was never blocked.
-        if (not config.web_uploads_enabled) or (not user.poster):
+        if (not config.web_upload_enabled) or (not user.poster):
             return over()
 
         # SECURITY: Reject oversized bodies before the form is parsed. Before,
@@ -506,7 +506,7 @@ def upload() -> Any:
         poster = user.poster
 
     banner = utils.get_banner()
-    upload_enabled = config.web_uploads_enabled and poster
+    upload_enabled = config.web_upload_enabled and poster
     show_privacy_select = config.show_privacy_select and (user and user.lister)
 
     default_privacy = (

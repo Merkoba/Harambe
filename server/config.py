@@ -181,7 +181,7 @@ class Config:
         self.allow_titles: bool = True
 
         # Enable uploads through the web interface
-        self.web_uploads_enabled: bool = True
+        self.web_upload_enabled: bool = True
 
         # Enable uploads through the API
         self.api_upload_enabled: bool = True
