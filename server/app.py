@@ -414,11 +414,15 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
     ]
 
     font_family = get_cookie("font_family", config.font_family)
-    font_size = get_cookie("font_size", config.font_size)
+    font_size = get_cookie("font_size", config.font_size).strip()
 
-    if not font_size.isdigit():
-        font_size = re.sub(r"[^\d]", "", font_size)
+    try:
+        font_size_num = int(font_size)
+    except ValueError:
+        digits = re.sub(r"[^\d]", "", font_size)
+        font_size_num = int(digits) if digits else int(config.font_size)
 
+    font_size = str(max(font_size_num, config.min_font_size))
     favicon = utils.get_favicon()
 
     return {

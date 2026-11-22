@@ -591,6 +591,9 @@ class Config:
         # Maximum contact form submissions allowed per IP per hour
         self.contact_rate_limit_hour: int = 5
 
+        # Minimum font size in pixels
+        self.min_font_size = 14
+
     # --- Methods ---
 
     def get_max_storage(self) -> int:

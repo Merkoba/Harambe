@@ -55,10 +55,21 @@ App.show_settings = () => {
     })
 
     let font_size = DOM.el(`#settings_font_size`)
-    font_size.value = App.get_cookie(`font_size`) || App.font_size
+    font_size.value = App.sanitize_font_size(App.get_cookie(`font_size`) || App.font_size)
+
+    function save_font_size() {
+      font_size.value = App.sanitize_font_size(font_size.value)
+      App.set_cookie(`font_size`, font_size.value)
+    }
 
     DOM.ev(font_size, `blur`, () => {
-      App.set_cookie(`font_size`, font_size.value)
+      save_font_size()
+    })
+
+    DOM.ev(font_size, `keydown`, (e) => {
+      if (e.key === `Enter`) {
+        save_font_size()
+      }
     })
 
     let fs_cycles = [
@@ -104,6 +115,7 @@ App.show_settings = () => {
     })
 
     DOM.ev(`#settings_apply`, `click`, () => {
+      save_font_size()
       App.reload()
     })
 
@@ -200,6 +212,22 @@ App.set_theme = (value) => {
   if (select && (select.value !== value)) {
     select.value = value
   }
+}
+
+App.min_font_size = 14
+
+App.sanitize_font_size = (value) => {
+  let num = parseInt(String(value).trim(), 10)
+
+  if (isNaN(num)) {
+    num = parseInt(App.font_size, 10) || 18
+  }
+
+  if (num < App.min_font_size) {
+    num = App.min_font_size
+  }
+
+  return String(num)
 }
 
 App.register_default_setting = (name, value) => {
