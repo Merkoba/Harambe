@@ -666,9 +666,7 @@ def update_user_last_date(user_id: int) -> None:
     conn.close()
 
 
-def get_random_post(
-    ignore_ids: list[int], user_id: int | None = None
-) -> Post | None:
+def get_random_post(ignore_ids: list[int], user_id: int | None = None) -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
     ignore = ignore_ids or [-1]
@@ -1268,9 +1266,7 @@ def get_latest_post_by_ext(
     return None
 
 
-def get_latest_post_by_mtype(
-    mtype: str, user_id: int | None = None
-) -> Post | None:
+def get_latest_post_by_mtype(mtype: str, user_id: int | None = None) -> Post | None:
     connection = get_conn()
     conn, c = connection.tuple()
 

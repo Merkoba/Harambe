@@ -552,9 +552,7 @@ def get_next_post_by_type(
     return None
 
 
-def get_random_post(
-    used_ids: list[int], user_id: int | None = None
-) -> Post | None:
+def get_random_post(used_ids: list[int], user_id: int | None = None) -> Post | None:
     db_post = database.get_random_post(used_ids, user_id=user_id)
 
     if db_post:
@@ -874,9 +872,7 @@ def get_latest_post(user_id: int | None = None) -> Post | None:
     return None
 
 
-def get_latest_post_by_type(
-    post_type: str, user_id: int | None = None
-) -> Post | None:
+def get_latest_post_by_type(post_type: str, user_id: int | None = None) -> Post | None:
     func = getattr(database, f"get_latest_{post_type}_post")
     db_post = func(user_id=user_id)
 
