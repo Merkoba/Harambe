@@ -75,7 +75,7 @@ See more screenshots [here](docs/main.md).
 
 Do not use `flask run --debug` in production — use `gunicorn` (which runs Flask with `debug = False` by default, as long as `FLASK_DEBUG` is not set in the environment).
 
-1. **Configure `server/config.toml`** with production security settings (all three are startup-only and require a restart to take effect):
+1. **Configure `server/config.toml`** with production settings (all four are startup-only and require a restart to take effect):
 
    Generate a random secret key:
 
@@ -89,11 +89,13 @@ Do not use `flask run --debug` in production — use `gunicorn` (which runs Flas
    app_key = "your-generated-secret-key"
    proxy_count = 1
    secure_cookies = true
+   use_x_sendfile = true  # optional: enable only when using Apache mod_xsendfile below
    ```
 
    - `app_key`: Signing key for session cookies (changing it logs existing users out once).
    - `proxy_count`: Number of reverse proxies in front of Harambe (`1` for Apache/Nginx, `2` for Cloudflare + Apache/Nginx, `0` if exposed directly with no proxy).
    - `secure_cookies`: Set `true` when serving over HTTPS (`false` for plain HTTP).
+   - `use_x_sendfile`: Set `true` when Apache `mod_xsendfile` is configured so Apache streams `/file/*`, `/sample/*`, and info pages directly instead of tying up Gunicorn workers. Keep `false` if not using `mod_xsendfile` (including local dev or Nginx).
 
 2. **Create a `systemd` service** (e.g., `/etc/systemd/system/harambe.service`) using `gunicorn`:
 
@@ -115,22 +117,75 @@ Do not use `flask run --debug` in production — use `gunicorn` (which runs Flas
 
    > If running multiple instances on the same host, give each service its own `WorkingDirectory` / `config.toml` and bind port (e.g., `127.0.0.1:4040`, `127.0.0.1:4041`).
 
-3. **Configure your reverse proxy** to forward the client IP and protocol:
+3. **Configure your reverse proxy** to forward the client IP/protocol and offload static/media files:
 
-   Example **Apache** configuration (requires `mod_proxy`, `mod_proxy_http`, and `mod_headers`, e.g. `sudo a2enmod proxy proxy_http headers`):
+   #### Apache
+
+   Install `mod_xsendfile` and enable the required Apache modules:
+
+   ```bash
+   # Debian / Ubuntu (on Fedora/RHEL/Arch install the matching mod_xsendfile package)
+   sudo apt install libapache2-mod-xsendfile
+   sudo a2enmod ssl proxy proxy_http headers expires xsendfile
+   ```
+
+   Example **Apache** `<VirtualHost>` configuration (serves `/static` directly and hands off `/file`, `/sample`, `/terms`, `/privacy`, and `/robots.txt` via `X-Sendfile`):
 
    ```apache
-   ProxyPreserveHost On
-   RequestHeader set X-Forwarded-Proto "https"
-   ProxyPass / http://127.0.0.1:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
-   ProxyPassReverse / http://127.0.0.1:4040/
-   LimitRequestBody 522144000
+   <VirtualHost *:443>
+       ServerName example.com
+       SSLEngine on
+       SSLCertificateFile /path/to/cert.crt
+       SSLCertificateKeyFile /path/to/cert.key
+
+       # 1. Serve /static directly from Apache (never hits Gunicorn)
+       ProxyPass /static !
+       Alias /static /home/someuser/harambe/server/static
+       <Directory /home/someuser/harambe/server/static>
+           Require all granted
+           Options -Indexes
+           <IfModule mod_headers.c>
+               Header set Cache-Control "public, max-age=86400"
+           </IfModule>
+       </Directory>
+
+       # 2. Let Flask hand off /file, /sample, /terms, /privacy, /robots.txt to Apache
+       # Requires `use_x_sendfile = true` in server/config.toml
+       XSendFile on
+       XSendFilePath /home/someuser/harambe_files/files
+       XSendFilePath /home/someuser/harambe_files/samples
+       XSendFilePath /home/someuser/harambe/server/static
+
+       # 3. Proxy everything else to Gunicorn
+       ProxyPreserveHost On
+       RequestHeader set X-Forwarded-Proto "https"
+       ProxyPass / http://127.0.0.1:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
+       ProxyPassReverse / http://127.0.0.1:4040/
+
+       ErrorLog ${APACHE_LOG_DIR}/error.log
+       CustomLog ${APACHE_LOG_DIR}/access.log combined
+       LimitRequestBody 522144000
+   </VirtualHost>
    ```
+
+   > **Notes for Apache:**
+   > - `ProxyPass /static !` must come **before** `ProxyPass /`.
+   > - `XSendFilePath` must match the real (symlink-resolved) `files_dir`, `samples_dir`, and `server/static` paths.
+   > - Apache's user (`www-data`) needs traverse (`+x`) permission on parent directories (e.g., `/home/someuser`, which often defaults to `700`/`750`) and read access to the static/files/samples folders.
+   > - Validate your vhost syntax before reloading with `sudo apache2ctl configtest`.
+
+   #### Nginx
 
    Example **Nginx** configuration:
 
    ```nginx
    client_max_body_size 500M;
+
+   location /static/ {
+       alias /home/someuser/harambe/server/static/;
+       expires 1d;
+       add_header Cache-Control "public, max-age=86400";
+   }
 
    location / {
        proxy_pass http://127.0.0.1:4040;
@@ -146,7 +201,7 @@ Do not use `flask run --debug` in production — use `gunicorn` (which runs Flas
    ```bash
    sudo systemctl daemon-reload
    sudo systemctl enable --now harambe   # or: sudo systemctl restart harambe
-   sudo systemctl reload apache2         # or: sudo systemctl reload nginx
+   sudo apache2ctl configtest && sudo systemctl reload apache2   # or: sudo systemctl reload nginx
    ```
 
 5. **Verify production mode:**
@@ -158,10 +213,10 @@ Do not use `flask run --debug` in production — use `gunicorn` (which runs Flas
 
    # Confirm Flask debug is False and production settings are loaded
    cd /home/someuser/harambe/server
-   venv/bin/python -c "import app; print('debug:', app.app.debug, 'secure:', app.app.config['SESSION_COOKIE_SECURE'], 'proxy_count:', app.config.proxy_count)"
+   venv/bin/python -c "import app; print('debug:', app.app.debug, 'secure:', app.app.config['SESSION_COOKIE_SECURE'], 'x_sendfile:', app.app.config['USE_X_SENDFILE'], 'proxy_count:', app.config.proxy_count)"
    ```
 
-   Expected output: `debug: False secure: True proxy_count: 1`.
+   Expected output: `debug: False secure: True x_sendfile: True proxy_count: 1`.
 
 ---
 
@@ -185,6 +240,7 @@ A few startup-only settings require a server restart to take effect:
 - `app_key` (if left unset or `"fixthis"`, a random secret key is automatically generated and saved to `server/.secret_key`)
 - `secure_cookies` (send session cookies only over HTTPS)
 - `proxy_count` (number of reverse proxies in front of the app for `X-Forwarded-*` headers)
+- `use_x_sendfile` (delegate file streaming to Apache `mod_xsendfile`)
 - `redis_port`
 - `session_days`
 - `file_path`
@@ -330,9 +386,9 @@ target = "_blank"
 `icon` and `target` are optional (`target = "_blank"` opens in a new tab).
 
 ### Static Assets & Pages
-- `server/static/info/` contains the built-in default/demo pages (`about.html`, `memorial.html`, `terms.html`, and `privacy.html`). Avoid editing these directly if you want clean git pulls.
+- `server/static/info/` contains the built-in default/demo pages (`about.html`, `memorial.html`, `terms.html`, `privacy.html`, and `robots.txt`). Avoid editing these directly if you want clean git pulls.
 - `server/static/pages/` is where you should host your own custom HTML pages and link to them from `[[links]]`.
-- The `/terms` and `/privacy` routes (linked from the upload page and default `links`) serve `server/static/info/terms.html` and `server/static/info/privacy.html` by default, and will automatically serve `server/static/pages/terms.html` or `server/static/pages/privacy.html` instead if you place custom overrides there.
+- The `/terms`, `/privacy`, and `/robots.txt` routes serve `server/static/info/terms.html`, `server/static/info/privacy.html`, and `server/static/info/robots.txt` by default, and will automatically serve overrides from `server/static/pages/` if you place them there.
 - Keep the `.gitkeep` files inside `server/static/assets/` and `server/static/pages/` intact.
 
 ---

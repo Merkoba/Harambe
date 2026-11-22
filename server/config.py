@@ -82,6 +82,11 @@ class Config:
         # see the real client IP instead of 127.0.0.1. Startup-only setting.
         self.proxy_count: int = 0
 
+        # Let Apache (mod_xsendfile) serve files via the X-Sendfile header instead
+        # of streaming them through Python/Gunicorn. Only enable when Apache has
+        # `XSendFile on` and matching `XSendFilePath` entries. Startup-only setting.
+        self.use_x_sendfile: bool = False
+
         # The location to save the files
         # It can be outside the project folder
         self.files_dir: str = "files"

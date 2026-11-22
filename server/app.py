@@ -128,6 +128,7 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=config.session_days)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = bool(config.secure_cookies)
+app.config["USE_X_SENDFILE"] = bool(config.use_x_sendfile)
 
 # SECURITY: Flask only auto-escapes .html/.htm/.xml/.svg templates.
 # All templates here are .jinja, so {{post.title}}, {{item.description}}, etc.
@@ -904,7 +905,11 @@ def get_file(name: str, original: str | None = None) -> Any:
     rootdir = utils.files_dir()
 
     return harden_file_response(
-        send_file(rootdir / full_name, download_name=original, max_age=config.max_age)
+        send_file(
+            (rootdir / full_name).resolve(),
+            download_name=original,
+            max_age=config.max_age,
+        )
     )
 
 
@@ -924,7 +929,10 @@ def get_sample(name: str) -> Any:
         return over()
 
     rootdir = utils.samples_dir()
-    return harden_file_response(send_file(rootdir / file, max_age=config.max_age))
+
+    return harden_file_response(
+        send_file((rootdir / file).resolve(), max_age=config.max_age)
+    )
 
 
 @app.route("/get_sample", methods=["POST"])
