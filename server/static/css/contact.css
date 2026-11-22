@@ -38,6 +38,42 @@ body, html {
     opacity: 0.8;
 }
 
+#contact_email {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font-size: 0.85rem;
+    margin-top: 0.2rem;
+}
+
+#contact_email_link {
+    color: var(--link_color);
+    text-decoration: none;
+    word-break: break-all;
+}
+
+#contact_email_link:hover {
+    text-decoration: underline;
+}
+
+#copy_email_btn {
+    font-family: inherit;
+    font-size: 0.78rem;
+    padding: 0.1rem 0.45rem;
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    border: 1px solid var(--frame_color);
+    cursor: pointer;
+}
+
+#copy_email_btn:hover {
+    filter: brightness(0.95);
+    border-color: var(--button_border);
+}
+
 #message {
     background-color: var(--contrast_background);
     border: 1px solid var(--frame_color);

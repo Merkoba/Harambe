@@ -11,6 +11,13 @@
     <div id="header">
         <div id="title">Contact</div>
         <div id="subtitle">Send a message or abuse report to the site admins.</div>
+        {% if contact_email %}
+        <div id="contact_email">
+            <span>Or email directly:</span>
+            <a id="contact_email_link" href="mailto:{{contact_email}}">{{contact_email}}</a>
+            <button type="button" id="copy_email_btn" data-email="{{contact_email}}" title="Copy email address">Copy</button>
+        </div>
+        {% endif %}
     </div>
 
     {% if message %}

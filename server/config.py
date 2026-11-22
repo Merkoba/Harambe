@@ -585,6 +585,9 @@ class Config:
         # Enable the public contact form (/contact)
         self.contact_enabled: bool = True
 
+        # Optional contact email address shown on the contact form
+        self.contact_email: str = ""
+
         # Maximum number of messages kept in the admin inbox (0 for unlimited)
         self.inbox_max_messages: int = 10_000
 

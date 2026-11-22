@@ -5,6 +5,7 @@ App.init = () => {
   let solution = DOM.el(`#solution`)
   let counter = DOM.el(`#body_count`)
   let submit_btn = DOM.el(`#submit_btn`)
+  let copy_email_btn = DOM.el(`#copy_email_btn`)
 
   function update_counter() {
     if (!body || !counter) {
@@ -13,6 +14,42 @@ App.init = () => {
 
     let max = counter.dataset.max || `0`
     counter.textContent = `${body.value.length} / ${max}`
+  }
+
+  if (copy_email_btn) {
+    let copy_timer = null
+
+    DOM.ev(copy_email_btn, `click`, () => {
+      let email = copy_email_btn.dataset.email || ``
+
+      if (!email) {
+        return
+      }
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(email).then(() => {
+          copy_email_btn.textContent = `Copied`
+
+          if (copy_timer) {
+            clearTimeout(copy_timer)
+          }
+
+          copy_timer = setTimeout(() => {
+            copy_email_btn.textContent = `Copy`
+            copy_timer = null
+          }, 1500)
+        }).catch(() => {
+          App.popmsg(`Could not copy email address`)
+        })
+      }
+      else {
+        let email_link = DOM.el(`#contact_email_link`)
+
+        if (email_link) {
+          App.select_all(email_link)
+        }
+      }
+    })
   }
 
   if (body) {

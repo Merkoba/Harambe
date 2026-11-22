@@ -1777,6 +1777,12 @@ def contact() -> Any:
 
     captcha, captcha_key = make_captcha("contact")
 
+    contact_email = (
+        config.contact_email.strip()
+        if isinstance(config.contact_email, str)
+        else ""
+    )
+
     return render_template(
         "contact.jinja",
         mode="contact",
@@ -1784,6 +1790,7 @@ def contact() -> Any:
         subject=subject,
         contact_info=contact_info,
         body=body,
+        contact_email=contact_email,
         captcha=captcha,
         captcha_key=captcha_key,
         max_subject_length=config.contact_max_subject_length,
