@@ -108,35 +108,65 @@ Do not use `flask run --debug` in production — use `gunicorn` (which runs Flas
    User=someuser
    Group=www-data
    WorkingDirectory=/home/someuser/harambe/server
-   ExecStart=/home/someuser/harambe/server/venv/bin/python -m gunicorn -w 4 "app:app" --bind 127.0.0.1:4040 --timeout 600 --keep-alive 5 --error-logfile /home/someuser/error_harambe.log
+   ExecStart=/home/someuser/harambe/server/venv/bin/python -m gunicorn -w 4 --threads 4 "app:app" --bind 127.0.0.1:4040 --timeout 600 --keep-alive 5 --error-logfile /home/someuser/error_harambe.log
    TimeoutStopSec=3
 
    [Install]
    WantedBy=multi-user.target
    ```
 
-   > If running multiple instances on the same host, give each service its own `WorkingDirectory` / `config.toml` and bind port (e.g., `127.0.0.1:4040`, `127.0.0.1:4041`).
+   > - Do not add `--preload` to Gunicorn (the `config.toml` file watcher thread is started at import time and will not survive `fork()`).
+   > - If running multiple instances on the same host, give each service its own `WorkingDirectory` / `config.toml` and bind port (e.g., `127.0.0.1:4040`, `127.0.0.1:4041`).
 
-3. **Configure your reverse proxy** to forward the client IP/protocol and offload static/media files:
+3. **Configure Redis** (`/etc/redis/redis.conf`) with a memory cap so bot traffic cannot grow cache memory unbounded while preserving buffered view counters:
+
+   ```conf
+   maxmemory 256mb
+   maxmemory-policy volatile-lru
+   ```
+
+   *(Use `volatile-lru`, not `allkeys-lru`, so keys without a TTL—such as pending post view counts and the cache epoch—are never evicted before flushing to SQLite.)*
+
+4. **Configure your reverse proxy** to forward the client IP/protocol and offload static/media files:
 
    #### Apache
 
-   Install `mod_xsendfile` and enable the required Apache modules:
+   Install `mod_xsendfile` and enable the required Apache modules (`deflate` for gzip compression and `http2` for multiplexing static assets):
 
    ```bash
    # Debian / Ubuntu (on Fedora/RHEL/Arch install the matching mod_xsendfile package)
    sudo apt install libapache2-mod-xsendfile
-   sudo a2enmod ssl proxy proxy_http headers expires xsendfile
+   sudo a2enmod ssl proxy proxy_http headers expires deflate xsendfile http2
    ```
 
-   Example **Apache** `<VirtualHost>` configuration (serves `/static` directly and hands off `/file`, `/sample`, `/terms`, `/privacy`, and `/robots.txt` via `X-Sendfile`):
+   > **Note on HTTP/2 and `mpm_prefork`:** `mod_http2` requires `mpm_event` (or `mpm_worker`) and will not activate under `mpm_prefork`. Check with `sudo apache2ctl -M | grep mpm`. If you are on `mpm_prefork` because of `mod_php`:
+   >
+   > ```bash
+   > # Only if you host PHP sites on the same Apache server (replace 8.x with your PHP version):
+   > sudo apt install php-fpm
+   > sudo a2enmod proxy_fcgi setenvif
+   > sudo a2enconf php8.*-fpm
+   >
+   > # Switch from mod_php + mpm_prefork to mpm_event + http2:
+   > sudo a2dismod php8.* mpm_prefork
+   > sudo a2enmod mpm_event http2
+   > sudo systemctl restart apache2
+   > ```
+
+   Example **Apache** `<VirtualHost>` configuration (enables HTTP/2 + gzip, serves `/static` directly, and hands off `/file`, `/sample`, `/terms`, `/privacy`, and `/robots.txt` via `X-Sendfile`):
 
    ```apache
    <VirtualHost *:443>
        ServerName example.com
+       Protocols h2 http/1.1
        SSLEngine on
        SSLCertificateFile /path/to/cert.crt
        SSLCertificateKeyFile /path/to/cert.key
+
+       # Compress HTML, CSS, JS, and JSON responses
+       <IfModule mod_deflate.c>
+           AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json
+       </IfModule>
 
        # 1. Serve /static directly from Apache (never hits Gunicorn)
        ProxyPass /static !
@@ -157,9 +187,10 @@ Do not use `flask run --debug` in production — use `gunicorn` (which runs Flas
        XSendFilePath /home/someuser/harambe/server/static
 
        # 3. Proxy everything else to Gunicorn
+       # Keep `ttl` strictly lower than Gunicorn's `--keep-alive` (5s) to avoid stale-socket retries
        ProxyPreserveHost On
        RequestHeader set X-Forwarded-Proto "https"
-       ProxyPass / http://127.0.0.1:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
+       ProxyPass / http://127.0.0.1:4040/ timeout=600 ttl=4 keepalive=On retry=0 acquire=3000
        ProxyPassReverse / http://127.0.0.1:4040/
 
        ErrorLog ${APACHE_LOG_DIR}/error.log
@@ -196,15 +227,15 @@ Do not use `flask run --debug` in production — use `gunicorn` (which runs Flas
    }
    ```
 
-4. **Start or restart the services:**
+5. **Start or restart the services:**
 
    ```bash
    sudo systemctl daemon-reload
    sudo systemctl enable --now harambe   # or: sudo systemctl restart harambe
-   sudo apache2ctl configtest && sudo systemctl reload apache2   # or: sudo systemctl reload nginx
+   sudo apache2ctl configtest && sudo systemctl restart apache2   # or: sudo systemctl reload nginx
    ```
 
-5. **Verify production mode:**
+6. **Verify production mode:**
 
    ```bash
    # Confirm Gunicorn (not flask run) is running

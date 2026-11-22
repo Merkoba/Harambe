@@ -1,8 +1,14 @@
 <VirtualHost *:443>
     ServerName metrodagger.com
+    Protocols h2 http/1.1
     SSLEngine on
     SSLCertificateFile /etc/lego/certificates/metrodagger.com.crt
     SSLCertificateKeyFile /etc/lego/certificates/metrodagger.com.key
+
+    # Compress HTML, CSS, JS, and JSON responses
+    <IfModule mod_deflate.c>
+        AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json
+    </IfModule>
 
     # 1. Serve /static directly from Apache (never hits Gunicorn)
     ProxyPass /static !
@@ -24,7 +30,7 @@
     # 3. Proxy everything else to Gunicorn
     ProxyPreserveHost On
     RequestHeader set X-Forwarded-Proto "https"
-    ProxyPass / http://127.0.0.1:4040/ timeout=600 Keepalive=On retry=1 acquire=3000
+    ProxyPass / http://127.0.0.1:4040/ timeout=600 ttl=4 keepalive=On retry=0 acquire=3000
     ProxyPassReverse / http://127.0.0.1:4040/
 
     ErrorLog ${APACHE_LOG_DIR}/error.log
