@@ -45,6 +45,7 @@ class Config:
             self.reference = None
 
         self.path: Path = Path("config.toml")
+        self.version: int = 0
 
         # List of links to show in the index page
         # Dict object: name, url, target (optional)
@@ -626,7 +627,15 @@ class Config:
                 if not attr.startswith("_")
                 and not callable(getattr(self, attr))
                 and attr
-                not in ("links", "reference", "path", "themes", "icons", "media_icons")
+                not in (
+                    "links",
+                    "reference",
+                    "path",
+                    "themes",
+                    "icons",
+                    "media_icons",
+                    "version",
+                )
             ]
 
             # Automatically set values for all config attributes
@@ -646,6 +655,8 @@ class Config:
                 ]
             else:
                 self.links = defvalue("links")
+
+            self.version += 1
 
     def read_themes(self) -> None:
         themes_dir = Path(__file__).parent / "themes"

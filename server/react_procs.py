@@ -186,6 +186,7 @@ def add_reaction(
 
     if reaction:
         database.update_user_last_date(user.id)
+        post_procs.invalidate_post_cache(post_id=post_id)
         return utils.ok(data={"reaction": reaction})
 
     return utils.bad("Reaction failed")
@@ -303,6 +304,7 @@ def delete_reactions(ids: list[int]) -> tuple[str, int]:
     for reaction_id in ids:
         do_delete_reaction(reaction_id)
 
+    utils.bump_cache_epoch()
     return utils.ok("Reaction deleted successfully")
 
 
@@ -327,6 +329,7 @@ def delete_reaction(reaction_id: int, user: User) -> tuple[str, int]:
                 return utils.bad("You can't delete this reaction")
 
     do_delete_reaction(reaction_id)
+    post_procs.invalidate_post_cache(post_id=reaction.post_id)
     return utils.ok("Reaction deleted successfully")
 
 
@@ -339,6 +342,7 @@ def do_delete_reaction(reaction_id: int) -> None:
 
 def delete_all_reactions() -> tuple[str, int]:
     database.delete_all_reactions()
+    utils.bump_cache_epoch()
     return utils.ok("All reactions deleted")
 
 
@@ -373,6 +377,7 @@ def edit_reaction(reaction_id: int, text: str, user: User) -> tuple[str, int]:
             return utils.bad("You can't edit this reaction")
 
     database.edit_reaction(reaction_id, text)
+    post_procs.invalidate_post_cache(post_id=reaction.post_id)
     new_reaction = get_reaction(reaction_id)
 
     if new_reaction:

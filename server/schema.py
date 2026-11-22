@@ -13,6 +13,7 @@ def make_database() -> None:
     tables = ["posts", "users", "reactions", "messages"]
     connection = database.get_conn()
     conn, c = connection.tuple()
+    c.execute("PRAGMA journal_mode = WAL;")
 
     for table in tables:
         c.execute(f"create table if not exists {table} ({database.get_schema(table)})")

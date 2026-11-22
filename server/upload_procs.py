@@ -520,6 +520,7 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
             sample_procs.make_sample(path, files, mtype, zip_archive)
 
     database.update_user_last_date(user.id)
+    post_procs.invalidate_post_cache(name=post_name)
     return return_post(post_name, privacy)
 
 

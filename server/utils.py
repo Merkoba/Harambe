@@ -5,11 +5,13 @@ import re
 import html
 import time
 import json
+import atexit
 import base64
 import hashlib
 import string
 import random
 import secrets
+import threading
 import urllib.parse
 import unicodedata
 import subprocess
@@ -45,6 +47,30 @@ CAPTCHA_KEY_PREFIX = "captcha_"
 CAPTCHA_KEY_RE = re.compile(r"^captcha_[0-9a-f]{32}$")
 URL_CACHE_PREFIX = "url_cache:"
 MAX_CACHED_THUMBNAIL_BYTES = 2 * 1024 * 1024
+VIEW_PENDING_KEY = "post_views:pending"
+VIEW_DATE_KEY = "post_views:dates"
+VIEW_DELAY_PREFIX = "post_views:delay:"
+VIEW_FLUSH_LOCK_KEY = "post_views:flush_lock"
+CACHE_EPOCH_KEY = "app_cache:epoch"
+POST_CACHE_PREFIX = "post_cache:"
+REFRESH_CACHE_PREFIX = "refresh_cache:"
+FILE_CACHE_PREFIX = "file_cache:"
+SAMPLE_CACHE_PREFIX = "sample_cache:"
+
+DRAIN_VIEWS_LUA = """
+local pending = redis.call("HGETALL", KEYS[1])
+local dates = redis.call("HGETALL", KEYS[2])
+if #pending > 0 then
+    redis.call("DEL", KEYS[1], KEYS[2])
+end
+return {pending, dates}
+"""
+
+STATIC_ASSET_CACHE_TTL = 60.0
+BANNER_CACHE: dict[str, Any] = {"ts": 0.0, "items": []}
+FAVICON_CACHE: dict[str, Any] = {"ts": 0.0, "value": "favicon.png"}
+FLUSHER_STATE: dict[str, bool] = {"started": False}
+FLUSHER_LOCK = threading.Lock()
 redis_client = redis.Redis(host="localhost", port=config.redis_port, db=1)
 
 captcha_generator = ImageCaptcha(
@@ -368,19 +394,36 @@ def check_dir(direc: str) -> bool:
 
 
 def get_banner() -> str:
-    custom_path = Path("static/img/custom_banners")
+    now_mono = time.monotonic()
+    items: list[str] = BANNER_CACHE["items"]
+    ts: float = BANNER_CACHE["ts"]
 
-    if custom_path.exists():
-        banners = [f for f in custom_path.glob("*") if not f.name.startswith(".")]
+    if (not items) or ((now_mono - ts) > STATIC_ASSET_CACHE_TTL):
+        fresh: list[str] = []
+        custom_path = Path("static/img/custom_banners")
 
-        if banners:
-            return f"custom_banners/{random.choice(banners).name}"
+        if custom_path.exists():
+            fresh = [
+                f"custom_banners/{f.name}"
+                for f in custom_path.glob("*")
+                if not f.name.startswith(".")
+            ]
 
-    banners = [
-        f for f in Path("static/img/banners").glob("*") if not f.name.startswith(".")
-    ]
+        if not fresh:
+            fresh = [
+                f"banners/{f.name}"
+                for f in Path("static/img/banners").glob("*")
+                if not f.name.startswith(".")
+            ]
 
-    return f"banners/{random.choice(banners).name}"
+        BANNER_CACHE["items"] = fresh
+        BANNER_CACHE["ts"] = now_mono
+        items = fresh
+
+    if not items:
+        return ""
+
+    return random.choice(items)
 
 
 def clean_filename(name: str) -> str:
@@ -651,6 +694,220 @@ def redis_get(key: str, delete: bool = False) -> Any:
 
 def redis_delete(key: str) -> None:
     redis_client.delete(key)
+
+
+def get_cache_epoch() -> str:
+    try:
+        val = redis_client.get(CACHE_EPOCH_KEY)
+
+        if val is not None:
+            return val.decode("utf-8") if isinstance(val, bytes) else str(val)
+    except Exception as e:
+        error(e)
+
+    return "0"
+
+
+def bump_cache_epoch() -> None:
+    try:
+        redis_client.incr(CACHE_EPOCH_KEY)
+    except Exception as e:
+        error(e)
+
+
+def cache_get_json(key: str) -> Any:
+    try:
+        raw = redis_client.get(key)
+
+        if raw is None:
+            return None
+
+        return json.loads(raw)
+    except Exception as e:
+        error(e)
+        return None
+
+
+def cache_set_json(key: str, value: Any, ttl: int) -> None:
+    if ttl <= 0:
+        return
+
+    try:
+        redis_client.set(key, json.dumps(value), ex=ttl)
+    except Exception as e:
+        error(e)
+
+
+def cache_delete(*keys: str) -> None:
+    clean = [k for k in keys if k]
+
+    if not clean:
+        return
+
+    try:
+        redis_client.delete(*clean)
+    except Exception as e:
+        error(e)
+
+
+def record_post_view(post_id: int) -> bool | None:
+    """Buffer a post view in Redis, respecting config.view_delay.
+
+    Returns True if counted, False if throttled/skipped, or None if Redis failed.
+    """
+    if has_request_context() and (flask_request.method == "HEAD"):
+        return False
+
+    try:
+        delay = max(0, int(config.view_delay))
+
+        if delay > 0:
+            allowed = redis_client.set(
+                f"{VIEW_DELAY_PREFIX}{post_id}", "1", ex=delay, nx=True
+            )
+
+            if not allowed:
+                return False
+
+        pipe = redis_client.pipeline(transaction=False)
+        pipe.hincrby(VIEW_PENDING_KEY, str(post_id), 1)
+        pipe.hset(VIEW_DATE_KEY, str(post_id), str(now()))
+        pipe.execute()
+        return True
+    except Exception as e:
+        error(e)
+        return None
+
+
+def get_pending_views(post_id: int) -> int:
+    try:
+        raw = redis_client.hget(VIEW_PENDING_KEY, str(post_id))
+
+        if raw is None:
+            return 0
+
+        return int(raw)
+    except Exception:
+        return 0
+
+
+def get_pending_views_many(post_ids: list[int]) -> dict[int, int]:
+    if not post_ids:
+        return {}
+
+    try:
+        raw_values = redis_client.hmget(
+            VIEW_PENDING_KEY, [str(pid) for pid in post_ids]
+        )
+
+        result: dict[int, int] = {}
+
+        if isinstance(raw_values, list):
+            for pid, raw in zip(post_ids, raw_values, strict=False):
+                if raw is not None:
+                    val = int(raw)
+
+                    if val > 0:
+                        result[pid] = val
+
+        return result
+    except Exception:
+        return {}
+
+
+def pairs_to_int_dict(raw: Any) -> dict[int, int]:
+    result: dict[int, int] = {}
+
+    if not isinstance(raw, list):
+        return result
+
+    for i in range(0, len(raw) - 1, 2):
+        try:
+            k = int(raw[i])
+            v = int(raw[i + 1])
+            result[k] = v
+        except (TypeError, ValueError):
+            continue
+
+    return result
+
+
+def flush_pending_views(force: bool = False) -> int:
+    """Drain Redis-buffered post views into SQLite in a single batched transaction."""
+    import database
+
+    try:
+        if not force:
+            acquired = redis_client.set(VIEW_FLUSH_LOCK_KEY, "1", ex=25, nx=True)
+
+            if not acquired:
+                return 0
+
+        drained: Any = redis_client.eval(
+            DRAIN_VIEWS_LUA, 2, VIEW_PENDING_KEY, VIEW_DATE_KEY
+        )
+
+        if (not isinstance(drained, list)) or (len(drained) < 2):
+            return 0
+
+        pending_map = pairs_to_int_dict(drained[0])
+
+        if not pending_map:
+            return 0
+
+        dates_map = pairs_to_int_dict(drained[1])
+        ts_now = now()
+
+        increments = {
+            pid: (delta, dates_map.get(pid, ts_now))
+            for pid, delta in pending_map.items()
+            if delta > 0
+        }
+
+        if not increments:
+            return 0
+
+        try:
+            database.increase_post_views_batch(increments)
+        except Exception as db_err:
+            error(db_err)
+
+            # Re-queue drained counts so views are not lost on transient DB errors
+            try:
+                pipe = redis_client.pipeline(transaction=False)
+
+                for pid, (delta, vdate) in increments.items():
+                    pipe.hincrby(VIEW_PENDING_KEY, str(pid), delta)
+                    pipe.hset(VIEW_DATE_KEY, str(pid), str(vdate))
+
+                pipe.execute()
+            except Exception as re_err:
+                error(re_err)
+
+            return 0
+
+        return len(increments)
+    except Exception as e:
+        error(e)
+        return 0
+
+
+def start_view_flusher(interval: float = 30.0) -> None:
+    """Start a background daemon thread that flushes buffered post views to SQLite."""
+    with FLUSHER_LOCK:
+        if FLUSHER_STATE["started"]:
+            return
+
+        FLUSHER_STATE["started"] = True
+
+    def _loop() -> None:
+        while True:
+            time.sleep(interval)
+            flush_pending_views(force=False)
+
+    thread = threading.Thread(target=_loop, name="view-flusher", daemon=True)
+    thread.start()
+    atexit.register(flush_pending_views, True)
 
 
 def url_cache_get(key: str) -> dict[str, Any] | None:
@@ -1148,9 +1405,14 @@ def read_archive(
 
 
 def get_favicon() -> str:
-    custom_path = Path("static/img/custom_favicon.png")
+    now_mono = time.monotonic()
+    ts: float = FAVICON_CACHE["ts"]
 
-    if custom_path.exists():
-        return "custom_favicon.png"
+    if (ts <= 0.0) or ((now_mono - ts) > STATIC_ASSET_CACHE_TTL):
+        custom_path = Path("static/img/custom_favicon.png")
+        FAVICON_CACHE["value"] = (
+            "custom_favicon.png" if custom_path.exists() else "favicon.png"
+        )
+        FAVICON_CACHE["ts"] = now_mono
 
-    return "favicon.png"
+    return str(FAVICON_CACHE["value"])

@@ -3,7 +3,7 @@ from __future__ import annotations
 # Standard
 import os
 import mimetypes
-from dataclasses import dataclass, InitVar
+from dataclasses import dataclass, asdict, InitVar
 from pathlib import Path
 from typing import Any
 
@@ -232,8 +232,24 @@ def get_original_name(original: str, dbpost: DbPost) -> str:
     return full
 
 
+SAMPLE_EXTS = ("jpg", "mp3", "txt", "png", "webp", "gif")
+POST_CACHE_TTL = 120
+POST_MISS_TTL = 30
+REFRESH_CACHE_TTL = 60
+REFRESH_MISS_TTL = 15
+FILE_CACHE_TTL = 300
+FILE_MISS_TTL = 30
+SAMPLE_CACHE_TTL = 300
+SAMPLE_MISS_TTL = 30
+MAX_CACHED_POST_TEXT_BYTES = 256 * 1024
+
+
 def make_post(
-    post: DbPost, now: int, all_data: bool = False, include_ip: bool = False
+    post: DbPost,
+    now: int,
+    all_data: bool = False,
+    include_ip: bool = False,
+    load_text: bool = True,
 ) -> Post:
     name = post.name
     ext = post.ext
@@ -319,7 +335,15 @@ def make_post(
     file_hash = post.file_hash
     text = ""
 
-    if all_data and (not is_doc):
+    if (
+        all_data
+        and load_text
+        and (not is_doc)
+        and (not image_embed)
+        and (not video_embed)
+        and (not audio_embed)
+        and (not flash_embed)
+    ):
         text_file: Path | None = None
 
         if is_text:
@@ -333,7 +357,9 @@ def make_post(
 
         if text_file and text_file.exists():
             max_bytes = config.embed_max_size_text * 1024 * 1024
-            text = text_file.open("r").read(max_bytes)
+
+            with text_file.open("r", encoding="utf-8", errors="replace") as f:
+                text = f.read(max_bytes)
 
     has_url = utils.is_url(text)
     youtube_id = ""
@@ -507,6 +533,7 @@ def get_post(
     full: bool = False,
     increase: bool = False,
     full_reactions: bool = False,
+    load_text: bool = True,
 ) -> Post | None:
     if (not post_id) and (not name):
         return None
@@ -526,9 +553,162 @@ def get_post(
     post = posts[0] if posts else None
 
     if post:
-        return make_post(post, utils.now(), full)
+        return make_post(post, utils.now(), full, load_text=load_text)
 
     return None
+
+
+def post_cache_key(name: str, epoch: str | None = None) -> str:
+    ep = utils.get_cache_epoch() if epoch is None else epoch
+    return f"{utils.POST_CACHE_PREFIX}{ep}:{name}"
+
+
+def refresh_cache_key(post_id: int, epoch: str | None = None) -> str:
+    ep = utils.get_cache_epoch() if epoch is None else epoch
+    return f"{utils.REFRESH_CACHE_PREFIX}{ep}:{post_id}"
+
+
+def file_cache_key(name: str, epoch: str | None = None) -> str:
+    ep = utils.get_cache_epoch() if epoch is None else epoch
+    return f"{utils.FILE_CACHE_PREFIX}{ep}:{name}"
+
+
+def sample_cache_key(name: str, epoch: str | None = None) -> str:
+    ep = utils.get_cache_epoch() if epoch is None else epoch
+    return f"{utils.SAMPLE_CACHE_PREFIX}{ep}:{name}"
+
+
+def invalidate_post_cache(post_id: int | None = None, name: str | None = None) -> None:
+    if post_id and (not name):
+        name = database.get_post_name_by_id(post_id)
+
+    epoch = utils.get_cache_epoch()
+    keys: list[str] = []
+
+    if name:
+        keys.append(post_cache_key(name, epoch))
+        keys.append(file_cache_key(name, epoch))
+        keys.append(sample_cache_key(name, epoch))
+
+    if post_id:
+        keys.append(refresh_cache_key(post_id, epoch))
+
+    if keys:
+        utils.cache_delete(*keys)
+
+
+def post_to_cache_dict(post: Post) -> dict[str, Any]:
+    data = asdict(post)
+    data["reactions"] = [r.to_dict() for r in post.reactions]
+    return data
+
+
+def post_from_cache_dict(data: dict[str, Any], now: int) -> Post | None:
+    try:
+        raw_reactions = data.get("reactions") or []
+        reactions: list[Reaction] = []
+
+        for item in raw_reactions:
+            if not isinstance(item, dict):
+                continue
+
+            r_dict = dict(item)
+            r_dict["ago"] = utils.time_ago(int(r_dict.get("date", 0)), now)
+            reactions.append(Reaction(**r_dict))
+
+        p_dict = dict(data)
+        p_dict["reactions"] = reactions
+        p_dict["ago"] = utils.time_ago(int(p_dict.get("date", 0)), now)
+        return Post(**p_dict)
+    except Exception as e:
+        utils.error(e)
+        return None
+
+
+def get_post_cached(name: str, increase: bool = True) -> Post | None:
+    if not name:
+        return None
+
+    cache_key = post_cache_key(name)
+    cached = utils.cache_get_json(cache_key)
+
+    if isinstance(cached, dict):
+        if cached.get("missing"):
+            return None
+
+        raw_post = cached.get("post")
+
+        if isinstance(raw_post, dict):
+            post = post_from_cache_dict(raw_post, utils.now())
+
+            if post is not None:
+                if increase:
+                    recorded = utils.record_post_view(post.id)
+
+                    if recorded is None:
+                        database.increase_post_views(post.id)
+                        post.views += 1
+
+                cached_pending = int(cached.get("cached_pending", 0))
+                cur_pending = utils.get_pending_views(post.id)
+
+                if cur_pending > cached_pending:
+                    post.views += cur_pending - cached_pending
+
+                return post
+
+    post = get_post(name=name, full=True, increase=increase, full_reactions=True)
+
+    if not post:
+        utils.cache_set_json(cache_key, {"missing": True}, POST_MISS_TTL)
+        return None
+
+    if len(post.text) <= MAX_CACHED_POST_TEXT_BYTES:
+        utils.cache_set_json(
+            cache_key,
+            {
+                "post": post_to_cache_dict(post),
+                "cached_pending": utils.get_pending_views(post.id),
+            },
+            POST_CACHE_TTL,
+        )
+
+    return post
+
+
+def get_file_info(name: str) -> tuple[int, str, str] | None:
+    if not name:
+        return None
+
+    cache_key = file_cache_key(name)
+    cached = utils.cache_get_json(cache_key)
+
+    if isinstance(cached, dict):
+        if cached.get("missing"):
+            return None
+
+        pid = cached.get("id")
+        full = cached.get("full")
+        privacy = cached.get("privacy")
+
+        if isinstance(pid, int) and isinstance(full, str) and isinstance(privacy, str):
+            return pid, full, privacy
+
+    info = database.get_post_file_info(name)
+
+    if not info:
+        utils.cache_set_json(cache_key, {"missing": True}, FILE_MISS_TTL)
+        return None
+
+    pid, full, privacy = info
+
+    utils.cache_set_json(
+        cache_key,
+        {"id": pid, "full": full, "privacy": privacy},
+        FILE_CACHE_TTL,
+    )
+
+    return info
 
 
 def get_next_post(post_id: int, user_id: int | None = None) -> Post | None:
@@ -622,13 +802,23 @@ def do_delete_post(post: Post) -> None:
     file_name = post.full
     try_delete_file(file_name)
     delete_sample(post.name)
+    invalidate_post_cache(post_id=post.id, name=post.name)
 
 
 def delete_sample(name: str) -> None:
-    for file in utils.samples_dir().iterdir():
-        if file.stem == name:
-            try_delete_file(file.name, "sample")
+    if not utils.valid_file_name(name):
+        return
+
+    samples_dir = utils.samples_dir()
+
+    for ext in SAMPLE_EXTS:
+        candidate = samples_dir / f"{name}.{ext}"
+
+        if candidate.is_file():
+            try_delete_file(candidate.name, "sample")
             break
+
+    utils.cache_delete(sample_cache_key(name))
 
 
 # Be extra careful with this function!
@@ -663,6 +853,7 @@ def delete_all_posts() -> tuple[str, int]:
     database.delete_all_posts()
     database.delete_all_reactions()
     delete_all_files()
+    utils.bump_cache_epoch()
     return utils.ok("All posts deleted")
 
 
@@ -761,6 +952,7 @@ def edit_post_title(ids: list[int], title: str, user: User) -> tuple[str, int]:
 
     for post_id in ids:
         database.edit_post_title(post_id, title)
+        invalidate_post_cache(post_id=post_id)
 
     return utils.ok("Title updated", {"title": title})
 
@@ -790,6 +982,7 @@ def edit_post_description(
             return utils.bad("Description can't be empty")
 
         database.edit_post_description(post_id, description)
+        invalidate_post_cache(post_id=post_id, name=post.name)
 
     return utils.ok("Description updated", {"description": description})
 
@@ -835,6 +1028,7 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
 
         old_filename = get_original_name(post.original, post)
         rename_file(old_filename, filename)
+        invalidate_post_cache(post_id=post_id, name=post.name)
 
     return utils.ok(
         "Filename updated", {"original": original, "original_full": filename}
@@ -859,6 +1053,7 @@ def edit_post_privacy(ids: list[int], privacy: str, user: User) -> tuple[str, in
             return utils.bad("Post not found")
 
         database.edit_post_privacy(post.id, privacy)
+        invalidate_post_cache(post_id=post.id, name=post.name)
 
     return utils.ok("Privacy updated")
 
@@ -883,10 +1078,55 @@ def get_latest_post_by_type(post_type: str, user_id: int | None = None) -> Post 
 
 
 def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
-    post = get_post(post_id, full=True, increase=False, full_reactions=True)
+    try:
+        pid = int(post_id)
+    except (TypeError, ValueError):
+        return False, {}
+
+    if pid <= 0:
+        return False, {}
+
+    cache_key = refresh_cache_key(pid)
+    cached = utils.cache_get_json(cache_key)
+
+    if isinstance(cached, dict):
+        if cached.get("missing"):
+            return False, {}
+
+        raw_update = cached.get("update")
+
+        if isinstance(raw_update, dict):
+            update = dict(raw_update)
+            cached_pending = int(cached.get("cached_pending", 0))
+            cur_pending = utils.get_pending_views(pid)
+
+            if cur_pending > cached_pending:
+                update["views"] = int(update.get("views", 0)) + (
+                    cur_pending - cached_pending
+                )
+
+            now = utils.now()
+            raw_reactions = update.get("reactions")
+
+            if isinstance(raw_reactions, list):
+                refreshed: list[dict[str, Any]] = []
+
+                for item in raw_reactions:
+                    if isinstance(item, dict):
+                        r_copy = dict(item)
+                        r_copy["ago"] = utils.time_ago(int(r_copy.get("date", 0)), now)
+                        refreshed.append(r_copy)
+
+                update["reactions"] = refreshed
+
+            return True, update
+
+    post = get_post(
+        pid, full=True, increase=False, full_reactions=True, load_text=False
+    )
 
     if post:
-        return True, {
+        update_payload: dict[str, Any] = {
             "title": post.title,
             "post_title": post.post_title,
             "uploader": post.uploader,
@@ -894,14 +1134,49 @@ def get_post_update(post_id: int) -> tuple[bool, dict[str, Any]]:
             "views": post.views,
         }
 
+        utils.cache_set_json(
+            cache_key,
+            {
+                "update": update_payload,
+                "cached_pending": utils.get_pending_views(pid),
+            },
+            REFRESH_CACHE_TTL,
+        )
+
+        return True, update_payload
+
+    utils.cache_set_json(cache_key, {"missing": True}, REFRESH_MISS_TTL)
     return False, {}
 
 
 def get_sample(name: str) -> Path | None:
-    for file in utils.samples_dir().iterdir():
-        if file.stem == name:
-            return file
+    if not utils.valid_file_name(name):
+        return None
 
+    samples_dir = utils.samples_dir()
+    cache_key = sample_cache_key(name)
+    cached = utils.cache_get_json(cache_key)
+
+    if isinstance(cached, dict):
+        if cached.get("missing"):
+            return None
+
+        fname = cached.get("file")
+
+        if isinstance(fname, str) and utils.valid_file_name(fname):
+            candidate = samples_dir / fname
+
+            if candidate.is_file():
+                return candidate
+
+    for ext in SAMPLE_EXTS:
+        candidate = samples_dir / f"{name}.{ext}"
+
+        if candidate.is_file():
+            utils.cache_set_json(cache_key, {"file": candidate.name}, SAMPLE_CACHE_TTL)
+            return candidate
+
+    utils.cache_set_json(cache_key, {"missing": True}, SAMPLE_MISS_TTL)
     return None
 
 

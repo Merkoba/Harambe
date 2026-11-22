@@ -13,7 +13,7 @@ from datetime import timedelta
 from collections.abc import Callable
 
 # Libraries
-from flask import Flask, render_template, request, send_file, jsonify
+from flask import Flask, render_template, request, send_file, jsonify, g
 from flask import redirect, url_for, session, abort, make_response
 from flask_cors import CORS
 from flask_limiter import Limiter
@@ -37,6 +37,7 @@ from react_procs import Reaction
 
 # Possible exit here
 database.check_db()
+utils.start_view_flusher()
 
 
 MAX_USED_IDS = 10
@@ -184,14 +185,22 @@ def get_user_id() -> int | None:
 
 
 def get_user() -> User | None:
+    if getattr(g, "_current_user_loaded", False):
+        cached: User | None = getattr(g, "_current_user", None)
+        return cached
+
     user_id = get_user_id()
 
     if not user_id:
+        g._current_user_loaded = True
+        g._current_user = None
         return None
 
     user = user_procs.get_user(user_id)
 
     if not user:
+        g._current_user_loaded = True
+        g._current_user = None
         return None
 
     # SECURITY: Reject sessions whose password-bound token no longer matches
@@ -201,8 +210,12 @@ def get_user() -> User | None:
 
     if (not isinstance(token, str)) or (not hmac.compare_digest(token, expected)):
         session.clear()
+        g._current_user_loaded = True
+        g._current_user = None
         return None
 
+    g._current_user_loaded = True
+    g._current_user = user
     return user
 
 
@@ -346,6 +359,8 @@ def fill_session(user: User) -> None:
     session["user_id"] = user.id
     session["pw_token"] = user_procs.session_token(user, str(app.secret_key))
     session.permanent = True
+    g._current_user_loaded = True
+    g._current_user = user
 
 
 def def_url() -> Any:
@@ -397,25 +412,82 @@ def get_cookie(name: str, default: Any) -> str:
     return str(request.cookies.get(name, default))
 
 
+static_configs_state: dict[str, Any] = {
+    "version": -1,
+    "data": ({}, [], {}),
+}
+
+
+def get_static_configs() -> tuple[
+    dict[str, Any], list[tuple[str, str, str]], dict[str, Any]
+]:
+    if static_configs_state["version"] != config.version:
+        magics = {
+            key: getattr(config, key)
+            for key in dir(config)
+            if key.endswith("magic_enabled")
+        }
+
+        themes = [
+            (key, theme.get("name", key), theme.get("description", ""))
+            for key, theme in config.themes.items()
+        ]
+
+        theme_colors = {
+            key: theme.get("colors", {}) for key, theme in config.themes.items()
+        }
+
+        static_configs_state["data"] = (magics, themes, theme_colors)
+        static_configs_state["version"] = config.version
+
+    data: tuple[dict[str, Any], list[tuple[str, str, str]], dict[str, Any]] = (
+        static_configs_state["data"]
+    )
+
+    return data
+
+
+static_configs_state: dict[str, Any] = {
+    "version": -1,
+    "data": ({}, [], {}),
+}
+
+
+def get_static_configs() -> (
+    tuple[dict[str, Any], list[tuple[str, str, str]], dict[str, Any]]
+):
+    if static_configs_state["version"] != config.version:
+        magics = {
+            key: getattr(config, key)
+            for key in dir(config)
+            if key.endswith("magic_enabled")
+        }
+
+        themes = [
+            (key, theme.get("name", key), theme.get("description", ""))
+            for key, theme in config.themes.items()
+        ]
+
+        theme_colors = {
+            key: theme.get("colors", {}) for key, theme in config.themes.items()
+        }
+
+        static_configs_state["data"] = (magics, themes, theme_colors)
+        static_configs_state["version"] = config.version
+
+    data: tuple[dict[str, Any], list[tuple[str, str, str]], dict[str, Any]] = (
+        static_configs_state["data"]
+    )
+
+    return data
+
+
 def common_configs(user: User | None = None) -> dict[str, Any]:
     theme_ = get_cookie("theme", config.theme)
     theme = config.themes.get(theme_) or config.themes.get(config.theme, {})
     colors = theme.get("colors", {})
 
-    magics = {
-        key: getattr(config, key)
-        for key in dir(config)
-        if key.endswith("magic_enabled")
-    }
-
-    themes = [
-        (key, theme.get("name", key), theme.get("description", ""))
-        for key, theme in config.themes.items()
-    ]
-
-    theme_colors = {
-        key: theme.get("colors", {}) for key, theme in config.themes.items()
-    }
+    magics, themes, theme_colors = get_static_configs()
 
     font_family = get_cookie("font_family", config.font_family)
     font_size = get_cookie("font_size", config.font_size).strip()
@@ -469,7 +541,7 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
 limiter = Limiter(
     get_remote_address,
     app=app,
-    default_limits=[rate_limit(config.rate_limit)],
+    default_limits=[lambda: rate_limit(config.rate_limit)],
     storage_uri=f"redis://localhost:{config.redis_port}",
     strategy="fixed-window",
 )
@@ -484,7 +556,6 @@ text_mtype = "text/plain"
 
 
 @app.route("/", methods=["POST", "GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 def upload() -> Any:
     user = get_user()
 
@@ -587,7 +658,6 @@ def upload() -> Any:
 
 
 @app.route(f"/{config.api_upload_endpoint}", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 def api_upload() -> Any:
     if not config.api_upload_enabled:
         return "error"
@@ -598,7 +668,6 @@ def api_upload() -> Any:
 
 @app.route("/message", methods=["GET"])
 @payload_check()
-@limiter.limit(rate_limit(config.rate_limit))
 def message() -> Any:
     data = session.get("data")
     if not isinstance(data, dict):
@@ -617,7 +686,6 @@ def message() -> Any:
 
 @app.route("/post/<string:name>", methods=["GET"])
 @payload_check()
-@limiter.limit(rate_limit(config.rate_limit))
 def post(name: str) -> Any:
     user = get_user()
 
@@ -627,7 +695,7 @@ def post(name: str) -> Any:
 
     name = utils.decode(name)
     name = name.split("?")[0]
-    post = post_procs.get_post(name=name, full=True, increase=True, full_reactions=True)
+    post = post_procs.get_post_cached(name=name, increase=True)
 
     if not post:
         return over()
@@ -671,7 +739,6 @@ def post(name: str) -> Any:
 
 @app.route("/refresh", methods=["POST"])
 @payload_check()
-@limiter.limit(rate_limit(config.rate_limit))
 def refresh() -> Any:
     data = request.get_json(silent=True) or {}
     post_id = data.get("post_id", None)
@@ -691,7 +758,6 @@ def refresh() -> Any:
 
 
 @app.route("/next", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def next_post() -> Any:
     ok, target_user_id = resolve_explore_user()
@@ -730,7 +796,6 @@ def next_post() -> Any:
 
 
 @app.route("/next/<string:post_type>", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def next_by_type(post_type: str) -> Any:
     ok, target_user_id = resolve_explore_user()
@@ -776,7 +841,6 @@ def next_by_type(post_type: str) -> Any:
 
 
 @app.route("/random", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def random_post() -> Any:
     ok, target_user_id = resolve_explore_user()
@@ -807,7 +871,6 @@ def random_post() -> Any:
 
 
 @app.route("/random/<string:post_type>", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def random_by_type(post_type: str) -> Any:
     ok, target_user_id = resolve_explore_user()
@@ -847,7 +910,6 @@ def random_by_type(post_type: str) -> Any:
 
 @app.route(f"/{config.file_path}/<path:name>", methods=["GET"])
 @app.route(f"/{config.file_path}/<path:name>/<path:original>", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_file(name: str, original: str | None = None) -> Any:
     if not config.allow_hotlinks:
@@ -863,20 +925,24 @@ def get_file(name: str, original: str | None = None) -> Any:
         if not user:
             return over()
 
-    post = post_procs.get_post(name=name, full=False, increase=True)
+    file_info = post_procs.get_file_info(name)
 
-    if not post:
+    if not file_info:
         return over()
+
+    post_id, full_name, _ = file_info
+
+    if utils.record_post_view(post_id) is None:
+        database.increase_post_views(post_id)
 
     rootdir = utils.files_dir()
 
     return harden_file_response(
-        send_file(rootdir / post.full, download_name=original, max_age=config.max_age)
+        send_file(rootdir / full_name, download_name=original, max_age=config.max_age)
     )
 
 
 @app.route("/sample/<path:name>", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_sample(name: str) -> Any:
     if not config.allow_hotlinks:
@@ -896,7 +962,6 @@ def get_sample(name: str) -> Any:
 
 
 @app.route("/get_sample", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_sample_2() -> Any:
     data = request.get_json(silent=True) or {}
@@ -920,7 +985,6 @@ def get_sample_2() -> Any:
 
 
 @app.route("/get_overview", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_overview() -> Any:
     if not config.show_overview:
@@ -940,7 +1004,6 @@ def get_overview() -> Any:
 
 
 @app.route("/admin/<string:what>", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def admin(what: str) -> Any:
@@ -1042,7 +1105,6 @@ def admin(what: str) -> Any:
 
 
 @app.route("/delete_posts", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def delete_posts() -> Any:
@@ -1064,7 +1126,6 @@ def delete_all_posts() -> Any:
 
 
 @app.route("/delete_post", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def delete_post() -> Any:
@@ -1083,7 +1144,6 @@ def delete_post() -> Any:
 
 
 @app.route("/edit_title", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def edit_title() -> Any:
@@ -1103,7 +1163,6 @@ def edit_title() -> Any:
 
 
 @app.route("/edit_description", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check(max_post=50148)
 @login_required
 def edit_description() -> Any:
@@ -1123,7 +1182,6 @@ def edit_description() -> Any:
 
 
 @app.route("/edit_filename", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def edit_filename() -> Any:
@@ -1143,7 +1201,6 @@ def edit_filename() -> Any:
 
 
 @app.route("/edit_privacy", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def edit_privacy() -> Any:
@@ -1243,7 +1300,6 @@ def register() -> Any:
 
 
 @app.route("/welcome", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def welcome() -> Any:
@@ -1316,6 +1372,8 @@ def welcome() -> Any:
 @payload_check()
 def logout() -> Any:
     session.clear()
+    g._current_user_loaded = True
+    g._current_user = None
     return def_url()
 
 
@@ -1323,7 +1381,6 @@ def logout() -> Any:
 
 
 @app.route("/list/<string:what>", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def show_list(what: str) -> Any:
     user = get_user()
@@ -1429,7 +1486,6 @@ def show_list(what: str) -> Any:
 
 
 @app.route("/fresh", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def fresh_post() -> Any:
     ok, target_user_id = resolve_explore_user()
@@ -1447,7 +1503,6 @@ def fresh_post() -> Any:
 
 
 @app.route("/fresh/<string:post_type>", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def fresh_by_type(post_type: str) -> Any:
     ok, target_user_id = resolve_explore_user()
@@ -1483,7 +1538,6 @@ def fresh_by_type(post_type: str) -> Any:
 
 @app.route("/edit_user", defaults={"user_id": 0}, methods=["GET", "POST"])
 @app.route("/edit_user/<int:user_id>", methods=["GET", "POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def edit_user(user_id: int = 0) -> Any:
@@ -1543,7 +1597,6 @@ def edit_user(user_id: int = 0) -> Any:
 
 
 @app.route("/delete_users", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def delete_users() -> Any:
@@ -1575,7 +1628,6 @@ def delete_normal_users() -> Any:
 
 
 @app.route("/mod_user", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def mod_user() -> Any:
@@ -1620,7 +1672,6 @@ def mod_user() -> Any:
 
 
 @app.route("/get_icons", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def get_icons() -> Any:
@@ -1631,7 +1682,6 @@ def get_icons() -> Any:
 
 
 @app.route("/react", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check(max_post=9096)
 @login_required
 def add_reaction() -> Any:
@@ -1648,7 +1698,6 @@ def add_reaction() -> Any:
 
 
 @app.route("/delete_reactions", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def delete_reactions() -> Any:
@@ -1662,7 +1711,6 @@ def delete_reactions() -> Any:
 
 
 @app.route("/delete_reaction", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @login_required
 def delete_reaction() -> Any:
@@ -1681,7 +1729,6 @@ def delete_reaction() -> Any:
 
 
 @app.route("/edit_reaction", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check(max_post=9096)
 @login_required
 def edit_reaction() -> Any:
@@ -1712,7 +1759,6 @@ def delete_all_reactions() -> Any:
 
 
 @app.route("/data/<string:name>", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def get_data(name: str) -> Any:
     return post_procs.get_data(name)
@@ -1731,14 +1777,12 @@ def send_info_page(filename: str) -> Any:
 
 
 @app.route("/terms", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def terms() -> Any:
     return send_info_page("terms.html")
 
 
 @app.route("/privacy", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 def privacy() -> Any:
     return send_info_page("privacy.html")
@@ -1796,7 +1840,6 @@ def contact() -> Any:
 
 
 @app.route("/inbox", methods=["GET"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def inbox() -> Any:
@@ -1851,7 +1894,6 @@ def inbox() -> Any:
 
 
 @app.route("/inbox/read", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def inbox_mark_read() -> Any:
@@ -1866,7 +1908,6 @@ def inbox_mark_read() -> Any:
 
 
 @app.route("/delete_messages", methods=["POST"])
-@limiter.limit(rate_limit(config.rate_limit))
 @payload_check()
 @admin_required
 def delete_messages() -> Any:

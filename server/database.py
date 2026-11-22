@@ -83,6 +83,10 @@ indexes = {
         "CREATE INDEX IF NOT EXISTS idx_posts_date ON posts(date);",
         "CREATE INDEX IF NOT EXISTS idx_posts_file_hash ON posts(file_hash);",
         "CREATE INDEX IF NOT EXISTS idx_posts_ip ON posts(ip);",
+        "CREATE INDEX IF NOT EXISTS idx_posts_privacy_date ON posts(privacy, date DESC);",
+        "CREATE INDEX IF NOT EXISTS idx_posts_privacy_ext_date ON posts(privacy, ext, date DESC);",
+        "CREATE INDEX IF NOT EXISTS idx_posts_privacy_mtype_date ON posts(privacy, mtype, date DESC);",
+        "CREATE INDEX IF NOT EXISTS idx_posts_user_date ON posts(user, date DESC);",
     ],
     "reactions": [
         "CREATE INDEX IF NOT EXISTS idx_reactions_id ON reactions(id);",
@@ -90,6 +94,7 @@ indexes = {
         "CREATE INDEX IF NOT EXISTS idx_reactions_user ON reactions(user);",
         "CREATE INDEX IF NOT EXISTS idx_reactions_date ON reactions(date);",
         "CREATE INDEX IF NOT EXISTS idx_reactions_ip ON reactions(ip);",
+        "CREATE INDEX IF NOT EXISTS idx_reactions_post_date ON reactions(post, date DESC);",
     ],
     "users": [
         "CREATE INDEX IF NOT EXISTS idx_users_id ON users(id);",
@@ -206,7 +211,6 @@ def check_db() -> None:
     conn, c = connection.tuple()
     c.execute("select name from sqlite_master where type='table'")
     tables = [table[0] for table in c.fetchall()]
-    conn.close()
 
     if (
         ("posts" not in tables)
@@ -214,18 +218,219 @@ def check_db() -> None:
         or ("users" not in tables)
         or ("messages" not in tables)
     ):
+        conn.close()
         sys.exit(msg)
+
+    try:
+        c.execute("PRAGMA journal_mode = WAL;")
+
+        for cmds in indexes.values():
+            for cmd in cmds:
+                c.execute(cmd)
+
+        conn.commit()
+    except sqlite3.OperationalError:
+        pass
+    finally:
+        conn.close()
 
 
 def get_conn(connection: Connection | None = None) -> Connection:
     if not connection:
-        conn = sqlite3.connect(db_path)
+        conn = sqlite3.connect(db_path, timeout=5.0)
         conn.row_factory = sqlite3.Row
         c = conn.cursor()
         c.execute("PRAGMA foreign_keys = ON;")
+        c.execute("PRAGMA busy_timeout = 5000;")
+        c.execute("PRAGMA synchronous = NORMAL;")
+        c.execute("PRAGMA cache_size = -32000;")
+        c.execute("PRAGMA temp_store = MEMORY;")
         return Connection(conn, c)
 
     return connection
+
+
+def chunked(values: list[int], size: int = 500) -> list[list[int]]:
+    return [values[i : i + size] for i in range(0, len(values), size)]
+
+
+def fetch_users_by_ids(user_ids: set[int], oconn: Connection) -> dict[int, User]:
+    if not user_ids:
+        return {}
+
+    _, c = oconn.tuple()
+    result: dict[int, User] = {}
+
+    for chunk in chunked(list(user_ids)):
+        placeholders = ", ".join("?" for _ in chunk)
+        c.execute(f"select * from users where id in ({placeholders})", chunk)
+
+        for row in c.fetchall():
+            user = make_user(dict(row))
+            result[user.id] = user
+
+    return result
+
+
+def fetch_posts_by_ids(post_ids: set[int], oconn: Connection) -> dict[int, Post]:
+    if not post_ids:
+        return {}
+
+    _, c = oconn.tuple()
+    result: dict[int, Post] = {}
+
+    for chunk in chunked(list(post_ids)):
+        placeholders = ", ".join("?" for _ in chunk)
+        c.execute(f"select * from posts where id in ({placeholders})", chunk)
+
+        for row in c.fetchall():
+            post = make_post(dict(row))
+            result[post.id] = post
+
+    return result
+
+
+def fetch_reaction_counts_by_posts(
+    post_ids: list[int], oconn: Connection
+) -> dict[int, int]:
+    if not post_ids:
+        return {}
+
+    _, c = oconn.tuple()
+    counts: dict[int, int] = {}
+
+    for chunk in chunked(post_ids):
+        placeholders = ", ".join("?" for _ in chunk)
+        c.execute(
+            f"select post, count(*) from reactions where post in ({placeholders}) group by post",
+            chunk,
+        )
+
+        for row in c.fetchall():
+            counts[int(row[0])] = int(row[1])
+
+    return counts
+
+
+def fetch_last_reactions_by_posts(
+    post_ids: list[int],
+    oconn: Connection,
+    known_users: dict[int, User] | None = None,
+) -> dict[int, Reaction]:
+    if not post_ids:
+        return {}
+
+    _, c = oconn.tuple()
+    last_map: dict[int, Reaction] = {}
+
+    for chunk in chunked(post_ids):
+        placeholders = ", ".join("?" for _ in chunk)
+        c.execute(
+            f"""
+            select id, post, user, value, date, ip
+            from (
+                select *,
+                       row_number() over (partition by post order by date desc, id desc) as rn
+                from reactions
+                where post in ({placeholders})
+            )
+            where rn = 1
+            """,
+            chunk,
+        )
+
+        for row in c.fetchall():
+            reaction = make_reaction(dict(row))
+            last_map[reaction.post] = reaction
+
+    if not last_map:
+        return last_map
+
+    users_map: dict[int, User] = dict(known_users) if known_users else {}
+    missing_user_ids = {
+        r.user for r in last_map.values() if r.user and (r.user not in users_map)
+    }
+
+    if missing_user_ids:
+        users_map.update(fetch_users_by_ids(missing_user_ids, oconn))
+
+    for reaction in last_map.values():
+        reaction.author = users_map.get(reaction.user)
+
+    return last_map
+
+
+def fetch_reactions_by_posts(
+    posts: list[Post],
+    oconn: Connection,
+    known_users: dict[int, User] | None = None,
+) -> dict[int, list[Reaction]]:
+    if not posts:
+        return {}
+
+    _, c = oconn.tuple()
+    posts_by_id = {post.id: post for post in posts}
+    grouped: dict[int, list[Reaction]] = {post.id: [] for post in posts}
+    all_reactions: list[Reaction] = []
+
+    for chunk in chunked(list(posts_by_id.keys())):
+        placeholders = ", ".join("?" for _ in chunk)
+        c.execute(f"select * from reactions where post in ({placeholders})", chunk)
+
+        for row in c.fetchall():
+            reaction = make_reaction(dict(row))
+            reaction.parent = posts_by_id.get(reaction.post)
+            grouped[reaction.post].append(reaction)
+            all_reactions.append(reaction)
+
+    if not all_reactions:
+        return grouped
+
+    users_map: dict[int, User] = dict(known_users) if known_users else {}
+    missing_user_ids = {
+        r.user for r in all_reactions if r.user and (r.user not in users_map)
+    }
+
+    if missing_user_ids:
+        users_map.update(fetch_users_by_ids(missing_user_ids, oconn))
+
+    for reaction in all_reactions:
+        reaction.author = users_map.get(reaction.user)
+
+    return grouped
+
+
+def fetch_user_counts(
+    user_ids: list[int], oconn: Connection
+) -> tuple[dict[int, int], dict[int, int]]:
+    if not user_ids:
+        return {}, {}
+
+    _, c = oconn.tuple()
+    post_counts: dict[int, int] = {}
+    reaction_counts: dict[int, int] = {}
+
+    for chunk in chunked(user_ids):
+        placeholders = ", ".join("?" for _ in chunk)
+        c.execute(
+            f"select user, count(*) from posts where user in ({placeholders}) group by user",
+            chunk,
+        )
+
+        for row in c.fetchall():
+            if row[0] is not None:
+                post_counts[int(row[0])] = int(row[1])
+
+        c.execute(
+            f"select user, count(*) from reactions where user in ({placeholders}) group by user",
+            chunk,
+        )
+
+        for row in c.fetchall():
+            if row[0] is not None:
+                reaction_counts[int(row[0])] = int(row[1])
+
+    return post_counts, reaction_counts
 
 
 def row_conn() -> tuple[sqlite3.Connection, sqlite3.Cursor]:
@@ -355,50 +560,63 @@ def get_posts(
         c.execute("select * from posts")
         rows = c.fetchall()
 
-    posts = []
     rows = [row for row in rows if row]
 
     if ignore_ids:
-        rows = [row for row in rows if row["id"] not in ignore_ids]
+        ignore_set = set(ignore_ids)
+        rows = [row for row in rows if row["id"] not in ignore_set]
 
-    now = utils.now()
+    posts = [make_post(dict(row)) for row in rows]
 
-    for row in rows:
-        post = make_post(dict(row))
+    if extra and posts:
+        author_ids = {post.user for post in posts if post.user}
+        authors = fetch_users_by_ids(author_ids, connection)
 
-        if extra:
-            users = get_users(post.user, oconn=connection)
-            user = users[0] if users else None
+        for post in posts:
+            post.author = authors.get(post.user)
 
-            if user:
-                post.author = user
-            else:
-                post.author = None
+        if full_reactions:
+            grouped = fetch_reactions_by_posts(posts, connection, known_users=authors)
 
-            if full_reactions:
-                reactions = get_reactions(post_id=post.id, post=post, oconn=connection)
+            for post in posts:
+                post_reactions = grouped.get(post.id, [])
+                post.reactions = post_reactions
+                post.num_reactions = len(post_reactions)
+        else:
+            post_ids = [post.id for post in posts]
+            counts = fetch_reaction_counts_by_posts(post_ids, connection)
 
-                if reactions:
-                    post.reactions = reactions
-                else:
-                    post.reactions = []
-            else:
-                post.reactions = []
-                post.num_reactions = get_reaction_count(post.id, oconn=connection)
-                last_reaction = get_last_reaction(post.id, oconn=connection)
+            last_reactions = fetch_last_reactions_by_posts(
+                post_ids, connection, known_users=authors
+            )
 
-                if last_reaction:
-                    post.reactions = [last_reaction]
-                else:
-                    post.reactions = []
+            for post in posts:
+                post.num_reactions = counts.get(post.id, 0)
+                last_reaction = last_reactions.get(post.id)
+                post.reactions = [last_reaction] if last_reaction else []
 
-        if increase:
-            diff = now - post.view_date
+    if increase and posts:
+        now = utils.now()
 
-            if diff > config.view_delay:
-                increase_post_views(post.id, oconn=connection)
+        for post in posts:
+            recorded = utils.record_post_view(post.id)
 
-        posts.append(post)
+            if recorded is None:
+                diff = now - post.view_date
+
+                if diff > config.view_delay:
+                    increase_post_views(post.id, oconn=connection)
+                    post.views += 1
+
+    if posts:
+        pending = utils.get_pending_views_many([post.id for post in posts])
+
+        if pending:
+            for post in posts:
+                extra_views = pending.get(post.id, 0)
+
+                if extra_views:
+                    post.views += extra_views
 
     if not oconn:
         conn.close()
@@ -427,6 +645,61 @@ def increase_post_views(post_id: int, oconn: Connection | None = None) -> None:
 
     if not oconn:
         conn.close()
+
+
+def increase_post_views_batch(increments: dict[int, tuple[int, int]]) -> None:
+    if not increments:
+        return
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        rows = [
+            (delta, view_date, post_id)
+            for post_id, (delta, view_date) in increments.items()
+            if delta > 0
+        ]
+
+        if rows:
+            c.executemany(
+                "update posts set views = views + ?, view_date = max(view_date, ?) where id = ?",
+                rows,
+            )
+            conn.commit()
+    finally:
+        conn.close()
+
+
+def get_post_file_info(name: str) -> tuple[int, str, str] | None:
+    connection = get_conn()
+    conn, c = connection.tuple()
+    c.execute("select id, name, ext, privacy from posts where name = ?", (name,))
+    row = c.fetchone()
+    conn.close()
+
+    if not row:
+        return None
+
+    post_id = int(row["id"])
+    post_name = str(row["name"] or "")
+    ext = str(row["ext"] or "")
+    privacy = str(row["privacy"] or "public")
+    full = f"{post_name}.{ext}" if ext else post_name
+    return post_id, full, privacy
+
+
+def get_post_name_by_id(post_id: int) -> str | None:
+    connection = get_conn()
+    conn, c = connection.tuple()
+    c.execute("select name from posts where id = ?", (post_id,))
+    row = c.fetchone()
+    conn.close()
+
+    if not row:
+        return None
+
+    return str(row["name"] or "") or None
 
 
 def edit_post_title(post_id: int, title: str) -> None:
@@ -592,6 +865,7 @@ def get_users(
     user_id: int | None = None,
     username: str | None = None,
     oconn: Connection | None = None,
+    include_counts: bool = False,
 ) -> list[User]:
     connection = get_conn(oconn)
     conn, c = connection.tuple()
@@ -606,14 +880,17 @@ def get_users(
         c.execute("select * from users")
         rows = c.fetchall()
 
-    users = []
     rows = [row for row in rows if row]
+    users = [make_user(dict(row)) for row in rows]
 
-    for row in rows:
-        user = make_user(dict(row))
-        user.num_posts = get_post_count(user.id, oconn=connection)
-        user.num_reactions = get_reaction_count(user_id=user.id, oconn=connection)
-        users.append(user)
+    if include_counts and users:
+        post_counts, reaction_counts = fetch_user_counts(
+            [user.id for user in users], connection
+        )
+
+        for user in users:
+            user.num_posts = post_counts.get(user.id, 0)
+            user.num_reactions = reaction_counts.get(user.id, 0)
 
     if not oconn:
         conn.close()
@@ -1101,29 +1378,25 @@ def get_reactions(
         c.execute("select * from reactions")
         rows = c.fetchall()
 
-    reactions = []
     rows = [row for row in rows if row]
+    reactions = [make_reaction(dict(row)) for row in rows]
 
-    for row in rows:
-        reaction = make_reaction(dict(row))
+    if extra and reactions:
+        if post:
+            for reaction in reactions:
+                reaction.parent = post
+        else:
+            post_ids = {r.post for r in reactions if r.post}
+            posts_map = fetch_posts_by_ids(post_ids, connection)
 
-        if extra:
-            if post:
-                rpost = post
-            else:
-                rpost = None
+            for reaction in reactions:
+                reaction.parent = posts_map.get(reaction.post)
 
-            if not rpost:
-                rposts = get_posts(post_id=reaction.post, extra=False, oconn=connection)
-                rpost = rposts[0] if rposts else None
+        user_ids = {r.user for r in reactions if r.user}
+        users_map = fetch_users_by_ids(user_ids, connection)
 
-            if rpost:
-                reaction.parent = rpost
-            else:
-                reaction.parent = None
-
-            fill_reaction_author(reaction, oconn=connection)
-        reactions.append(reaction)
+        for reaction in reactions:
+            reaction.author = users_map.get(reaction.user)
 
     if not oconn:
         conn.close()

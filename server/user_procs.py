@@ -218,7 +218,7 @@ def make_user(user: DbUser, now: int) -> User:
 
 def get_userlist(user_id: int | None = None) -> list[User]:
     now = utils.now()
-    users = database.get_users(user_id=user_id)
+    users = database.get_users(user_id=user_id, include_counts=True)
     return [make_user(user, now) for user in users]
 
 
@@ -534,6 +534,7 @@ def edit_user(
     except sqlite3.IntegrityError:
         return error("Username already exists")
 
+    utils.bump_cache_epoch()
     return True, "Ok", user_id
 
 
@@ -691,6 +692,7 @@ def do_delete_user(user_id: int) -> None:
         return
 
     database.delete_user(user_id)
+    utils.bump_cache_epoch()
 
 
 def delete_normal_users(admin: User) -> tuple[str, int]:
@@ -698,6 +700,7 @@ def delete_normal_users(admin: User) -> tuple[str, int]:
         return utils.bad("Forbidden")
 
     database.delete_normal_users()
+    utils.bump_cache_epoch()
     return utils.ok("Normal users deleted")
 
 
@@ -826,6 +829,7 @@ def mod_user(
     except sqlite3.IntegrityError:
         return utils.bad("Username already exists")
 
+    utils.bump_cache_epoch()
     return utils.ok()
 
 

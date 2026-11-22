@@ -11,12 +11,14 @@ import utils
 from config import config
 
 
-def sample_exists(path: Path) -> bool:
-    for sample in utils.samples_dir().iterdir():
-        if sample.stem == path.stem:
-            return True
+SAMPLE_EXTS = ("jpg", "mp3", "txt", "png", "webp", "gif")
 
-    return False
+
+def sample_exists(path: Path) -> bool:
+    samples_dir = utils.samples_dir()
+    stem = path.stem
+
+    return any((samples_dir / f"{stem}.{ext}").is_file() for ext in SAMPLE_EXTS)
 
 
 def make_sample(
