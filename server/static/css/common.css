@@ -257,6 +257,12 @@ textarea#prompt_input {
     font-size: var(--font_size) !important;
 }
 
+.Msg-titlebar {
+    padding-top: 0.2em !important;
+    padding-bottom: 0.2em !important;
+    font-weight: normal !important;
+}
+
 .aero_button, .aero_button_2
 {
     display: flex;
