@@ -327,30 +327,18 @@ def admin_required(f: Any) -> Any:
     return decorated_function
 
 
-def reader_required(f: Any) -> Any:
-    @wraps(f)
-    def decorated_function(*args: Any, **kwargs: Any) -> Any:
-        user = get_user()
+def post_access_required(json_error: bool = False) -> Callable[[Any], Any]:
+    def decorator(f: Any) -> Any:
+        @wraps(f)
+        def decorated_function(*args: Any, **kwargs: Any) -> Any:
+            if (not config.public_posts) and (not get_user()):
+                return error_json if json_error else over()
 
-        if not list_visible(user):
-            return def_url()
+            return f(*args, **kwargs)
 
-        return f(*args, **kwargs)
+        return decorated_function
 
-    return decorated_function
-
-
-def reader_required_over(f: Any) -> Any:
-    @wraps(f)
-    def decorated_function(*args: Any, **kwargs: Any) -> Any:
-        user = get_user()
-
-        if not list_visible(user):
-            return over()
-
-        return f(*args, **kwargs)
-
-    return decorated_function
+    return decorator
 
 
 def payload_check(max_post: int = 2048, max_get: int = 2048) -> Callable[[Any], Any]:
@@ -700,12 +688,9 @@ def message() -> Any:
 
 @app.route("/post/<string:name>", methods=["GET"])
 @payload_check()
+@post_access_required()
 def post(name: str) -> Any:
     user = get_user()
-
-    if not config.public_posts:
-        if not user:
-            return over()
 
     name = utils.decode(name)
     name = name.split("?")[0]
@@ -753,11 +738,8 @@ def post(name: str) -> Any:
 
 @app.route("/refresh", methods=["POST"])
 @payload_check()
+@post_access_required(json_error=True)
 def refresh() -> Any:
-    if not config.public_posts:
-        if not get_user():
-            return error_json
-
     data = request.get_json(silent=True) or {}
     post_id = data.get("post_id", None)
     name = data.get("name", "")
@@ -921,6 +903,7 @@ def random_by_type(post_type: str) -> Any:
 @app.route(f"/{config.file_path}/<path:name>", methods=["GET"])
 @app.route(f"/{config.file_path}/<path:name>/<path:original>", methods=["GET"])
 @payload_check()
+@post_access_required()
 def get_file(name: str, original: str | None = None) -> Any:
     if not config.allow_hotlinks:
         referrer = request.referrer
@@ -928,12 +911,6 @@ def get_file(name: str, original: str | None = None) -> Any:
 
         if (not referrer) or (not referrer.startswith(host)):
             abort(403)
-
-    if not config.public_posts:
-        user = get_user()
-
-        if not user:
-            return over()
 
     file_info = post_procs.get_file_info(name)
 
@@ -961,6 +938,7 @@ def get_file(name: str, original: str | None = None) -> Any:
 
 @app.route("/sample/<path:name>", methods=["GET"])
 @payload_check()
+@post_access_required()
 def get_sample(name: str) -> Any:
     if not config.allow_hotlinks:
         referrer = request.referrer
@@ -968,10 +946,6 @@ def get_sample(name: str) -> Any:
 
         if (not referrer) or (not referrer.startswith(host)):
             abort(403)
-
-    if not config.public_posts:
-        if not get_user():
-            return over()
 
     file = post_procs.get_sample(name)
 
@@ -986,11 +960,8 @@ def get_sample(name: str) -> Any:
 
 @app.route("/get_sample", methods=["POST"])
 @payload_check()
+@post_access_required(json_error=True)
 def get_sample_2() -> Any:
-    if not config.public_posts:
-        if not get_user():
-            return error_json
-
     data = request.get_json(silent=True) or {}
     name = data.get("name", "")
 
@@ -1775,11 +1746,8 @@ def delete_all_reactions() -> Any:
 
 @app.route("/data/<string:name>", methods=["GET"])
 @payload_check()
+@post_access_required()
 def get_data(name: str) -> Any:
-    if not config.public_posts:
-        if not get_user():
-            return over()
-
     return post_procs.get_data(name)
 
 
