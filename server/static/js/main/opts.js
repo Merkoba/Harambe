@@ -367,10 +367,144 @@ App.setup_user_opts = (show = false, parent = ``) => {
       icon: App.icon(`reactions`),
     })
 
+    let admin_mode = App.mode && App.mode.includes(`admin`)
+
     App.bind_button({
       what: `${name}_opts_user`,
       func: () => {
-        if (!App.is_reader) {
+        if (!App.is_admin) {
+          App.login_feedback()
+          return
+        }
+
+        if (admin_mode) {
+          let user_id = App.user_opts_user_id
+          App.location(`/edit_user/${user_id}`)
+        }
+        else {
+          App.setup_user_admin_opts(true, name)
+        }
+      },
+      mfunc: () => {
+        if (!App.is_admin) {
+          App.login_feedback()
+          return
+        }
+
+        if (admin_mode) {
+          let user_id = App.user_opts_user_id
+          App.open_tab(`/edit_user/${user_id}`)
+        }
+        else {
+          App.setup_user_admin_opts(true, name)
+        }
+      },
+      icon: admin_mode ? App.icon(`edit`) : App.icon(`admin`),
+    })
+  }, show, parent)
+}
+
+App.format_user_menu_name = (name) => {
+  let raw = (name || ``).toString().trim()
+
+  if (!raw) {
+    return [`Nameless`, `Nameless`]
+  }
+
+  let max = 16
+  let chars = Array.from(raw)
+
+  if (chars.length > max) {
+    return [`${chars.slice(0, max).join(``).trimEnd()}...`, raw]
+  }
+
+  return [raw, raw]
+}
+
+App.update_user_opts_title = (name) => {
+  let msg = App[`msg_${name}`]
+
+  if (!msg || !msg.content) {
+    return
+  }
+
+  let el = DOM.el(`#${name}_opts_title`, msg.content)
+
+  if (!el) {
+    return
+  }
+
+  let [short_name, full_name] = App.format_user_menu_name(App.user_opts_name)
+  el.textContent = short_name
+  el.title = full_name
+}
+
+App.show_user_opts = (user_id, name = ``) => {
+  App.user_opts_user_id = user_id
+  App.user_opts_name = name
+  App.setup_user_opts()
+  App.update_user_opts_title(`user`)
+  App.msg_show(`user`)
+}
+
+App.setup_user_admin_opts = (show = false, parent = ``) => {
+  if (!App.is_admin) {
+    return
+  }
+
+  let name = `user_admin`
+
+  App.make_opts(name, () => {
+    App.bind_button({
+      what: `${name}_opts_posts`,
+      func: () => {
+        if (!App.is_admin) {
+          App.login_feedback()
+          return
+        }
+
+        let user_id = App.user_opts_user_id
+        App.location(`/admin/posts?user_id=${user_id}`)
+      },
+      mfunc: () => {
+        if (!App.is_admin) {
+          App.login_feedback()
+          return
+        }
+
+        let user_id = App.user_opts_user_id
+        App.open_tab(`/admin/posts?user_id=${user_id}`)
+      },
+      icon: App.icon(`posts`),
+    })
+
+    App.bind_button({
+      what: `${name}_opts_reactions`,
+      func: () => {
+        if (!App.is_admin) {
+          App.login_feedback()
+          return
+        }
+
+        let user_id = App.user_opts_user_id
+        App.location(`/admin/reactions?user_id=${user_id}`)
+      },
+      mfunc: () => {
+        if (!App.is_admin) {
+          App.login_feedback()
+          return
+        }
+
+        let user_id = App.user_opts_user_id
+        App.open_tab(`/admin/reactions?user_id=${user_id}`)
+      },
+      icon: App.icon(`reactions`),
+    })
+
+    App.bind_button({
+      what: `${name}_opts_edit`,
+      func: () => {
+        if (!App.is_admin) {
           App.login_feedback()
           return
         }
@@ -379,7 +513,7 @@ App.setup_user_opts = (show = false, parent = ``) => {
         App.location(`/edit_user/${user_id}`)
       },
       mfunc: () => {
-        if (!App.is_reader) {
+        if (!App.is_admin) {
           App.login_feedback()
           return
         }
@@ -389,7 +523,13 @@ App.setup_user_opts = (show = false, parent = ``) => {
       },
       icon: App.icon(`edit`),
     })
-  }, show, parent)
+  }, false, parent)
+
+  App.update_user_opts_title(name)
+
+  if (show) {
+    App.msg_user_admin.show()
+  }
 }
 
 App.setup_reaction_opts = (show = false) => {

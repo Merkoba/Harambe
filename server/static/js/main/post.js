@@ -69,8 +69,7 @@ App.init = () => {
 
   if (uploader) {
     DOM.evs(uploader, [`click`, `auxclick`], () => {
-      App.user_opts_user_id = App.post.user_id
-      App.msg_show(`user`)
+      App.show_user_opts(App.post.user_id, App.post.uploader_str || uploader.title || uploader.textContent)
     })
   }
 

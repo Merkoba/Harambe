@@ -72,6 +72,7 @@
             App.post.has_url = {{post.has_url | default(0) | tojson}}
             App.post.description = {{post.description | default(0) | tojson | safe}}
             App.post.user_id = {{post.user_id | default(0) | tojson | safe}}
+            App.post.uploader_str = {{post.uploader_str | default(0) | tojson | safe}}
             App.post.media_type = {{post.media_type | default(0) | tojson | safe}}
             {% endif %}
 
@@ -248,14 +249,38 @@
         {% if is_admin %}
         <template id="template_user_opts">
             <div class="dialog_container">
+                <div class="rowitem center_item">
+                    <div id="user_opts_title" class="menu_title"></div>
+                </div>
+
                 <div id="user_opts_posts" class="aero_button">Posts</div>
                 <div id="user_opts_reactions" class="aero_button">Reactions</div>
-                <div id="user_opts_user" class="aero_button">User</div>
+                {% if mode and ('admin' in mode) %}
+                <div id="user_opts_user" class="aero_button">Edit</div>
+                {% else %}
+                <div id="user_opts_user" class="aero_button">Admin</div>
+                {% endif %}
+            </div>
+        </template>
+
+        <template id="template_user_admin_opts">
+            <div class="dialog_container">
+                <div class="rowitem center_item">
+                    <div id="user_admin_opts_title" class="menu_title"></div>
+                </div>
+
+                <div id="user_admin_opts_posts" class="aero_button">Posts</div>
+                <div id="user_admin_opts_reactions" class="aero_button">Reactions</div>
+                <div id="user_admin_opts_edit" class="aero_button">Edit</div>
             </div>
         </template>
         {% else %}
         <template id="template_user_opts">
             <div class="dialog_container">
+                <div class="rowitem center_item">
+                    <div id="user_opts_title" class="menu_title"></div>
+                </div>
+
                 <div id="user_opts_posts" class="aero_button">Posts</div>
                 <div id="user_opts_reactions" class="aero_button">Reactions</div>
             </div>

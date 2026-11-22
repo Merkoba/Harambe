@@ -10,8 +10,7 @@ App.setup_reactions = () => {
       App.active_item = el
 
       if (e.target.classList.contains(`reaction_uname`)) {
-        App.user_opts_user_id = el.dataset.user_id
-        App.msg_show(`user`)
+        App.show_user_opts(el.dataset.user_id, el.dataset.uname || e.target.textContent)
       }
       else if (e.target.classList.contains(`reaction_ago`)) {
         if (e.target.classList.contains(`button`)) {
@@ -261,6 +260,7 @@ App.make_reaction = (reaction) => {
   item.dataset.id = r.id
   item.dataset.user_id = r.user_id
   item.dataset.username = r.username
+  item.dataset.uname = r.uname
   item.dataset.value = r.value
   item.dataset.date = r.date
 

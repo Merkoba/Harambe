@@ -1381,8 +1381,13 @@ App.doc_click = (e, mode) => {
     App.on_checkbox_click(e)
   }
   else if (e.target.classList.contains(`admin_user`)) {
-    App.user_opts_user_id = item.dataset.user_id
-    App.msg_show(`user`)
+    let name = item.dataset.uploader || item.dataset.uname || item.dataset.name
+
+    if (!name && App.is_admin) {
+      name = item.dataset.username
+    }
+
+    App.show_user_opts(item.dataset.user_id, name)
   }
   else if (e.target.classList.contains(`media_type`)) {
     let media_type = item.dataset.media_type
