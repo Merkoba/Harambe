@@ -147,6 +147,37 @@ def harden_file_response(response: Any) -> Any:
     return response
 
 
+def prepare_file_response(
+    path: Path,
+    *,
+    download_name: str | None = None,
+    max_age: int | None = None,
+    harden: bool = True,
+) -> Any:
+    use_x_sendfile = bool(app.config["USE_X_SENDFILE"])
+
+    # Apache's mod_xsendfile only intercepts 200 OK responses. With Flask's
+    # default conditional=True, Range requests (e.g. video/audio) turn into
+    # 206 Partial Content with an empty body and raw X-Sendfile header, which
+    # mod_xsendfile skips. Also reset Content-Length to 0 on the upstream
+    # proxy hop so mod_proxy_http doesn't wait for file bytes from Gunicorn;
+    # mod_xsendfile sets the real Content-Length, ETag, 304, and 206 ranges.
+    response = send_file(
+        path.resolve(),
+        download_name=download_name,
+        max_age=max_age,
+        conditional=not use_x_sendfile,
+    )
+
+    if use_x_sendfile and ("X-Sendfile" in response.headers):
+        response.content_length = 0
+
+    if harden:
+        return harden_file_response(response)
+
+    return response
+
+
 # Enable all cross origin requests
 CORS(app)
 
@@ -904,12 +935,10 @@ def get_file(name: str, original: str | None = None) -> Any:
 
     rootdir = utils.files_dir()
 
-    return harden_file_response(
-        send_file(
-            (rootdir / full_name).resolve(),
-            download_name=original,
-            max_age=config.max_age,
-        )
+    return prepare_file_response(
+        rootdir / full_name,
+        download_name=original,
+        max_age=config.max_age,
     )
 
 
@@ -930,8 +959,9 @@ def get_sample(name: str) -> Any:
 
     rootdir = utils.samples_dir()
 
-    return harden_file_response(
-        send_file((rootdir / file).resolve(), max_age=config.max_age)
+    return prepare_file_response(
+        rootdir / file,
+        max_age=config.max_age,
     )
 
 
@@ -1748,20 +1778,29 @@ INFO_PAGE_CACHE_TTL = 60.0
 def send_info_page(filename: str) -> Any:
     now_mono = time.monotonic()
     cached = info_page_cache.get(filename)
-
-    if cached and ((now_mono - cached[0]) <= INFO_PAGE_CACHE_TTL):
-        return app.send_static_file(cached[1])
-
     static_root = Path(app.static_folder or "static")
 
-    rel = (
-        f"pages/{filename}"
-        if (static_root / "pages" / filename).is_file()
-        else f"info/{filename}"
-    )
+    if cached and ((now_mono - cached[0]) <= INFO_PAGE_CACHE_TTL):
+        rel = cached[1]
+    else:
+        rel = (
+            f"pages/{filename}"
+            if (static_root / "pages" / filename).is_file()
+            else f"info/{filename}"
+        )
 
-    info_page_cache[filename] = (now_mono, rel)
-    return app.send_static_file(rel)
+        info_page_cache[filename] = (now_mono, rel)
+
+    target = static_root / rel
+
+    if not target.is_file():
+        abort(404)
+
+    return prepare_file_response(
+        target,
+        max_age=app.get_send_file_max_age(rel),
+        harden=False,
+    )
 
 
 @app.route("/terms", methods=["GET"])
