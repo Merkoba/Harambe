@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 # Standard
+import os
 import re
 import html
 import time
@@ -69,7 +70,7 @@ return {pending, dates}
 STATIC_ASSET_CACHE_TTL = 60.0
 BANNER_CACHE: dict[str, Any] = {"ts": 0.0, "items": []}
 FAVICON_CACHE: dict[str, Any] = {"ts": 0.0, "value": "favicon.png"}
-FLUSHER_STATE: dict[str, bool] = {"started": False}
+FLUSHER_STATE: dict[str, int] = {"pid": 0}
 FLUSHER_LOCK = threading.Lock()
 redis_client = redis.Redis(host="localhost", port=config.redis_port, db=1)
 
@@ -779,6 +780,10 @@ def record_post_view(post_id: int) -> bool | None:
         pipe.hincrby(VIEW_PENDING_KEY, str(post_id), 1)
         pipe.hset(VIEW_DATE_KEY, str(post_id), str(now()))
         pipe.execute()
+
+        if FLUSHER_STATE["pid"] != os.getpid():
+            start_view_flusher()
+
         return True
     except Exception as e:
         error(e)
@@ -900,11 +905,13 @@ def flush_pending_views(force: bool = False) -> int:
 
 def start_view_flusher(interval: float = 30.0) -> None:
     """Start a background daemon thread that flushes buffered post views to SQLite."""
+    pid = os.getpid()
+
     with FLUSHER_LOCK:
-        if FLUSHER_STATE["started"]:
+        if FLUSHER_STATE["pid"] == pid:
             return
 
-        FLUSHER_STATE["started"] = True
+        FLUSHER_STATE["pid"] = pid
 
     def run_flusher() -> None:
         while True:

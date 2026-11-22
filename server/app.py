@@ -934,9 +934,13 @@ def get_file(name: str, original: str | None = None) -> Any:
         database.increase_post_views(post_id)
 
     rootdir = utils.files_dir()
+    file_path = rootdir / full_name
+
+    if not file_path.is_file():
+        return over()
 
     return prepare_file_response(
-        rootdir / full_name,
+        file_path,
         download_name=original,
         max_age=config.max_age,
     )
@@ -957,10 +961,8 @@ def get_sample(name: str) -> Any:
     if not file:
         return over()
 
-    rootdir = utils.samples_dir()
-
     return prepare_file_response(
-        rootdir / file,
+        file,
         max_age=config.max_age,
     )
 
