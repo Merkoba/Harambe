@@ -16,10 +16,8 @@ App.init = () => {
       App.refresh()
     })
 
-    DOM.ev(refresh_btn, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.refresh(true)
-      }
+    DOM.ev(refresh_btn, `middle_click`, (e) => {
+      App.refresh(true)
     })
   }
 
@@ -30,10 +28,8 @@ App.init = () => {
       App.random_page()
     })
 
-    DOM.ev(random_btn, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.do_random_page()
-      }
+    DOM.ev(random_btn, `middle_click`, (e) => {
+      App.do_random_page()
     })
   }
 
@@ -44,10 +40,8 @@ App.init = () => {
       App.delete_selected()
     })
 
-    DOM.ev(del_sel, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.delete_all()
-      }
+    DOM.ev(del_sel, `middle_click`, (e) => {
+      App.delete_all()
     })
   }
 
@@ -135,14 +129,8 @@ App.init = () => {
     let menu = DOM.el(`#menu`)
 
     if (menu) {
-      DOM.ev(menu, `click`, () => {
+      DOM.evs(menu, [`click`, `middle_click`], () => {
         App.show_menu()
-      })
-
-      DOM.ev(menu, `auxclick`, (e) => {
-        if (e.button === 1) {
-          App.show_menu()
-        }
       })
     }
   }
@@ -1091,14 +1079,12 @@ App.pointer_events = () => {
     App.doc_click(e, `click`)
   })
 
-  DOM.ev(document, `auxclick`, async (e) => {
+  DOM.ev(document, `middle_click`, async (e) => {
     if (App.text_selected()) {
       return
     }
 
-    if (e.button === 1) {
-      App.doc_click(e, `auxclick`)
-    }
+    App.doc_click(e, `auxclick`)
   })
 
   DOM.ev(`#items`, `wheel`, (e) => {
@@ -1121,11 +1107,9 @@ App.setup_pages = () => {
       }
     })
 
-    DOM.ev(prev_page, `auxclick`, (e) => {
-      if (e.button === 1) {
-        if (!App.is_disabled(prev_page)) {
-          App.prev_page(true)
-        }
+    DOM.ev(prev_page, `middle_click`, (e) => {
+      if (!App.is_disabled(prev_page)) {
+        App.prev_page(true)
       }
     })
   }
@@ -1139,11 +1123,9 @@ App.setup_pages = () => {
       }
     })
 
-    DOM.ev(next_page, `auxclick`, (e) => {
-      if (e.button === 1) {
-        if (!App.is_disabled(next_page)) {
-          App.next_page(true)
-        }
+    DOM.ev(next_page, `middle_click`, (e) => {
+      if (!App.is_disabled(next_page)) {
+        App.next_page(true)
       }
     })
 
@@ -1410,10 +1392,8 @@ App.setup_sample = () => {
     App.open_sample()
   })
 
-  DOM.ev(`#sample_title`, `auxclick`, (e) => {
-    if (e.button === 1) {
-      App.open_sample(true)
-    }
+  DOM.ev(`#sample_title`, `middle_click`, (e) => {
+    App.open_sample(true)
   })
 
   DOM.ev(`#sample_prev`, `click`, () => {

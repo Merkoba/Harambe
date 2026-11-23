@@ -224,11 +224,9 @@ App.sanitize_font_size = (value) => {
 }
 
 App.register_default_setting = (name, value) => {
-  DOM.ev(`#settings_label_${name}`, `auxclick`, (e) => {
-    if (e.button === 1) {
-      DOM.el(`#settings_${name}`).value = value
-      App.set_cookie(name, value)
-    }
+  DOM.ev(`#settings_label_${name}`, `middle_click`, (e) => {
+    DOM.el(`#settings_${name}`).value = value
+    App.set_cookie(name, value)
   })
 }
 

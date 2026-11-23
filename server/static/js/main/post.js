@@ -17,10 +17,8 @@ App.init = () => {
       App.edit_post()
     })
 
-    DOM.ev(edit, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.delete_post()
-      }
+    DOM.ev(edit, `middle_click`, (e) => {
+      App.delete_post()
     })
 
     DOM.ev(edit, `contextmenu`, (e) => {
@@ -72,10 +70,8 @@ App.init = () => {
       App.show_user_opts(App.post.user_id, App.post.uploader_str || uploader.title || uploader.textContent)
     })
 
-    DOM.ev(uploader, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.show_user_opts(App.post.user_id, App.post.uploader_str || uploader.title || uploader.textContent)
-      }
+    DOM.ev(uploader, `middle_click`, (e) => {
+      App.show_user_opts(App.post.user_id, App.post.uploader_str || uploader.title || uploader.textContent)
     })
   }
 
@@ -84,14 +80,8 @@ App.init = () => {
   if (menu) {
     App.setup_menu_opts()
 
-    DOM.ev(menu, `click`, () => {
+    DOM.evs(menu, [`click`, `middle_click`], () => {
       App.msg_show(`menu`)
-    })
-
-    DOM.ev(menu, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.msg_show(`menu`)
-      }
     })
 
     DOM.ev(menu, `contextmenu`, (e) => {
@@ -107,10 +97,8 @@ App.init = () => {
       App.show_explore(`menu`, false)
     })
 
-    DOM.ev(explore_btn, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.random_action(`any`)
-      }
+    DOM.ev(explore_btn, `middle_click`, (e) => {
+      App.random_action(`any`)
     })
 
     DOM.ev(explore_btn, `contextmenu`, (e) => {
@@ -137,11 +125,9 @@ App.init = () => {
       e.preventDefault()
     })
 
-    DOM.ev(vol_btn, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.toggle_volume()
-        e.preventDefault()
-      }
+    DOM.ev(vol_btn, `middle_click`, (e) => {
+      App.toggle_volume()
+      e.preventDefault()
     })
 
     DOM.ev(vol_btn, `contextmenu`, (e) => {
@@ -157,10 +143,8 @@ App.init = () => {
       App.toggle_play()
     })
 
-    DOM.ev(play_btn, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.pause_video()
-      }
+    DOM.ev(play_btn, `middle_click`, (e) => {
+      App.pause_video()
     })
 
     DOM.ev(play_btn, `contextmenu`, (e) => {
@@ -181,10 +165,8 @@ App.init = () => {
       }
     })
 
-    DOM.ev(file_btn, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.download_file(true)
-      }
+    DOM.ev(file_btn, `middle_click`, (e) => {
+      App.download_file(true)
     })
 
     DOM.ev(file_btn, `contextmenu`, (e) => {
@@ -806,10 +788,8 @@ App.start_embed = () => {
       App.toggle_max()
     })
 
-    DOM.ev(max, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.reset_media_size()
-      }
+    DOM.ev(max, `middle_click`, (e) => {
+      App.reset_media_size()
     })
 
     DOM.ev(max, `wheel`, (e) => {

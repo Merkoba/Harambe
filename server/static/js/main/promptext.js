@@ -64,10 +64,8 @@ class Promptext {
         this.button_action(btn)
       })
 
-      DOM.ev(el, `auxclick`, (e) => {
-        if (e.button === 1) {
-          this.middle_button_action(btn)
-        }
+      DOM.ev(el, `middle_click`, (e) => {
+        this.middle_button_action(btn)
       })
 
       buttons.appendChild(el)
@@ -118,10 +116,8 @@ class Promptext {
       this.submit()
     })
 
-    DOM.ev(button, `auxclick`, (e) => {
-      if (e.button === 1) {
-        this.submit(true)
-      }
+    DOM.ev(button, `middle_click`, (e) => {
+      this.submit(true)
     })
 
     this.button = button

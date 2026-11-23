@@ -218,11 +218,9 @@ App.add_picker = (show = false) => {
     }
   })
 
-  DOM.ev(el, `auxclick`, (e) => {
-    if (e.button === 1) {
-      e.preventDefault()
-      App.remove_picker(el)
-    }
+  DOM.ev(el, `middle_click`, (e) => {
+    e.preventDefault()
+    App.remove_picker(el)
   })
 
   let clear = DOM.el(`.picker_clear`, el)
@@ -462,7 +460,7 @@ App.setup_pickers = () => {
       App.remove_picker()
     })
 
-    DOM.ev(remove_picker_btn, `auxclick`, (e) => {
+    DOM.ev(remove_picker_btn, `middle_click`, (e) => {
       App.remove_all_pickers()
     })
   }
@@ -776,10 +774,8 @@ App.setup_submit = () => {
       App.submit_form()
     })
 
-    DOM.ev(submit_btn, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.remove_picker()
-      }
+    DOM.ev(submit_btn, `middle_click`, (e) => {
+      App.remove_picker()
     })
   }
 }
@@ -808,14 +804,8 @@ App.setup_menu = () => {
   if (menu_btn) {
     App.setup_menu_opts(false)
 
-    DOM.ev(menu_btn, `click`, (e) => {
+    DOM.evs(menu_btn, [`click`, `middle_click`], (e) => {
       App.msg_show(`menu`)
-    })
-
-    DOM.ev(menu_btn, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.msg_show(`menu`)
-      }
     })
   }
 }
@@ -835,11 +825,7 @@ App.setup_image = () => {
       App.file_trigger()
     })
 
-    DOM.ev(image, `auxclick`, (e) => {
-      App.reset_file()
-    })
-
-    DOM.ev(image, `error`, (e) => {
+    DOM.evs(image, [`error`, `middle_click`], (e) => {
       App.reset_file()
     })
   }
@@ -849,11 +835,7 @@ App.setup_video = () => {
   let video = DOM.el(`#video`)
 
   if (video) {
-    DOM.ev(video, `auxclick`, (e) => {
-      App.reset_file()
-    })
-
-    DOM.ev(video, `error`, (e) => {
+    DOM.evs(video, [`error`, `middle_click`], (e) => {
       App.reset_file()
     })
   }
@@ -950,7 +932,7 @@ App.setup_pastebin = () => {
       App.add_pastebin()
     })
 
-    DOM.ev(menu_text, `auxclick`, (e) => {
+    DOM.ev(menu_text, `middle_click`, (e) => {
       App.remove_pastebin()
     })
   }

@@ -738,18 +738,16 @@ App.bind_button = (args = {}) => {
   }
 
   if (args.mfunc || args.func) {
-    DOM.ev(el, `auxclick`, (e) => {
-      if (e.button === 1) {
-        if (args.mclose) {
-          App[msg_name].close()
-        }
+    DOM.ev(el, `middle_click`, (e) => {
+      if (args.mclose) {
+        App[msg_name].close()
+      }
 
-        if (args.mfunc) {
-          args.mfunc()
-        }
-        else if (args.func) {
-          args.func()
-        }
+      if (args.mfunc) {
+        args.mfunc()
+      }
+      else if (args.func) {
+        args.func()
       }
     })
   }
@@ -1499,10 +1497,8 @@ App.render_explore_overview = (items = []) => {
       App.location(item.url || `/post/${item.name}`)
     })
 
-    DOM.ev(card, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.open_tab(item.url || `/post/${item.name}`)
-      }
+    DOM.ev(card, `middle_click`, (e) => {
+      App.open_tab(item.url || `/post/${item.name}`)
     })
   }
 }

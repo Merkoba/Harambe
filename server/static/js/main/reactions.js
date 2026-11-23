@@ -19,11 +19,7 @@ App.setup_reactions = () => {
       }
     })
 
-    DOM.ev(reacts, `auxclick`, (e) => {
-      if (e.button !== 1) {
-        return
-      }
-
+    DOM.ev(reacts, `middle_click`, (e) => {
       let el = e.target.closest(`.reaction_item`)
       App.active_item = el
 
@@ -561,13 +557,11 @@ App.add_icon_events = () => {
     }
   })
 
-  DOM.ev(container, `auxclick`, (e) => {
-    if (e.button === 1) {
-      if (e.target.closest(`.icon_item`)) {
-        let item = e.target.closest(`.icon_item`)
-        App.selected_icon = item.dataset.icon
-        App.enter_icons(item, false)
-      }
+  DOM.ev(container, `middle_click`, (e) => {
+    if (e.target.closest(`.icon_item`)) {
+      let item = e.target.closest(`.icon_item`)
+      App.selected_icon = item.dataset.icon
+      App.enter_icons(item, false)
     }
   })
 }

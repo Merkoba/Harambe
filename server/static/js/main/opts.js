@@ -684,10 +684,8 @@ App.setup_next_buttons = () => {
       App.next_action(type, false, App.explore_user_id)
     })
 
-    DOM.ev(el, `auxclick`, (e) => {
-      if (e.button === 1) {
-        App.next_action(type, true, App.explore_user_id)
-      }
+    DOM.ev(el, `middle_click`, (e) => {
+      App.next_action(type, true, App.explore_user_id)
     })
   }
 
