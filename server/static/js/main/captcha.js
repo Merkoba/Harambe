@@ -4,6 +4,7 @@ App.setup_captcha = (args = {}) => {
   let submit_btn = args.submit_btn || null
   let on_error = args.on_error || (() => {})
   let on_clear_error = args.on_clear_error || (() => {})
+  let on_submit = args.on_submit || null
   let img = container ? DOM.el(`#captcha_img`, container) : null
   let key_input = container ? DOM.el(`#captcha_key`, container) : null
   let solution_input = container ? DOM.el(`#solution`, container) : null
@@ -232,7 +233,13 @@ App.setup_captcha = (args = {}) => {
     load(false).then((status) => {
       if ((status === `disabled`) && form) {
         set_submit_busy(submit_btn ? submit_btn.dataset.busy : ``)
-        form.submit()
+
+        if (on_submit) {
+          on_submit()
+        }
+        else {
+          form.submit()
+        }
       }
     })
   }

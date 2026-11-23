@@ -455,7 +455,7 @@ class Config:
         # Max captcha time in seconds before a captcha expires
         self.max_captcha_time: int = 180
 
-        # Master toggle to enable or disable all captchas (login and registration)
+        # Master toggle to enable or disable all captchas (login, registration, contact, and upload)
         self.captcha_enabled: bool = True
 
         # Enable captcha for login (requires captcha_enabled = True)
@@ -467,18 +467,20 @@ class Config:
         # Enable captcha for the contact form (requires captcha_enabled = True)
         self.contact_captcha_enabled: bool = True
 
-        # Number of operands in the login sum captcha (minimum 2, e.g. 2 -> "34+12")
+        # Enable captcha for web uploads (requires captcha_enabled = True)
+        self.upload_captcha_enabled: bool = True
+
+        # Number of operands in the captcha (minimum 2, e.g. 4 -> "34+12+56+78")
         self.login_captcha_items: int = 2
-
-        # Number of operands in the registration sum captcha (minimum 2, e.g. 4 -> "34+12+56+78")
         self.register_captcha_items: int = 4
-
-        # Number of operands in the contact form sum captcha (minimum 2)
         self.contact_captcha_items: int = 3
+        self.upload_captcha_items: int = 2
 
-        # Min and max values for operands in sum captchas (inclusive)
-        self.captcha_min_num: int = 10
-        self.captcha_max_num: int = 99
+        # Number of digits per operand in sum captchas (1 -> 1-9, 2 -> 10-99, etc.)
+        self.login_captcha_digits: int = 1
+        self.register_captcha_digits: int = 2
+        self.contact_captcha_digits: int = 1
+        self.upload_captcha_digits: int = 1
 
         # Enable the pastebin feature
         self.pastebin_enabled = True

@@ -1,10 +1,16 @@
 App.init = () => {
   App.is_upload = true
   App.clicked = false
+  App.make_file_declined = false
 
   window.addEventListener(`pageshow`, (e) => {
     App.close_modals()
     App.clicked = false
+    App.make_file_declined = false
+
+    if (e.persisted && App.captcha) {
+      App.captcha.reset()
+    }
   })
 
   App.setup_dragdrop()
@@ -12,6 +18,7 @@ App.init = () => {
   App.setup_video()
   App.setup_menu()
   App.setup_non_user()
+  App.setup_upload_captcha()
   App.setup_submit()
   App.setup_actions()
   App.setup_zip()
@@ -20,6 +27,33 @@ App.init = () => {
   App.setup_pastebin()
   App.setup_description()
   App.focus_title()
+}
+
+App.setup_upload_captcha = () => {
+  let form = DOM.el(`#form`)
+  let submit_btn = DOM.el(`#submit_btn`)
+
+  App.captcha = App.setup_captcha({
+    container: DOM.el(`#captcha_box`),
+    form,
+    submit_btn,
+    on_error: (text, focus_el = null) => {
+      if (focus_el) {
+        focus_el.classList.add(`input_invalid`)
+      }
+
+      App.popmsg(text, () => {
+        if (focus_el) {
+          focus_el.focus()
+        }
+      })
+    },
+    on_submit: () => {
+      App.clicked = true
+      App.uploading()
+      form.submit()
+    },
+  })
 }
 
 App.validate = (args = {}) => {
@@ -38,7 +72,7 @@ App.validate = (args = {}) => {
   let title = App.get_title()
   let description = App.get_description()
 
-  if (args.make_file) {
+  if (args.make_file && !App.make_file_declined) {
     if (description && App.is_filename(title)) {
       App.ask_make_file()
       return false
@@ -93,11 +127,32 @@ App.validate = (args = {}) => {
     }
   }
 
+  if (App.is_mage && args.check_magic) {
+    if (!App.check_magic()) {
+      return false
+    }
+  }
+
+  if (App.captcha) {
+    if (App.captcha.is_loading()) {
+      return false
+    }
+
+    if (App.captcha.is_required() && !App.captcha.is_loaded()) {
+      App.captcha.request_for_submit()
+      return false
+    }
+
+    if (!App.captcha.validate()) {
+      return false
+    }
+  }
+
   App.clicked = true
 
-  if (App.is_mage && args.check_magic) {
-    App.clicked = false
-    return App.check_magic()
+  if (App.captcha) {
+    let submit_btn = DOM.el(`#submit_btn`)
+    App.captcha.set_submit_busy(submit_btn ? submit_btn.dataset.busy : ``)
   }
 
   App.uploading()
@@ -109,7 +164,10 @@ App.submit_form = (check = true, args = {}) => {
     return
   }
 
-  App.uploading()
+  if (!check) {
+    App.uploading()
+  }
+
   DOM.el(`#form`).submit()
 }
 
@@ -641,11 +699,17 @@ App.check_magic = () => {
       question: false,
       callback_yes: () => {
         cb.checked = true
-        App.submit_form(false)
+        App.submit_form(true, {
+          make_file: false,
+          check_magic: false,
+        })
       },
       callback_no: () => {
         cb.checked = false
-        App.submit_form(false)
+        App.submit_form(true, {
+          make_file: false,
+          check_magic: false,
+        })
       },
       yes: `Do that`,
       no: `Just Upload`,
@@ -911,6 +975,10 @@ App.setup_keys = (e) => {
       if ([`title`].includes(e.target.id)) {
         action_1(e)
       }
+      else if ((e.target.id === `solution`) && !e.ctrlKey) {
+        e.preventDefault()
+        action_1(e)
+      }
       else if ([`description`].includes(e.target.id)) {
         action_2(e)
       }
@@ -1030,9 +1098,21 @@ App.focus_title = () => {
 }
 
 App.setup_description = () => {
+  let title = DOM.el(`#title`)
+
+  if (title) {
+    DOM.ev(title, `input`, () => {
+      App.make_file_declined = false
+    })
+  }
+
   let description = DOM.el(`#description`)
 
   if (description) {
+    DOM.ev(description, `input`, () => {
+      App.make_file_declined = false
+    })
+
     DOM.ev(description, `blur`, (e) => {
       description.value = App.untab_string(description.value)
     })
@@ -1103,6 +1183,7 @@ App.ask_make_file = () => {
       App.clear_description()
     },
     callback_no: () => {
+      App.make_file_declined = true
       App.submit_form(true, {
         make_file: false,
       })

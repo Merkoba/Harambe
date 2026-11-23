@@ -4,6 +4,7 @@
 <meta name="description" content="{{description}}">
 <title>{{main_title}}</title>
 <link rel="stylesheet" href="static/css/upload.css">
+<script src="/static/js/main/captcha.js"></script>
 <script src="/static/js/main/upload.js"></script>
 {% endblock %}
 
@@ -103,6 +104,16 @@
         <div id="pastebins" class="hidden"></div>
         {% endif %}
 
+        {% if is_user and upload_enabled and captcha_enabled %}
+        <div id="captcha_box" class="hidden" data-captcha-purpose="upload">
+            <div class="captcha_header">
+                <label for="solution">Captcha</label>
+                <button type="button" id="captcha_refresh" class="captcha_refresh">New puzzle</button>
+            </div>
+            {% include "captcha.jinja" %}
+        </div>
+        {% endif %}
+
         <div id="buttons">
             <button type="button" id="menu_btn" title="Shift + Shift">{{icons.menu}}&nbsp;&nbsp;Menu</button>
 
@@ -111,7 +122,7 @@
             {% endif %}
 
             {% if is_user and upload_enabled %}
-            <button id="submit_btn" type="button" title="Upload the file(s) - Ctrl + Enter">{{icons.upload}}&nbsp;&nbsp;Upload</button>
+            <button id="submit_btn" type="button" data-busy="Uploading..." title="Upload the file(s) - Ctrl + Enter">{{icons.upload}}&nbsp;&nbsp;Upload</button>
             {% endif %}
 
             {% if not is_user %}

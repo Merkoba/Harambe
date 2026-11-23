@@ -645,11 +645,12 @@ def upload() -> Any:
         max_description_length=config.max_description_length,
         default_privacy=default_privacy,
         banners=banners,
+        captcha_enabled=utils.captcha_enabled("upload"),
         **common_configs(user),
     )
 
 
-@app.route(f"/{config.api_upload_endpoint}", methods=["POST"])
+@app.route(f"/api/{config.api_upload_endpoint}", methods=["POST"])
 def api_upload() -> Any:
     if not config.api_upload_enabled:
         return "error"
@@ -1161,7 +1162,7 @@ def edit_privacy() -> Any:
 # AUTH
 
 
-CAPTCHA_PURPOSES = ("login", "register", "contact")
+CAPTCHA_PURPOSES = ("login", "register", "contact", "upload")
 
 
 def make_captcha(purpose: str) -> tuple[str, str]:
@@ -1192,6 +1193,15 @@ def request_captcha() -> Any:
             return error_json
 
         if (purpose == "register") and (not config.register_enabled) and (not is_admin):
+            return error_json
+    elif purpose == "upload":
+        current_user = get_user()
+
+        if (
+            (not current_user)
+            or (not config.web_upload_enabled)
+            or (not current_user.poster)
+        ):
             return error_json
     elif not config.contact_enabled:
         return error_json

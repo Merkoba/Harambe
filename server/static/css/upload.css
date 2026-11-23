@@ -373,3 +373,73 @@ input[type="checkbox"] {
 #legal_links a:hover {
     text-decoration: underline;
 }
+
+#captcha_box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+#captcha_box .captcha_header {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+}
+
+#captcha_box label {
+    font-size: 0.9rem;
+    font-weight: bold;
+}
+
+.captcha_refresh {
+    font-family: inherit;
+    font-size: 0.78rem;
+    padding: 0.1rem 0.45rem;
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    border: 1px solid var(--frame_color);
+    cursor: pointer;
+}
+
+.captcha_refresh:hover {
+    filter: brightness(0.95);
+    border-color: var(--button_border);
+}
+
+.captcha_refresh:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+#captcha_box img {
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--frame_color);
+}
+
+#captcha_box input[type="text"] {
+    text-align: center;
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    border: 1px solid var(--frame_color);
+    outline: none;
+    padding: 0.35rem 0.5rem;
+}
+
+#captcha_box input[type="text"]:focus {
+    border-color: var(--accent_color);
+}
+
+#captcha_box input.input_invalid,
+#captcha_box input.input_invalid:focus {
+    border-color: #ff6b6b;
+}
+
+#buttons button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}

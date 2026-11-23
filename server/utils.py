@@ -547,7 +547,7 @@ def random_string(n: int) -> str:
 
 
 def captcha_enabled(purpose: str) -> bool:
-    """Return whether captcha is enabled for the given form ('login', 'register', or 'contact')."""
+    """Return whether captcha is enabled for the given form ('login', 'register', 'contact', or 'upload')."""
     if not config.captcha_enabled:
         return False
 
@@ -560,6 +560,9 @@ def captcha_enabled(purpose: str) -> bool:
     if purpose == "contact":
         return bool(config.contact_captcha_enabled)
 
+    if purpose == "upload":
+        return bool(config.upload_captcha_enabled)
+
     return False
 
 
@@ -569,20 +572,41 @@ def captcha_items(purpose: str) -> int:
         raw = config.login_captcha_items
     elif purpose == "contact":
         raw = config.contact_captcha_items
+    elif purpose == "upload":
+        raw = config.upload_captcha_items
     else:
         raw = config.register_captcha_items
 
     return max(2, int(raw))
 
 
+def captcha_digits(purpose: str) -> int:
+    """Return the configured number of digits per operand for the given form (1-6)."""
+    if purpose == "login":
+        raw = config.login_captcha_digits
+    elif purpose == "contact":
+        raw = config.contact_captcha_digits
+    elif purpose == "upload":
+        raw = config.upload_captcha_digits
+    else:
+        raw = config.register_captcha_digits
+
+    return max(1, min(int(raw), 6))
+
+
 def get_captcha(
-    items: int | None = None, purpose: str = "register"
+    items: int | None = None,
+    purpose: str = "register",
+    digits: int | None = None,
 ) -> tuple[BytesIO, str]:
-    # Clamp operand count and value bounds so misconfigured values never crash
+    # Clamp operand count and digit count so misconfigured values never crash
     # or produce trivial/zero-sum captchas.
     count = max(2, int(items)) if items is not None else captcha_items(purpose)
-    min_num = max(1, int(config.captcha_min_num))
-    max_num = max(min_num, int(config.captcha_max_num))
+    num_digits = (
+        max(1, min(int(digits), 6)) if digits is not None else captcha_digits(purpose)
+    )
+    min_num = 10 ** (num_digits - 1)
+    max_num = (10**num_digits) - 1
     span = (max_num - min_num) + 1
 
     nums = [secrets.randbelow(span) + min_num for _ in range(count)]
@@ -591,8 +615,8 @@ def get_captcha(
     question = "+".join(str(num) for num in nums)
 
     # SECURITY: Use a random key so captcha keys can't be predicted or collide,
-    # and bind each key to its purpose ('login' vs 'register') so an easier
-    # login captcha cannot be replayed against the harder registration endpoint.
+    # and bind each key to its purpose ('login', 'register', 'contact', 'upload')
+    # so an easier captcha cannot be replayed against a harder endpoint.
     key = f"{CAPTCHA_KEY_PREFIX}{secrets.token_hex(16)}"
 
     redis_save(

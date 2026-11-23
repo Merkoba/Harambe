@@ -219,8 +219,14 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     if not user.poster:
         return error("You are not allowed to upload")
 
-    if (mode == "cli") and (not user.apiuser):
+    if (mode == "api") and (not user.apiuser):
         return error("You are not allowed to upload through the API")
+
+    if mode == "normal":
+        ok_captcha, captcha_msg = utils.verify_captcha(request, "upload")
+
+        if not ok_captcha:
+            return error(captcha_msg)
 
     u_ok, u_msg = user_procs.check_user_limit(user)
 
@@ -557,4 +563,4 @@ def api_upload(request: Request) -> tuple[bool, str]:
     if not user.apiuser:
         return error("You are not allowed to upload through the API")
 
-    return upload(request, user, "cli")
+    return upload(request, user, "api")
