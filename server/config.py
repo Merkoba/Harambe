@@ -194,8 +194,8 @@ class Config:
 
         # The endpoint for api uploads for your scripts
         # This should be relatively secret
-        # site.com/api/apiupload
-        self.api_upload_endpoint = "apiupload"
+        # site.com/api/api/upload
+        self.api_upload_endpoint = "upload"
 
         # Max size in megabytes to consider files for media embeds
         # Make it 0 to allow any size
