@@ -792,7 +792,8 @@ App.do_filter = () => {
     let views = item.dataset.views
     let listed = item.dataset.listed
     let mtype = item.dataset.mtype
-    let uname = item.dataset.username
+    let uname = item.dataset.uname
+    let name = item.dataset.name
     let ext = item.dataset.ext
     let username = item.dataset.username
     let rpm = item.dataset.rpm
@@ -822,7 +823,7 @@ App.do_filter = () => {
 
     let opts = [
       post, ago, date, size, title, original, uploader, views, mage, apiuser,
-      listed, mtype, uname, ext, username, rpm, max_size, mark, full, lister,
+      listed, mtype, uname, name, ext, username, rpm, max_size, mark, full, lister,
       reg_date, last_date, admin, reader, value_, num_posts, num_reactions,
       privacy, regdate_ago, lastdate_ago, description,
       subject, contact, sender, body, read_str, ip,
