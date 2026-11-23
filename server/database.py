@@ -62,6 +62,7 @@ schemas = {
         "poster": "integer default 1",
         "reacter": "integer default 1",
         "mage": "integer default 0",
+        "apiuser": "integer default 0",
     },
     "messages": {
         "id": "integer primary key autoincrement",
@@ -165,6 +166,7 @@ class User:
     poster: bool
     reacter: bool
     mage: bool
+    apiuser: bool
     num_posts: int | None = None
     num_reactions: int | None = None
 
@@ -1145,6 +1147,7 @@ def add_user(
     poster: bool | None = None,
     reacter: bool | None = None,
     mage: bool | None = None,
+    apiuser: bool | None = None,
     user_id: int | None = None,
 ) -> int | None:
     if (not username) or (not password):
@@ -1155,6 +1158,7 @@ def add_user(
     poster_val = config.default_poster if poster is None else poster
     reacter_val = config.default_reacter if reacter is None else reacter
     mage_val = config.default_mage if mage is None else mage
+    apiuser_val = config.default_apiuser if apiuser is None else apiuser
 
     connection = get_conn()
     conn, c = connection.tuple()
@@ -1173,6 +1177,7 @@ def add_user(
         poster_val,
         reacter_val,
         mage_val,
+        apiuser_val,
     ]
 
     columns = [
@@ -1188,6 +1193,7 @@ def add_user(
         "poster",
         "reacter",
         "mage",
+        "apiuser",
     ]
 
     try:
@@ -1229,6 +1235,7 @@ def make_user(row: dict[str, Any]) -> User:
         poster=bool(row.get("poster")),
         reacter=bool(row.get("reacter")),
         mage=bool(row.get("mage")),
+        apiuser=bool(row.get("apiuser")),
     )
 
 

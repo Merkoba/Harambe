@@ -992,6 +992,20 @@ App.setup_user_edit_opts = (show = false) => {
       })
 
       App.bind_button({
+        what: `${name}_opts_apiuser_no`,
+        func: () => {
+          App.mod_user(`apiuser`, 0, `bool`)
+        },
+      })
+
+      App.bind_button({
+        what: `${name}_opts_apiuser_yes`,
+        func: () => {
+          App.mod_user(`apiuser`, 1, `bool`)
+        },
+      })
+
+      App.bind_button({
         what: `${name}_opts_admin_no`,
         func: () => {
           App.mod_user(`admin`, 0, `bool`)

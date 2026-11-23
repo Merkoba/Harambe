@@ -1553,6 +1553,7 @@ def edit_user(user_id: int = 0) -> Any:
             title=title,
             mode=mode,
             default_mage=config.default_mage,
+            default_apiuser=config.default_apiuser,
             **common_configs(admin),
         )
 

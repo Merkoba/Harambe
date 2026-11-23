@@ -47,9 +47,11 @@ class User:
     poster: bool
     reacter: bool
     mage: bool
+    apiuser: bool
     poster_str: str
     reacter_str: str
     mage_str: str
+    apiuser_str: str
     num_posts: int
     num_reactions: int
     regdate_ago: str
@@ -74,6 +76,7 @@ user_types = {
     "poster": "bool",
     "reacter": "bool",
     "mage": "bool",
+    "apiuser": "bool",
 }
 
 USER_SORT_FIELDS = {
@@ -90,6 +93,7 @@ USER_SORT_FIELDS = {
     "lister",
     "reader",
     "mage",
+    "apiuser",
     "mark",
     "num_posts",
     "num_reactions",
@@ -177,6 +181,7 @@ def make_user(user: DbUser, now: int) -> User:
     poster_str = "Yes" if user.poster else "No"
     reacter_str = "Yes" if user.reacter else "No"
     mage_str = "Yes" if user.mage else "No"
+    apiuser_str = "Yes" if user.apiuser else "No"
     num_posts = user.num_posts if user.num_posts else 0
     num_reactions = user.num_reactions if user.num_reactions else 0
     regdate_ago = utils.time_ago(user.register_date, now)
@@ -206,9 +211,11 @@ def make_user(user: DbUser, now: int) -> User:
         user.poster,
         user.reacter,
         user.mage,
+        user.apiuser,
         poster_str,
         reacter_str,
         mage_str,
+        apiuser_str,
         num_posts,
         num_reactions,
         regdate_ago,
@@ -247,6 +254,7 @@ USER_SQL_SORT_COLS = {
     "lister": "lister",
     "reader": "reader",
     "mage": "mage",
+    "apiuser": "apiuser",
     "mark": "mark",
     "register_date": "register_date",
     "last_date": "last_date",
@@ -317,6 +325,7 @@ def get_users(
             "mark",
             "rpm",
             "reader_str",
+            "apiuser_str",
             "num_posts",
             "num_reactions",
         ]
@@ -522,6 +531,11 @@ def edit_user(
     else:
         args["mage"] = True
 
+    if request.form.get("apiuser") is None:
+        args["apiuser"] = False
+    else:
+        args["apiuser"] = True
+
     n_args = {}
 
     for key in args:
@@ -567,6 +581,7 @@ def edit_user(
             n_args["poster"],
             n_args["reacter"],
             n_args["mage"],
+            n_args["apiuser"],
             user_id=user_id,
         )
     except sqlite3.IntegrityError:
@@ -1003,6 +1018,7 @@ def register(request: Request) -> tuple[bool, str, User | None]:
             poster=config.default_poster,
             reacter=config.default_reacter,
             mage=config.default_mage,
+            apiuser=config.default_apiuser,
         )
     except sqlite3.IntegrityError:
         return False, "User already exists", None

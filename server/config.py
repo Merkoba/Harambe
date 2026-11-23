@@ -570,6 +570,9 @@ class Config:
         # Default mage permission when adding a user
         self.default_mage = False
 
+        # Default apiuser permission when adding a user
+        self.default_apiuser = False
+
         # Default privacy for post uploads by listers
         self.default_privacy_lister = "private"
 

@@ -674,7 +674,7 @@ App.update_mod_user_ui = (items, what, value) => {
     return
   }
 
-  let bool_fields = [`admin`, `poster`, `reacter`, `lister`, `reader`, `mage`]
+  let bool_fields = [`admin`, `poster`, `reacter`, `lister`, `reader`, `mage`, `apiuser`]
 
   for (let item of items) {
     if ((what === `admin`) && (parseInt(item.dataset.user_id, 10) === App.user_id)) {
@@ -804,6 +804,7 @@ App.do_filter = () => {
     let lister = item.dataset.lister
     let reader = item.dataset.reader
     let mage = item.dataset.mage
+    let apiuser = item.dataset.apiuser
     let value_ = item.dataset.value
     let num_posts = item.dataset.num_posts
     let num_reactions = item.dataset.num_reactions
@@ -820,7 +821,7 @@ App.do_filter = () => {
     let ip = item.dataset.ip
 
     let opts = [
-      post, ago, date, size, title, original, uploader, views, mage,
+      post, ago, date, size, title, original, uploader, views, mage, apiuser,
       listed, mtype, uname, ext, username, rpm, max_size, mark, full, lister,
       reg_date, last_date, admin, reader, value_, num_posts, num_reactions,
       privacy, regdate_ago, lastdate_ago, description,

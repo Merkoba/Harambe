@@ -219,6 +219,9 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     if not user.poster:
         return error("You are not allowed to upload")
 
+    if (mode == "cli") and (not user.apiuser):
+        return error("You are not allowed to upload through the API")
+
     u_ok, u_msg = user_procs.check_user_limit(user)
 
     if not u_ok:
@@ -550,5 +553,8 @@ def api_upload(request: Request) -> tuple[bool, str]:
 
     if not user:
         return error("Invalid username or password")
+
+    if not user.apiuser:
+        return error("You are not allowed to upload through the API")
 
     return upload(request, user, "cli")

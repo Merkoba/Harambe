@@ -304,10 +304,11 @@ Additional users can be created by admins in the admin panel, or self-registered
 | `rpm` | Upload requests per minute allowed for this user (`0` uses the global `requests_per_minute`). |
 | `max_size` | Maximum upload size in MB for this user (`0` uses `max_size_user`). |
 | `reader` | Allows viewing the post/reaction lists and browsing endpoints (`/list`, `/fresh`, `/random`, `/next`). |
-| `poster` | Allows uploading files and creating posts (via both web UI and API). |
+| `poster` | Allows uploading files and creating posts (required for both web UI and API uploads). |
 | `lister` | Allows the user's `public` posts to appear in public lists and random/next/fresh rolls. |
 | `reacter` | Allows reacting to posts. |
 | `mage` | Allows using Magic conversion actions. |
+| `apiuser` | Allows uploading files through the API endpoint (`false` by default; also requires `poster`). |
 | `mark` | Optional suffix appended to post names uploaded by this user (e.g., `site.com/post/01jkxsxp4k_wlk` instead of `site.com/post/01jkxsxp4k`). Useful for identifying uploaders from URLs/filenames. |
 
 ---
@@ -434,7 +435,7 @@ Run `venv/bin/python schema.py` to initialize the database or migrate schema upd
 
 ## Upload Script
 
-[upload.rb](upload.rb) is a Ruby CLI script for uploading files or pastebins via the API endpoint (and includes a commented KDE Dolphin service menu `.desktop` entry at the top).
+[upload.rb](upload.rb) is a Ruby CLI script for uploading files or pastebins via the API endpoint (and includes a commented KDE Dolphin service menu `.desktop` entry at the top). The account used must have both the `poster` and `apiuser` permissions enabled (and `api_upload_enabled = true` in `server/config.toml`).
 
 Edit `url`, `username`, `password`, and `endpoint` (matching `api_upload_endpoint` in `config.toml`) at the top of the script.
 

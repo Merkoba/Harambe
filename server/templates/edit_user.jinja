@@ -101,6 +101,16 @@
             {% endif %}
         </div>
 
+        <div class="checkbox">
+            <div>Can Upload Via API</div>
+
+            {% if ((not user) and default_apiuser) or (user and user.apiuser) %}
+            <input id="apiuser" name="apiuser" type="checkbox" checked>
+            {% else %}
+            <input id="apiuser" name="apiuser" type="checkbox">
+            {% endif %}
+        </div>
+
         <input type="submit" value="Submit">
     </form>
 
