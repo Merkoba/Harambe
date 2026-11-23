@@ -176,7 +176,7 @@ file_paths.each_with_index do |file_path, idx|
 end
 
 # Make the POST request and capture the response
-uri = URI("#{url}/#{endpoint}")
+uri = URI("#{url}/api/#{endpoint.sub(%r{^/+}, '')}")
 request = Net::HTTP::Post.new(uri)
 form_data = []
 

@@ -9,6 +9,7 @@ Disallow: /get_overview
 Disallow: /get_sample
 Disallow: /get_icons
 Disallow: /data/
+Disallow: /api/
 Disallow: /refresh
 Disallow: /login
 Disallow: /register

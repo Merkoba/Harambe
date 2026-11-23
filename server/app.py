@@ -650,12 +650,16 @@ def upload() -> Any:
     )
 
 
-@app.route(f"/api/{config.api_upload_endpoint}", methods=["POST"])
+@app.route(f"/api/{config.api_upload_endpoint.strip().lstrip('/')}", methods=["POST"])
 def api_upload() -> Any:
     if not config.api_upload_enabled:
-        return "error"
+        return "Error: API uploads are disabled", 403
 
-    _, msg = upload_procs.api_upload(request)
+    ok, msg = upload_procs.api_upload(request)
+
+    if not ok:
+        return msg, 400
+
     return msg
 
 
