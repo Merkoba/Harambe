@@ -59,10 +59,10 @@ App.init = () => {
     let val = username_input.value.trim()
 
     if (!val) {
-      username_input.classList.remove(`input_invalid`, `input_valid`)
+      username_input.classList.remove(`input_invalid`)
 
       if (username_hint) {
-        username_hint.textContent = `Letters and numbers only (A–Z, 0–9)`
+        username_hint.textContent = `Letters & numbers`
         username_hint.classList.remove(`hint_error`, `hint_ok`)
       }
 
@@ -71,10 +71,9 @@ App.init = () => {
 
     if (!username_re.test(val)) {
       username_input.classList.add(`input_invalid`)
-      username_input.classList.remove(`input_valid`)
 
       if (username_hint) {
-        username_hint.textContent = `Use only English letters (A–Z) and numbers (0–9)`
+        username_hint.textContent = `Letters & numbers only`
         username_hint.classList.add(`hint_error`)
         username_hint.classList.remove(`hint_ok`)
       }
@@ -83,12 +82,10 @@ App.init = () => {
     }
 
     username_input.classList.remove(`input_invalid`)
-    username_input.classList.add(`input_valid`)
 
     if (username_hint) {
-      username_hint.textContent = `Looks good`
-      username_hint.classList.remove(`hint_error`)
-      username_hint.classList.add(`hint_ok`)
+      username_hint.textContent = `Letters & numbers`
+      username_hint.classList.remove(`hint_error`, `hint_ok`)
     }
 
     return true
@@ -104,7 +101,7 @@ App.init = () => {
     let pw2 = password_2_input.value
 
     if (!pw2) {
-      password_2_input.classList.remove(`input_invalid`, `input_valid`)
+      password_2_input.classList.remove(`input_invalid`)
 
       if (password_hint) {
         password_hint.textContent = ``
@@ -117,10 +114,9 @@ App.init = () => {
 
     if (pw1 !== pw2) {
       password_2_input.classList.add(`input_invalid`)
-      password_2_input.classList.remove(`input_valid`)
 
       if (password_hint) {
-        password_hint.textContent = `Passwords do not match`
+        password_hint.textContent = `Mismatch`
         password_hint.classList.add(`hint_error`)
         password_hint.classList.remove(`hint_ok`)
         DOM.show(password_hint)
@@ -131,10 +127,9 @@ App.init = () => {
 
     if (pw1.length < min_len) {
       password_2_input.classList.add(`input_invalid`)
-      password_2_input.classList.remove(`input_valid`)
 
       if (password_hint) {
-        password_hint.textContent = `Password must be at least ${min_len} characters`
+        password_hint.textContent = `Too short`
         password_hint.classList.add(`hint_error`)
         password_hint.classList.remove(`hint_ok`)
         DOM.show(password_hint)
@@ -145,10 +140,9 @@ App.init = () => {
 
     password_input.classList.remove(`input_invalid`)
     password_2_input.classList.remove(`input_invalid`)
-    password_2_input.classList.add(`input_valid`)
 
     if (password_hint) {
-      password_hint.textContent = `Passwords match`
+      password_hint.textContent = `Match`
       password_hint.classList.remove(`hint_error`)
       password_hint.classList.add(`hint_ok`)
       DOM.show(password_hint)
@@ -214,7 +208,7 @@ App.init = () => {
     DOM.ev(form, `submit`, (e) => {
       if (code_input && !code_input.value.trim()) {
         e.preventDefault()
-        show_error(`Please enter the registration invite code.`, code_input)
+        show_error(`Missing code`, code_input)
         return
       }
 
@@ -223,13 +217,13 @@ App.init = () => {
 
         if (!uname) {
           e.preventDefault()
-          show_error(`Please enter your username.`, username_input)
+          show_error(`Missing username`, username_input)
           return
         }
 
         if (is_register && !check_username()) {
           e.preventDefault()
-          show_error(`Username can only contain letters (A–Z) and numbers (0–9).`, username_input)
+          show_error(`Username must use letters and numbers only`, username_input)
           return
         }
       }
@@ -240,13 +234,13 @@ App.init = () => {
 
         if (!pw) {
           e.preventDefault()
-          show_error(`Please enter your password.`, password_input)
+          show_error(`Missing password`, password_input)
           return
         }
 
         if (is_register && (pw.length < min_len)) {
           e.preventDefault()
-          show_error(`Password must be at least ${min_len} characters.`, password_input)
+          show_error(`Password must be at least ${min_len} characters`, password_input)
           return
         }
       }
@@ -254,13 +248,13 @@ App.init = () => {
       if (password_2_input) {
         if (!password_2_input.value) {
           e.preventDefault()
-          show_error(`Please confirm your password.`, password_2_input)
+          show_error(`Repeat your password`, password_2_input)
           return
         }
 
         if (!check_passwords()) {
           e.preventDefault()
-          show_error(`Passwords do not match.`, password_2_input)
+          show_error(`Passwords do not match`, password_2_input)
           return
         }
       }
@@ -270,13 +264,13 @@ App.init = () => {
 
         if (!sol) {
           e.preventDefault()
-          show_error(`Please solve the math check.`, solution_input)
+          show_error(`Missing captcha solution`, solution_input)
           return
         }
 
         if (!int_re.test(sol)) {
           e.preventDefault()
-          show_error(`Please enter a whole number for the math check.`, solution_input)
+          show_error(`Captcha solution must be a number`, solution_input)
           return
         }
       }
