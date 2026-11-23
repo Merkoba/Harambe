@@ -653,6 +653,7 @@ App.bind_button = (args = {}) => {
     icon: ``,
     close: true,
     mclose: true,
+    close_all: false,
     class: ``,
     title: ``,
   }
@@ -729,7 +730,10 @@ App.bind_button = (args = {}) => {
 
   if (args.func) {
     DOM.ev(el, `click`, (e) => {
-      if (args.close) {
+      if (args.close_all) {
+        App.close_modals()
+      }
+      else if (args.close) {
         App[msg_name].close()
       }
 
@@ -739,7 +743,10 @@ App.bind_button = (args = {}) => {
 
   if (args.mfunc || args.func) {
     DOM.ev(el, `middle_click`, (e) => {
-      if (args.mclose) {
+      if (args.close_all) {
+        App.close_modals()
+      }
+      else if (args.mclose) {
         App[msg_name].close()
       }
 
@@ -753,7 +760,10 @@ App.bind_button = (args = {}) => {
   }
 
   DOM.ev(el, `contextmenu`, (e) => {
-    if (args.close) {
+    if (args.close_all) {
+      App.close_modals()
+    }
+    else if (args.close) {
       App[msg_name].close()
     }
 
@@ -857,7 +867,9 @@ App.goto_url = (url, new_tab = false) => {
 }
 
 App.close_modals = () => {
-  Msg.msg.close_all()
+  if (Msg.msg) {
+    Msg.msg.close_all_higher()
+  }
 }
 
 App.timeago = (date) => {
@@ -1494,6 +1506,7 @@ App.render_explore_overview = (items = []) => {
     container.appendChild(card)
 
     DOM.ev(card, `click`, () => {
+      App.close_modals()
       App.location(item.url || `/post/${item.name}`)
     })
 

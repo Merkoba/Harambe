@@ -119,6 +119,7 @@ App.setup_menu_opts = (show = false) => {
           App.random_post()
         },
         icon: App.icon(`explore`),
+        close: false,
       })
 
       App.bind_button({
@@ -253,6 +254,7 @@ App.setup_you_opts = (show = false, parent = ``) => {
           App.random_post(user_id)
         },
         icon: App.icon(`explore`),
+        close: false,
         title: `Explore your posts`,
       })
 
@@ -681,6 +683,7 @@ App.setup_next_buttons = () => {
     el.title = `Go to the next ${label} chronologically`
 
     DOM.ev(el, `click`, () => {
+      App.close_modals()
       App.next_action(type, false, App.explore_user_id)
     })
 
@@ -722,6 +725,7 @@ App.setup_random_opts = (show = false, parent = ``, name = `explore`, title = ``
       },
       icon: App.media_icon(type),
       class: cls,
+      close_all: true,
       title: `Go to a random ${label}`,
     })
   }
