@@ -1,29 +1,153 @@
 {% extends "base.jinja" %}
 
 {% block head %}
-<title>Register</title>
-<link rel="stylesheet" href="static/css/login.css">
-<script src="/static/js/main/register.js"></script>
+<title>Register - {{main_title}}</title>
+<link rel="stylesheet" href="/static/css/login.css">
+<script src="/static/js/main/login.js"></script>
 {% endblock %}
 
 {% block body %}
 <div id="main">
-    {% if message %}
-    <div id="message">{{message}}</div>
-    {% endif %}
+    <div id="auth_card" class="auth_card_register">
+        <div class="auth_top">
+            <a class="auth_brand" href="/" title="Back to {{main_title}}">
+                <span class="auth_brand_arrow" aria-hidden="true">&larr;</span>
+                <span>{{main_title}}</span>
+            </a>
 
-    <form id="form" action="/register" method="post">
-        {% include "captcha.jinja" %}
+            {% if login_enabled %}
+            <nav class="auth_tabs" aria-label="Account navigation">
+                <a class="auth_tab" href="/login">Log In</a>
+                <a class="auth_tab active" href="/register" aria-current="page">Register</a>
+            </nav>
+            {% endif %}
+        </div>
 
-        {% if register_code %}
-        <input type="text" id="code" name="code" placeholder="Code">
+        <header class="auth_header">
+            <h1 class="auth_title">Create an account</h1>
+            <p class="auth_subtitle">Join {{main_title}} to upload files and react to posts.</p>
+        </header>
+
+        <div id="message" role="alert"{% if not message %} class="hidden"{% endif %}>{{message}}</div>
+
+        <form id="form" action="/register" method="post">
+            {% if register_code %}
+            <div class="field">
+                <label for="code">Invite Code</label>
+                <input
+                    type="text"
+                    id="code"
+                    name="code"
+                    value="{{entered_code}}"
+                    placeholder="Enter registration code"
+                    autocomplete="off"
+                    required
+                >
+            </div>
+            {% endif %}
+
+            <div class="field">
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    value="{{entered_username}}"
+                    placeholder="Choose a username"
+                    maxlength="{{max_username_length}}"
+                    pattern="[A-Za-z0-9]+"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    required
+                >
+                <div id="username_hint" class="field_hint">Letters and numbers only (A&ndash;Z, 0&ndash;9)</div>
+            </div>
+
+            <div class="field">
+                <div class="field_header">
+                    <label for="password">Password</label>
+                    <span id="caps_hint" class="caps_hint hidden">Caps Lock is on</span>
+                </div>
+                <div class="password_wrap">
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="At least {{min_password_length}} characters"
+                        minlength="{{min_password_length}}"
+                        maxlength="{{max_password_length}}"
+                        autocomplete="new-password"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="toggle_pw"
+                        data-target="password"
+                        aria-label="Show password"
+                        aria-pressed="false"
+                    >Show</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="password_2">Confirm Password</label>
+                <div class="password_wrap">
+                    <input
+                        type="password"
+                        id="password_2"
+                        name="password_2"
+                        placeholder="Re-enter your password"
+                        minlength="{{min_password_length}}"
+                        maxlength="{{max_password_length}}"
+                        autocomplete="new-password"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="toggle_pw"
+                        data-target="password_2"
+                        aria-label="Show confirm password"
+                        aria-pressed="false"
+                    >Show</button>
+                </div>
+                <div id="password_hint" class="field_hint hidden"></div>
+            </div>
+
+            <div class="field">
+                <div class="field_header">
+                    <label for="name">Public Name</label>
+                    <span class="optional_tag">Optional</span>
+                </div>
+                <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    value="{{entered_name}}"
+                    placeholder="Shown on posts (defaults to username)"
+                    maxlength="{{max_name_length}}"
+                    autocomplete="nickname"
+                >
+            </div>
+
+            {% if captcha %}
+            <div class="field captcha_field">
+                <label for="solution">Quick Math Check</label>
+                <div class="captcha_box">
+                    {% include "captcha.jinja" %}
+                </div>
+            </div>
+            {% endif %}
+
+            <button type="submit" id="register" class="submit_btn" data-busy="Creating account...">Create Account</button>
+        </form>
+
+        {% if login_enabled %}
+        <div class="auth_footer">
+            <span>Already have an account?</span>
+            <a href="/login">Log in</a>
+        </div>
         {% endif %}
-
-        <input type="text" id="username" name="username" placeholder="Username" maxlength="{{max_username_length}}" required>
-        <input type="password" id="password" name="password" placeholder="Password (1)" required minlength="3" maxlength="{{max_password_length}}">
-        <input type="password" id="password_2" name="password_2" placeholder="Password (2)" required minlength="3" maxlength="{{max_password_length}}">
-        <input type="text" id="name" name="name" placeholder="Public Name" maxlength="{{max_name_length}}">
-        <input type="submit" id="register" value="Register New Account">
-    </form>
+    </div>
 </div>
 {% endblock %}

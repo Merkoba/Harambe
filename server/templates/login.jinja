@@ -1,23 +1,95 @@
 {% extends "base.jinja" %}
 
 {% block head %}
-<title>Login</title>
-<link rel="stylesheet" href="static/css/login.css">
+<title>Log In - {{main_title}}</title>
+<link rel="stylesheet" href="/static/css/login.css">
 <script src="/static/js/main/login.js"></script>
 {% endblock %}
 
 {% block body %}
 <div id="main">
-    {% if message %}
-    <div id="message">{{message}}</div>
-    {% endif %}
+    <div id="auth_card">
+        <div class="auth_top">
+            <a class="auth_brand" href="/" title="Back to {{main_title}}">
+                <span class="auth_brand_arrow" aria-hidden="true">&larr;</span>
+                <span>{{main_title}}</span>
+            </a>
 
-    <form id="form" action="/login" method="post">
-        {% include "captcha.jinja" %}
+            {% if register_enabled %}
+            <nav class="auth_tabs" aria-label="Account navigation">
+                <a class="auth_tab active" href="/login" aria-current="page">Log In</a>
+                <a class="auth_tab" href="/register">Register</a>
+            </nav>
+            {% endif %}
+        </div>
 
-        <input type="text" id="username" name="username" placeholder="Username" required>
-        <input type="password" id="password" name="password" placeholder="Password" required>
-        <input type="submit" id="login" value="Log Me In">
-    </form>
+        <header class="auth_header">
+            <h1 class="auth_title">Welcome back</h1>
+            <p class="auth_subtitle">Sign in to your {{main_title}} account.</p>
+        </header>
+
+        <div id="message" role="alert"{% if not message %} class="hidden"{% endif %}>{{message}}</div>
+
+        <form id="form" action="/login" method="post">
+            <div class="field">
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    value="{{entered_username}}"
+                    placeholder="Enter your username"
+                    maxlength="{{max_username_length}}"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    required
+                >
+            </div>
+
+            <div class="field">
+                <div class="field_header">
+                    <label for="password">Password</label>
+                    <span id="caps_hint" class="caps_hint hidden">Caps Lock is on</span>
+                </div>
+                <div class="password_wrap">
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Enter your password"
+                        maxlength="{{max_password_length}}"
+                        autocomplete="current-password"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="toggle_pw"
+                        data-target="password"
+                        aria-label="Show password"
+                        aria-pressed="false"
+                    >Show</button>
+                </div>
+            </div>
+
+            {% if captcha %}
+            <div class="field captcha_field">
+                <label for="solution">Quick Math Check</label>
+                <div class="captcha_box">
+                    {% include "captcha.jinja" %}
+                </div>
+            </div>
+            {% endif %}
+
+            <button type="submit" id="login" class="submit_btn" data-busy="Logging in...">Log In</button>
+        </form>
+
+        {% if register_enabled %}
+        <div class="auth_footer">
+            <span>New to {{main_title}}?</span>
+            <a href="/register">Create an account</a>
+        </div>
+        {% endif %}
+    </div>
 </div>
 {% endblock %}

@@ -1175,16 +1175,17 @@ def make_captcha(purpose: str) -> tuple[str, str]:
 @limiter.limit(rate_limit(6))
 @payload_check()
 def login() -> Any:
-    if not config.login_enabled:
-        user = get_user()
+    current_user = get_user()
+    is_admin = bool(current_user and current_user.admin)
 
-        # Allow admins to login
-        if (not user) or (not user.admin):
-            return over()
+    if (not config.login_enabled) and (not is_admin):
+        return over()
 
     message = ""
+    entered_username = ""
 
     if request.method == "POST":
+        entered_username = request.form.get("username", "").strip()
         ok, message, user = user_procs.login(request)
 
         if ok and user:
@@ -1195,7 +1196,11 @@ def login() -> Any:
 
     return render_template(
         "login.jinja",
+        mode="login",
         message=message,
+        entered_username=entered_username,
+        main_title=config.main_title,
+        register_enabled=bool(config.register_enabled or is_admin),
         captcha=captcha,
         captcha_key=captcha_key,
         **common_configs(),
@@ -1206,16 +1211,21 @@ def login() -> Any:
 @limiter.limit(rate_limit(6))
 @payload_check()
 def register() -> Any:
-    if not config.register_enabled:
-        user = get_user()
+    current_user = get_user()
+    is_admin = bool(current_user and current_user.admin)
 
-        # Allow admins to register accounts
-        if (not user) or (not user.admin):
-            return over()
+    if (not config.register_enabled) and (not is_admin):
+        return over()
 
     message = ""
+    entered_username = ""
+    entered_name = ""
+    entered_code = ""
 
     if request.method == "POST":
+        entered_username = request.form.get("username", "").strip()
+        entered_name = request.form.get("name", "").strip()
+        entered_code = request.form.get("code", "")
         ok, message, user = user_procs.register(request)
 
         if ok and user:
@@ -1226,7 +1236,14 @@ def register() -> Any:
 
     return render_template(
         "register.jinja",
+        mode="register",
         message=message,
+        entered_username=entered_username,
+        entered_name=entered_name,
+        entered_code=entered_code,
+        min_password_length=config.min_user_password_length,
+        main_title=config.main_title,
+        login_enabled=bool(config.login_enabled or is_admin),
         register_code=config.register_code,
         captcha=captcha,
         captcha_key=captcha_key,
