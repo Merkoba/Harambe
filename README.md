@@ -25,7 +25,7 @@ See more screenshots [here](docs/main.md).
 ## Requirements
 
 - **Python 3.11+**
-- **Redis** (required for rate limiting and registration CAPTCHAs)
+- **Redis** (required for rate limiting and CAPTCHAs)
 - **libarchive** (system library required by `libarchive-c` to inspect archives)
 - **ffmpeg** and **ffprobe** (required for sample generation and Magic conversions)
 - **exiftool** *(optional)* — required for stripping file metadata (`perl-image-exiftool` / `libimage-exiftool-perl`)
@@ -391,6 +391,45 @@ Combines multiple non-GIF images into an animated `.gif`.
 When `remove_metadata = true` (enabled by default), Harambe uses `exiftool` to strip metadata from uploaded files while preserving `orientation` and `rotation`.
 
 Install `exiftool` on your system (`perl-image-exiftool` on Arch/Fedora, `libimage-exiftool-perl` on Debian/Ubuntu) for this to work.
+
+---
+
+## CAPTCHAs
+
+Harambe uses self-hosted math-sum image CAPTCHAs backed by Redis (DB 1) to protect four web forms: **Login** (`/login`), **Registration** (`/register`), **Contact** (`/contact`), and **Web Uploads** (`/`). API/CLI uploads (e.g., via `upload.rb`) are not gated by a CAPTCHA.
+
+### How They Work
+
+- **On-Demand Generation**: Visiting a page does not generate a CAPTCHA right away. When the user submits a form and client-side validation passes, the browser requests a puzzle from `POST /captcha` with the form's `purpose` (`login`, `register`, `contact`, or `upload`), displays the puzzle image and answer box, and provides a **New puzzle** button to fetch another one.
+- **Single-Use & Purpose-Bound**: Each puzzle is stored in Redis under a random key (`captcha_<32 hex chars>`) with the expected sum, creation timestamp, and `purpose`, expiring after `max_captcha_time` seconds (default `180`). On submission, the server verifies and consumes the key atomically (`GETDEL`) so puzzles cannot be reused or replayed across different forms (e.g., solving an easier login puzzle and submitting it to `/register`).
+- **Endpoint Protection**: `POST /captcha` is rate-limited (`12/minute` per IP) and checks that the requested form is enabled (and for `upload`, that the user is logged in with `poster` permission). On login and upload submissions, CAPTCHA verification runs before auth-failure and upload-RPM checks so mistyped answers do not consume rate-limit quotas.
+- **Hot-Reloadable**: All CAPTCHA options reload at runtime from `server/config.toml`. If a CAPTCHA is disabled while a user already has the page open, `POST /captcha` responds with `enabled: false` and the form submits automatically without showing a puzzle.
+
+### Configuration
+
+`captcha_enabled` (default `true`) is the master toggle for all CAPTCHAs, and `max_captcha_time` (default `180`) sets how many seconds a puzzle stays valid. Each form has its own toggle, operand count (`*_items`, minimum `2`), and operand digit count (`*_digits`, clamped to `1`–`6`, where `1` = `1`–`9`, `2` = `10`–`99`, etc.):
+
+| Form | Toggle (`true`) | Operands (`*_items`) | Digits (`*_digits`) | Example |
+| --- | --- | --- | --- | --- |
+| Login | `login_captcha_enabled` | `login_captcha_items` (`2`) | `login_captcha_digits` (`1`) | `3+7` |
+| Register | `register_captcha_enabled` | `register_captcha_items` (`4`) | `register_captcha_digits` (`2`) | `34+12+56+78` |
+| Contact | `contact_captcha_enabled` | `contact_captcha_items` (`3`) | `contact_captcha_digits` (`1`) | `4+9+2` |
+| Upload | `upload_captcha_enabled` | `upload_captcha_items` (`2`) | `upload_captcha_digits` (`1`) | `5+8` |
+
+Example overrides in `server/config.toml`:
+
+```toml
+# Disable all captchas globally
+# captcha_enabled = false
+
+# Or tune individual forms
+upload_captcha_enabled = true
+upload_captcha_items = 3
+upload_captcha_digits = 1
+register_captcha_items = 4
+register_captcha_digits = 2
+max_captcha_time = 180
+```
 
 ---
 
