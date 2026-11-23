@@ -150,6 +150,28 @@ label {
     text-decoration: underline;
 }
 
+.captcha_refresh {
+    font-family: inherit;
+    font-size: 0.74rem;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #d4fbff;
+    cursor: pointer;
+    user-select: none;
+}
+
+.captcha_refresh:hover {
+    color: white;
+    text-decoration: underline;
+}
+
+.captcha_refresh:disabled {
+    opacity: 0.6;
+    cursor: default;
+    text-decoration: none;
+}
+
 .captcha_field img {
     display: block;
     max-width: 100%;

@@ -3,6 +3,7 @@
 {% block head %}
 <title>Contact - {{main_title}}</title>
 <link rel="stylesheet" href="/static/css/contact.css">
+<script src="/static/js/main/captcha.js"></script>
 <script src="/static/js/main/contact.js"></script>
 {% endblock %}
 
@@ -71,15 +72,19 @@
             >{{body}}</textarea>
         </div>
 
-        {% if captcha %}
-        <div id="captcha_box">
+        {% if captcha_enabled %}
+        <div id="captcha_box" class="hidden" data-captcha-purpose="contact">
+            <div class="field_header captcha_header">
+                <label for="solution">Captcha</label>
+                <button type="button" id="captcha_refresh" class="captcha_refresh">New puzzle</button>
+            </div>
             {% include "captcha.jinja" %}
         </div>
         {% endif %}
 
         <div id="buttons">
             <a id="back_btn" href="/">Back</a>
-            <button type="submit" id="submit_btn">Send Message</button>
+            <button type="submit" id="submit_btn" data-busy="Sending...">Send Message</button>
         </div>
     </form>
 </div>

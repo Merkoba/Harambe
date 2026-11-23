@@ -1,5 +1,3 @@
-{% if captcha %}
-<img src="data:image/png;base64,{{captcha}}" alt="Math verification puzzle">
-<input type="hidden" name="captcha_key" value="{{captcha_key}}">
-<input type="text" id="solution" name="solution" inputmode="numeric" autocomplete="off" placeholder="Enter the sum" required>
-{% endif %}
+<img id="captcha_img" alt="Math verification puzzle">
+<input type="hidden" id="captcha_key" name="captcha_key" value="">
+<input type="text" id="solution" name="solution" inputmode="numeric" autocomplete="off" placeholder="Enter the sum">

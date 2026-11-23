@@ -5,7 +5,6 @@ App.init = () => {
   let username_input = DOM.el(`#username`)
   let password_input = DOM.el(`#password`)
   let password_2_input = DOM.el(`#password_2`)
-  let solution_input = DOM.el(`#solution`)
   let username_hint = DOM.el(`#username_hint`)
   let password_hint = DOM.el(`#password_hint`)
   let caps_hint = DOM.el(`#caps_hint`)
@@ -13,7 +12,6 @@ App.init = () => {
   let toggle_btns = DOM.els(`.toggle_pw`)
   let is_register = Boolean(password_2_input)
   let username_re = /^[A-Za-z0-9]+$/
-  let int_re = /^-?\d+$/
 
   if (submit_btn && !submit_btn.dataset.label) {
     submit_btn.dataset.label = submit_btn.textContent
@@ -202,6 +200,14 @@ App.init = () => {
     DOM.ev(password_2_input, `input`, check_passwords)
   }
 
+  let captcha = App.setup_captcha({
+    container: DOM.el(`#captcha_field`),
+    form,
+    submit_btn,
+    on_error: show_error,
+    on_clear_error: clear_error,
+  })
+
   if (form) {
     form.setAttribute(`novalidate`, ``)
 
@@ -259,41 +265,30 @@ App.init = () => {
         }
       }
 
-      if (solution_input) {
-        let sol = solution_input.value.trim()
+      if (captcha.is_loading()) {
+        e.preventDefault()
+        return
+      }
 
-        if (!sol) {
-          e.preventDefault()
-          show_error(`Missing captcha solution`, solution_input)
-          return
-        }
+      if (captcha.is_required() && !captcha.is_loaded()) {
+        e.preventDefault()
+        captcha.request_for_submit()
+        return
+      }
 
-        if (!int_re.test(sol)) {
-          e.preventDefault()
-          show_error(`Captcha solution must be a number`, solution_input)
-          return
-        }
+      if (!captcha.validate()) {
+        e.preventDefault()
+        return
       }
 
       clear_error()
-
-      if (submit_btn) {
-        submit_btn.disabled = true
-
-        if (submit_btn.dataset.busy) {
-          submit_btn.textContent = submit_btn.dataset.busy
-        }
-      }
+      captcha.set_submit_busy(submit_btn ? submit_btn.dataset.busy : ``)
     })
   }
 
   DOM.ev(window, `pageshow`, (e) => {
-    if (e.persisted && submit_btn) {
-      submit_btn.disabled = false
-
-      if (submit_btn.dataset.label) {
-        submit_btn.textContent = submit_btn.dataset.label
-      }
+    if (e.persisted) {
+      captcha.reset()
     }
   })
 
@@ -303,7 +298,6 @@ App.init = () => {
     username_input,
     password_input,
     password_2_input,
-    solution_input,
   ]
 
   for (let input of focus_order) {
@@ -311,9 +305,5 @@ App.init = () => {
       input.focus()
       return
     }
-  }
-
-  if (solution_input) {
-    solution_input.focus()
   }
 }

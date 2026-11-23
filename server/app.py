@@ -1161,6 +1161,9 @@ def edit_privacy() -> Any:
 # AUTH
 
 
+CAPTCHA_PURPOSES = ("login", "register", "contact")
+
+
 def make_captcha(purpose: str) -> tuple[str, str]:
     """Generate a base64-encoded captcha image and key if enabled for this form."""
     if not utils.captcha_enabled(purpose):
@@ -1169,6 +1172,49 @@ def make_captcha(purpose: str) -> tuple[str, str]:
     image_stream, captcha_key = utils.get_captcha(purpose=purpose)
     captcha = base64.b64encode(image_stream.getvalue()).decode("utf-8")
     return captcha, captcha_key
+
+
+@app.route("/captcha", methods=["POST"])
+@limiter.limit(rate_limit(12))
+@payload_check()
+def request_captcha() -> Any:
+    data = request.get_json(silent=True) or {}
+    purpose = data.get("purpose", "")
+
+    if (not isinstance(purpose, str)) or (purpose not in CAPTCHA_PURPOSES):
+        return error_json
+
+    if purpose in ("login", "register"):
+        current_user = get_user()
+        is_admin = bool(current_user and current_user.admin)
+
+        if (purpose == "login") and (not config.login_enabled) and (not is_admin):
+            return error_json
+
+        if (purpose == "register") and (not config.register_enabled) and (not is_admin):
+            return error_json
+    elif not config.contact_enabled:
+        return error_json
+
+    if not utils.captcha_enabled(purpose):
+        resp = make_response(
+            jsonify({"enabled": False, "captcha": "", "captcha_key": ""})
+        )
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    captcha, captcha_key = make_captcha(purpose)
+    resp = make_response(
+        jsonify(
+            {
+                "enabled": True,
+                "captcha": captcha,
+                "captcha_key": captcha_key,
+            }
+        )
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -1192,8 +1238,6 @@ def login() -> Any:
             fill_session(user)
             return after_login_url()
 
-    captcha, captcha_key = make_captcha("login")
-
     return render_template(
         "login.jinja",
         mode="login",
@@ -1201,8 +1245,7 @@ def login() -> Any:
         entered_username=entered_username,
         main_title=config.main_title,
         register_enabled=bool(config.register_enabled or is_admin),
-        captcha=captcha,
-        captcha_key=captcha_key,
+        captcha_enabled=utils.captcha_enabled("login"),
         **common_configs(),
     )
 
@@ -1232,8 +1275,6 @@ def register() -> Any:
             fill_session(user)
             return after_login_url()
 
-    captcha, captcha_key = make_captcha("register")
-
     return render_template(
         "register.jinja",
         mode="register",
@@ -1245,8 +1286,7 @@ def register() -> Any:
         main_title=config.main_title,
         login_enabled=bool(config.login_enabled or is_admin),
         register_code=config.register_code,
-        captcha=captcha,
-        captcha_key=captcha_key,
+        captcha_enabled=utils.captcha_enabled("register"),
         **common_configs(),
     )
 
@@ -1792,8 +1832,6 @@ def contact() -> Any:
 
             return redirect(url_for("message"))
 
-    captcha, captcha_key = make_captcha("contact")
-
     contact_email = (
         config.contact_email.strip() if isinstance(config.contact_email, str) else ""
     )
@@ -1806,8 +1844,7 @@ def contact() -> Any:
         contact_info=contact_info,
         body=body,
         contact_email=contact_email,
-        captcha=captcha,
-        captcha_key=captcha_key,
+        captcha_enabled=utils.captcha_enabled("contact"),
         max_subject_length=config.contact_max_subject_length,
         max_contact_length=config.contact_max_contact_length,
         min_message_length=config.contact_min_message_length,

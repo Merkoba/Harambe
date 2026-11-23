@@ -15,6 +15,7 @@ Disallow: /register
 Disallow: /logout
 Disallow: /welcome
 Disallow: /contact
+Disallow: /captcha
 Disallow: /message
 Disallow: /edit_user
 Disallow: /mod_user

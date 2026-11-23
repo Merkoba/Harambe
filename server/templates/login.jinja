@@ -3,6 +3,7 @@
 {% block head %}
 <title>Login - {{main_title}}</title>
 <link rel="stylesheet" href="/static/css/login.css">
+<script src="/static/js/main/captcha.js"></script>
 <script src="/static/js/main/login.js"></script>
 {% endblock %}
 
@@ -55,9 +56,12 @@
                 </div>
             </div>
 
-            {% if captcha %}
-            <div class="field captcha_field">
-                <label for="solution">Captcha</label>
+            {% if captcha_enabled %}
+            <div class="field captcha_field hidden" id="captcha_field" data-captcha-purpose="login">
+                <div class="field_top">
+                    <label for="solution">Captcha</label>
+                    <button type="button" id="captcha_refresh" class="captcha_refresh">New puzzle</button>
+                </div>
                 {% include "captcha.jinja" %}
             </div>
             {% endif %}

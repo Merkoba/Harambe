@@ -154,6 +154,30 @@ label {
     gap: 0.5rem;
 }
 
+#captcha_box .captcha_header {
+    width: 100%;
+}
+
+.captcha_refresh {
+    font-family: inherit;
+    font-size: 0.78rem;
+    padding: 0.1rem 0.45rem;
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    border: 1px solid var(--frame_color);
+    cursor: pointer;
+}
+
+.captcha_refresh:hover {
+    filter: brightness(0.95);
+    border-color: var(--button_border);
+}
+
+.captcha_refresh:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
 #captcha_box img {
     max-width: 100%;
     height: auto;
