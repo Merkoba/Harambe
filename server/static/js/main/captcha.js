@@ -133,7 +133,7 @@ App.setup_captcha = (args = {}) => {
       }
     }
     else {
-      set_submit_busy(`Loading captcha...`)
+      set_submit_busy(`Captcha...`)
 
       if (refresh_btn) {
         refresh_btn.disabled = true
@@ -268,4 +268,3 @@ App.setup_captcha = (args = {}) => {
     restore_submit,
   }
 }
-
