@@ -375,10 +375,13 @@ input[type="checkbox"] {
 }
 
 #captcha_box {
+    border: 2px solid var(--accent_color);
+    padding: 0.55rem;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.55rem;
     width: 100%;
 }
 
@@ -416,6 +419,7 @@ input[type="checkbox"] {
 }
 
 #captcha_box img {
+    display: block;
     max-width: 100%;
     height: auto;
     border: 1px solid var(--frame_color);
