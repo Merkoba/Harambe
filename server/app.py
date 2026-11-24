@@ -153,6 +153,10 @@ def prepare_file_response(
     # mod_xsendfile skips. Also reset Content-Length to 0 on the upstream
     # proxy hop so mod_proxy_http doesn't wait for file bytes from Gunicorn;
     # mod_xsendfile sets the real Content-Length, ETag, 304, and 206 ranges.
+    # Neither mod_xsendfile nor Apache's BYTERANGE filter adds Accept-Ranges,
+    # and conditional=False skips Werkzeug's make_conditional() that normally
+    # sets it, so advertise Accept-Ranges: bytes explicitly (required by
+    # zip.js HttpReader and helpful for media seeking/resumable downloads).
     response = send_file(
         path.resolve(),
         download_name=download_name,
@@ -162,6 +166,7 @@ def prepare_file_response(
 
     if use_x_sendfile and ("X-Sendfile" in response.headers):
         response.content_length = 0
+        response.headers["Accept-Ranges"] = "bytes"
 
     if harden:
         return harden_file_response(response)
