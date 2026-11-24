@@ -128,25 +128,31 @@ a.linkbutton:hover {
 
 .dialog_overview {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: 0.5rem;
-    margin-left: 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 0.75rem;
+    margin-left: 1.5rem;
+    width: 22rem;
+    flex-shrink: 1;
+    min-width: 0;
+    align-content: center;
 }
 
 .explore_overview_item {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
-    padding: 0.5rem;
+    padding: 0.35rem;
+    box-sizing: border-box;
+    min-width: 0;
     cursor: pointer;
     align-items: center;
     justify-content: flex-start;
-    padding: 0.5rem;
 }
 
 .explore_overview_thumb {
     position: relative;
-    width: 9rem;
+    width: 100%;
+    box-sizing: border-box;
     aspect-ratio: 16 / 9;
     background-size: cover;
     background-position: center;
@@ -160,15 +166,18 @@ a.linkbutton:hover {
 
 .explore_overview_title {
     font-size: 0.8rem;
-    max-width: 9rem;
+    max-width: 100%;
     overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
 .explore_overview_status {
+    grid-column: 1 / -1;
     font-size: 0.8rem;
-    max-width: 9rem;
+    max-width: 100%;
     overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
     margin: 0 auto;
     text-align: center;

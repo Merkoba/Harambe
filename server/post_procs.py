@@ -1499,7 +1499,7 @@ def get_sample(name: str) -> Path | None:
 
 
 def get_overview(
-    media_type: str, limit: int = 3, user_id: int | None = None
+    media_type: str, limit: int = 6, user_id: int | None = None
 ) -> list[dict[str, str]]:
     posts = database.get_random_posts(media_type, limit, user_id=user_id)
     samples: list[dict[str, str]] = []
