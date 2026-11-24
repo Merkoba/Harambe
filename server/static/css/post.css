@@ -573,7 +573,6 @@ a.link:hover,
         -webkit-line-clamp: unset;
         max-height: 45vh;
         text-align: left;
-        cursor: pointer;
     }
 
     #details {
