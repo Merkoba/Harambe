@@ -673,6 +673,10 @@ select option {
         width: 100%;
     }
 
+    .dialog_overview:empty {
+        display: none;
+    }
+
     .explore_overview_item {
         padding: 0.35rem;
         min-width: 0;

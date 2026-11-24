@@ -1516,7 +1516,55 @@ App.render_explore_overview = (items = []) => {
   }
 }
 
-App.load_explore_overview = async (media_type, user_id = App.explore_user_id, force = false) => {
+App.clear_explore_overview = () => {
+  App.overview_req_id = (App.overview_req_id || 0) + 1
+  App.overview_loaded_key = ``
+  App.overview_user_id = undefined
+
+  let container = DOM.el(`#explore_overview`)
+
+  if (container) {
+    container.innerHTML = ``
+  }
+}
+
+App.scroll_explore_overview = () => {
+  if (!App.is_mobile()) {
+    return
+  }
+
+  let msg = App.msg_explore
+
+  if (!msg || !msg.is_open() || !msg.content_container) {
+    return
+  }
+
+  let container = DOM.el(`#explore_overview`)
+
+  if (!container || !container.children.length) {
+    return
+  }
+
+  window.requestAnimationFrame(() => {
+    if (!msg.is_open() || !container.children.length) {
+      return
+    }
+
+    let scroller = msg.content_container
+    let scroller_rect = scroller.getBoundingClientRect()
+    let overview_rect = container.getBoundingClientRect()
+    let overview_top = scroller.scrollTop + overview_rect.top - scroller_rect.top
+    let max_scroll = Math.max(0, scroller.scrollHeight - scroller.clientHeight)
+    let target = Math.min(max_scroll, Math.max(0, overview_top))
+
+    scroller.scrollTo({
+      top: target,
+      behavior: `smooth`,
+    })
+  })
+}
+
+App.load_explore_overview = async (media_type, user_id = App.explore_user_id, force = false, scroll = false) => {
   if (!App.show_overview) {
     return
   }
@@ -1536,22 +1584,28 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id, fo
     return
   }
 
-  let cache_key = `${media_type}:${user_id || 0}`
+  let target_user_id = user_id || 0
+  let cache_key = `${media_type}:${target_user_id}`
 
   if (!force && (App.overview_loaded_key === cache_key) && container.children.length) {
+    if (scroll) {
+      App.scroll_explore_overview()
+    }
+
     return
   }
 
   App.overview_req_id = (App.overview_req_id || 0) + 1
   let req_id = App.overview_req_id
+  App.overview_user_id = target_user_id
   App.explore_overview_status(`Loading`)
 
   try {
     let url = new URL(`/get_overview`, window.location.origin)
     url.searchParams.set(`media_type`, media_type)
 
-    if (user_id) {
-      url.searchParams.set(`user_id`, user_id)
+    if (target_user_id) {
+      url.searchParams.set(`user_id`, target_user_id)
     }
 
     let response = await fetch(url.pathname + url.search)
@@ -1564,11 +1618,20 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id, fo
     if (!response.ok) {
       App.overview_loaded_key = ``
       App.explore_overview_status(`No results`)
+
+      if (scroll) {
+        App.scroll_explore_overview()
+      }
+
       return
     }
 
     App.overview_loaded_key = cache_key
     App.render_explore_overview(json.items || [])
+
+    if (scroll) {
+      App.scroll_explore_overview()
+    }
   }
   catch (error) {
     if (req_id !== App.overview_req_id) {
@@ -1577,6 +1640,10 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id, fo
 
     App.overview_loaded_key = ``
     App.explore_overview_status(`No results`)
+
+    if (scroll) {
+      App.scroll_explore_overview()
+    }
   }
 }
 
@@ -1591,6 +1658,15 @@ App.show_explore = (what = `menu`, back_button = false, user_id = 0, parent = `m
   }
 
   App.msg_show(`explore`, back_button, title)
+
+  if (App.is_mobile()) {
+    if ((App.overview_user_id !== undefined) && (App.overview_user_id !== App.explore_user_id)) {
+      App.clear_explore_overview()
+    }
+
+    return
+  }
+
   App.load_explore_overview(``, App.explore_user_id, false)
 }
 
@@ -1927,7 +2003,7 @@ App.setup_overview = () => {
     btn.title = `Roll random ${what}`
 
     DOM.ev(btn, `click`, () => {
-      App.load_explore_overview(media_type, App.explore_user_id, true)
+      App.load_explore_overview(media_type, App.explore_user_id, true, true)
     })
   }
 
