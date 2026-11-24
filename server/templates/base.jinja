@@ -26,6 +26,7 @@
             App.page = {{page | default(0)}}
             App.page_size = {{page_size | default(0) | tojson | safe}}
             App.def_page_size = {{def_page_size | default(0) | tojson}}
+            App.max_page_size = {{max_page_size | default(0)}}
             App.sort = {{sort | default(0) | tojson | safe}}
             App.has_next_page = {{next_page | default(0) | tojson}}
             App.used_user_id = {{used_user_id | default(0)}}

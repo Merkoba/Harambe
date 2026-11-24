@@ -1537,6 +1537,65 @@ def read_archive(
         return None
 
 
+def resolve_page_size(
+    page_size: str | int | None,
+    *,
+    admin: bool = False,
+) -> tuple[int, str, bool, int]:
+    """Resolve and clamp a requested page size against config defaults and limits.
+
+    Returns (psize, normalized_page_size, is_default, max_size), where
+    1 <= psize <= max_size.
+    """
+    raw_default: Any = config.admin_page_size if admin else config.list_page_size
+    raw_max: Any = config.admin_max_page_size if admin else config.list_max_page_size
+
+    if isinstance(raw_max, bool):
+        max_size = 250
+    else:
+        try:
+            max_size = int(raw_max)
+        except (TypeError, ValueError):
+            max_size = 250
+
+    if max_size <= 0:
+        max_size = 250
+
+    if isinstance(raw_default, bool):
+        default_size = 50
+    else:
+        try:
+            default_size = int(raw_default)
+        except (TypeError, ValueError):
+            default_size = 50
+
+    if default_size <= 0:
+        default_size = 50
+
+    default_size = min(default_size, max_size)
+
+    raw = (
+        ""
+        if (page_size is None) or isinstance(page_size, bool)
+        else str(page_size).strip().lower()
+    )
+
+    if (not raw) or (raw == "default"):
+        psize = default_size
+    else:
+        try:
+            psize = int(raw)
+        except (TypeError, ValueError):
+            psize = default_size
+
+        if psize <= 0:
+            psize = default_size
+        else:
+            psize = min(psize, max_size)
+
+    return psize, str(psize), psize == default_size, max_size
+
+
 def get_favicon() -> str:
     now_mono = time.monotonic()
     ts: float = FAVICON_CACHE["ts"]

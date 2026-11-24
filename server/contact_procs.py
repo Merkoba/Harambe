@@ -276,20 +276,7 @@ def get_messages(
     random: bool = False,
 ) -> tuple[list[ContactMessage], str, bool, int]:
     page = max(1, page)
-    psize = 0
-
-    if page_size == "default":
-        psize = config.admin_page_size
-    elif page_size == "all":
-        pass  # Don't slice later
-    else:
-        try:
-            psize = int(page_size)
-        except (TypeError, ValueError):
-            psize = config.admin_page_size
-
-        if psize <= 0:
-            psize = config.admin_page_size
+    psize, _, _, _ = utils.resolve_page_size(page_size, admin=True)
 
     query = utils.decode(query)
     query = utils.clean_query(query)
@@ -300,7 +287,7 @@ def get_messages(
     sort_desc = (sort_key == "date") ^ (sort_order == "desc")
 
     if (not query) and (not random) and (sort_key in MESSAGE_SQL_SORT_COLS):
-        offset = (page - 1) * psize if psize > 0 else 0
+        offset = (page - 1) * psize
         db_messages, filtered_total, unread_total, total_stored = (
             database.get_messages_page(
                 limit=psize,
@@ -319,7 +306,7 @@ def get_messages(
         else:
             total_str = f"{filtered_total}"
 
-        has_next_page = (psize > 0) and ((offset + psize) < filtered_total)
+        has_next_page = (offset + psize) < filtered_total
         return page_messages, total_str, has_next_page, total_stored
 
     all_messages = get_messagelist()
@@ -361,13 +348,10 @@ def get_messages(
     else:
         utils.do_sort(messages, safe_sort, ["date"])
 
-    if psize > 0:
-        start_index = (page - 1) * psize
-        end_index = start_index + psize
-        has_next_page = end_index < len(messages)
-        messages = messages[start_index:end_index]
-    else:
-        has_next_page = False
+    start_index = (page - 1) * psize
+    end_index = start_index + psize
+    has_next_page = end_index < len(messages)
+    messages = messages[start_index:end_index]
 
     return messages, total_str, has_next_page, total_stored
 

@@ -114,7 +114,7 @@ input[type="checkbox"] {
 }
 
 #filter {
-    width: 6rem;
+    width: 5.22rem;
     font-size: 0.86rem;
     outline: none;
 }
@@ -443,10 +443,6 @@ select {
         color: var(--text_color);
         border: 1px solid var(--frame_color);
         border-radius: 0.3rem;
-    }
-
-    #clear_filter {
-        min-width: 2.15rem;
     }
 
     #items {

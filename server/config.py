@@ -20,7 +20,7 @@ import icons
 
 class FileChangeHandler(FileSystemEventHandler):
     def __init__(self, config: Config) -> None:
-        self.path = config.path
+        self.path: Path = config.path
 
     def on_modified(self, event: Any) -> None:
         if Path(event.src_path) == self.path:
@@ -123,6 +123,9 @@ class Config:
         # Default page size for the admin page
         self.admin_page_size: int = 50
 
+        # Maximum page size allowed for the admin pages
+        self.admin_max_page_size: int = 250
+
         # Length of the post name
         # Minimum is 10, maximum is 26
         self.post_name_length: int = 10
@@ -158,6 +161,9 @@ class Config:
 
         # Default page size for the list page
         self.list_page_size: int = 50
+
+        # Maximum page size allowed for the list pages
+        self.list_max_page_size: int = 250
 
         # Maximum posts allowed to be shown in the list page
         # If 0 it will allow showing all posts
@@ -195,7 +201,7 @@ class Config:
         # The endpoint for api uploads for your scripts
         # This should be relatively secret
         # site.com/api/upload
-        self.api_upload_endpoint = "upload"
+        self.api_upload_endpoint: str = "upload"
 
         # Max size in megabytes to consider files for media embeds
         # Make it 0 to allow any size
@@ -214,7 +220,7 @@ class Config:
         self.allow_hotlinks: bool = True
 
         # Default requests per minute for uploads
-        self.requests_per_minute = 2
+        self.requests_per_minute: int = 2
 
         # Allow non-users to view posts and files
         self.public_posts: bool = True
@@ -229,229 +235,226 @@ class Config:
         self.description_post: str = "File kindly uploaded by Harambe"
 
         # Allow reactions in posts
-        self.reactions_enabled = True
+        self.reactions_enabled: bool = True
 
         # Max length for text reactions
-        self.max_reaction_length = 2000
+        self.max_reaction_length: int = 2000
 
         # Max reactions a user can do
-        self.max_user_reactions = 20
+        self.max_user_reactions: int = 20
 
         # Max reactions allowed on a post
-        self.post_reaction_limit = 250
+        self.post_reaction_limit: int = 250
 
         # Seconds interval to refresh post pages
-        self.post_refresh_interval = 30
+        self.post_refresh_interval: int = 30
 
         # The number of times to refresh posts before stopping
-        self.post_refresh_times = 30
+        self.post_refresh_times: int = 30
 
         # Allow users to edit their name
-        self.allow_name_edit = True
+        self.allow_name_edit: bool = True
 
         # Allow users to change their password
-        self.allow_password_edit = True
+        self.allow_password_edit: bool = True
 
         # Default font size for all pages
-        self.font_size = 18
+        self.font_size: int = 18
 
         # Minimum font size in pixels
-        self.min_font_size = 12
+        self.min_font_size: int = 12
 
         # Maximum font size in pixels
-        self.max_font_size = 42
+        self.max_font_size: int = 42
 
         # Max length for user username
-        self.max_user_username_length = 240
+        self.max_user_username_length: int = 240
 
         # Min length for user passwords
-        self.min_user_password_length = 3
+        self.min_user_password_length: int = 3
 
         # Max length for user passwords
-        self.max_user_password_length = 240
+        self.max_user_password_length: int = 240
 
         # Max length for user name
-        self.max_user_name_length = 30
+        self.max_user_name_length: int = 30
 
         # Login page will be enabled
-        self.login_enabled = True
+        self.login_enabled: bool = True
 
         # Register page will be enabled
-        self.register_enabled = True
+        self.register_enabled: bool = True
 
         # The max displayed length of names in posts
-        self.max_post_name_length = 18
+        self.max_post_name_length: int = 18
 
         # The max displayed length of names in reactions
-        self.max_reaction_name_length = 18
+        self.max_reaction_name_length: int = 18
 
         # The compression level for zip files
         # 1 is the fastest, 9 is the strongest
-        self.zip_level = 9
+        self.zip_level: int = 9
 
         # Allow files with the same hash
-        self.allow_same_hash = False
+        self.allow_same_hash: bool = False
 
         # Max number of files to be uploaded at the same time
-        self.max_upload_files = 100
+        self.max_upload_files: int = 100
 
         # Generate and use samples
-        self.samples_enabled = True
+        self.samples_enabled: bool = True
 
         # Width of samples
-        self.sample_width = 1280
+        self.sample_width: int = 1280
 
         # Height of samples
-        self.sample_height = 720
+        self.sample_height: int = 720
 
         # Background color for samples
-        self.sample_color = "black"
+        self.sample_color: str = "black"
 
         # Compression quality for the jpg images
         # 2-31, lower is better quality
-        self.sample_quality_image = 6
+        self.sample_quality_image: int = 6
 
         # Compression quality for audio samples
         # 0-9, lower is better quality
-        self.sample_quality_audio = 2
+        self.sample_quality_audio: int = 2
 
         # Max number of bytes to save for text files
-        self.sample_text_bytes = 5_000
+        self.sample_text_bytes: int = 5_000
 
         # Max chars for zip samples
-        self.sample_zip_chars = 1000
+        self.sample_zip_chars: int = 1000
 
         # Lifetime of a user login session in days
-        self.session_days = 365 * 5
+        self.session_days: int = 365 * 5
 
         # Max length for post marks
-        self.max_mark_length = 20
+        self.max_mark_length: int = 20
 
         # Image quality for image magic
         # 1-31, where 1 is best
-        self.image_magic_quality = 7
+        self.image_magic_quality: int = 7
 
         # Minimum file size to apply image magic
         # If 0 it will apply to any file size
-        self.image_magic_min_size = 0
+        self.image_magic_min_size: int = 0
 
         # Enable or disable image magic
-        self.image_magic_enabled = True
+        self.image_magic_enabled: bool = True
 
         # Quality for audio magic mp3
         # 0 is the highest VBR quality
-        self.audio_magic_quality = 0
+        self.audio_magic_quality: int = 0
 
         # Enable or disable audio magic
-        self.audio_magic_enabled = True
+        self.audio_magic_enabled: bool = True
 
         # Minimum file size to apply audio magic
         # If 0 it will apply to any file size
-        self.audio_magic_min_size = 0
+        self.audio_magic_min_size: int = 0
 
         # Quality for video magic mp3
         # Lower quality, faster encoding
         # Higher = lower quality
-        self.video_magic_quality = 28
+        self.video_magic_quality: int = 28
 
         # Quality for video magic audio
         # 0 is the highest VBR quality
-        self.video_magic_audio_quality = 0
+        self.video_magic_audio_quality: int = 0
 
         # Enable or disable video magic
-        self.video_magic_enabled = True
+        self.video_magic_enabled: bool = True
 
         # Minimum file size to apply video magic
         # If 0 it will apply to any file size
-        self.video_magic_min_size = 0
+        self.video_magic_min_size: int = 0
 
         # Quality for album magic mp3
         # 0 is the highest VBR quality
-        self.album_magic_quality = 0
+        self.album_magic_quality: int = 0
 
         # Enable or disable album magic
-        self.album_magic_enabled = True
+        self.album_magic_enabled: bool = True
 
         # Quality for album magic mp3
         # 0 is the highest VBR quality
-        self.visual_magic_audio_quality = 0
+        self.visual_magic_audio_quality: int = 0
 
         # Width for audio album magic
-        self.visual_magic_width = 1920
+        self.visual_magic_width: int = 1920
 
         # Height for audio album magic
-        self.visual_magic_height = 1080
+        self.visual_magic_height: int = 1080
 
         # Quality for album magic video
         # Lower quality, faster encoding
         # Higher = lower quality
-        self.visual_magic_video_quality = 28
+        self.visual_magic_video_quality: int = 28
 
         # Background color for visual magic
-        self.visual_magic_color = "black"
+        self.visual_magic_color: str = "black"
 
         # Enable or disable album magic
-        self.visual_magic_enabled = True
+        self.visual_magic_enabled: bool = True
 
         # Enable or disable gif magic
-        self.gif_magic_enabled = True
+        self.gif_magic_enabled: bool = True
 
         # Width for gif magic
-        self.gif_magic_width = 640
+        self.gif_magic_width: int = 640
 
         # Height for gif magic
-        self.gif_magic_height = 480
+        self.gif_magic_height: int = 480
 
         # Frames per second for gif magic
-        self.gif_magic_fps = 1.25
+        self.gif_magic_fps: float = 1.25
 
         # Background color for gif magic
-        self.gif_magic_color = "black"
+        self.gif_magic_color: str = "black"
 
         # Enable all kinds of magic
-        self.magic_enabled = True
+        self.magic_enabled: bool = True
 
         # Max seconds a single ffmpeg/ffprobe magic command may run
-        self.magic_timeout = 600
+        self.magic_timeout: int = 600
 
         # Max number of magic jobs running at the same time
-        self.magic_max_jobs = 2
+        self.magic_max_jobs: int = 2
 
         # Max seconds to wait for a free magic slot before failing
-        self.magic_queue_timeout = 30
+        self.magic_queue_timeout: int = 30
 
         # Threads each ffmpeg magic process may use (0 = all cores)
-        self.magic_threads = 2
+        self.magic_threads: int = 2
 
         # Max pixels (width * height) of a decoded frame for magic inputs
-        self.magic_max_pixels = 50_000_000
+        self.magic_max_pixels: int = 50_000_000
 
         # Max output duration in seconds for visual magic
-        self.visual_magic_max_duration = 3 * 60 * 60
+        self.visual_magic_max_duration: int = 3 * 60 * 60
 
         # Directory for magic temp files (empty = system default)
         # Use a disk-backed dir if /tmp is a tmpfs
-        self.magic_temp_dir = ""
+        self.magic_temp_dir: str = ""
 
         # Show privacy options in the web interface
-        self.show_privacy_select = True
-
-        # Quality of album magic quality
-        self.album_magic_quality = 0
+        self.show_privacy_select: bool = True
 
         # A code needed for registration
         # If empty string, no code is needed
-        self.register_code = ""
+        self.register_code: str = ""
 
         # Max files to list when reading uploaded archives
-        self.max_archive_files = 20
+        self.max_archive_files: int = 20
 
         # Used to fill 'original' from title when empty
         # Used in post_procs.py
-        self.original_title_length = 30
+        self.original_title_length: int = 30
 
         # Show menu icons
-        self.show_menu_icons = True
+        self.show_menu_icons: bool = True
 
         # Max captcha time in seconds before a captcha expires
         self.max_captcha_time: int = 180
@@ -484,31 +487,31 @@ class Config:
         self.upload_captcha_digits: int = 1
 
         # Enable the pastebin feature
-        self.pastebin_enabled = True
+        self.pastebin_enabled: bool = True
 
         # Max length for text uploads
-        self.max_pastebin_length = 100_000
+        self.max_pastebin_length: int = 100_000
 
         # Max url length when making url files
-        self.max_url_length = 1_000
+        self.max_url_length: int = 1_000
 
         # Key for the YouTube API
-        self.youtube_key = ""
+        self.youtube_key: str = ""
 
         # Fetch title and thumbnail from YouTube
-        self.fetch_youtube = True
+        self.fetch_youtube: bool = True
 
         # Fetch URL for title
-        self.fetch_url = True
+        self.fetch_url: bool = True
 
         # Cache duration in seconds for fetched URL info in Redis (0 to disable)
         self.url_cache_time: int = 86400
 
         # Allow descriptions in the web interface
-        self.allow_descriptions = True
+        self.allow_descriptions: bool = True
 
         # Max length for descriptions
-        self.max_description_length = 50_000
+        self.max_description_length: int = 50_000
 
         # Max visible characters for post descriptions before showing a "Show More" button (0 to disable)
         self.max_description_preview: int = 500
@@ -517,28 +520,28 @@ class Config:
         self.max_description_preview_lines: int = 10
 
         # Max filename length
-        self.max_filename_length = 100
+        self.max_filename_length: int = 100
 
         # Allow same URL posts
-        self.allow_same_value = False
+        self.allow_same_value: bool = False
 
         # Hide the file info in posts in some cases
-        self.dynamic_file_info = True
+        self.dynamic_file_info: bool = True
 
         # Allow same talk: title/description
-        self.allow_same_talk = False
+        self.allow_same_talk: bool = False
 
         # Remove metadata from files
-        self.remove_metadata = True
+        self.remove_metadata: bool = True
 
         # Mark private posts URLs
-        self.mark_private_posts = False
+        self.mark_private_posts: bool = False
 
         # Mark for private posts
-        self.private_posts_mark = "priv"
+        self.private_posts_mark: str = "priv"
 
         # Default title for posts
-        self.default_title = "Untitled"
+        self.default_title: str = "Untitled"
 
         # Enable auto-video feedback
         self.auto_video_feedback: bool = True
@@ -562,31 +565,31 @@ class Config:
         ]
 
         # Default lister permission when adding a user
-        self.default_lister = False
+        self.default_lister: bool = False
 
         # Default poster permission when adding a user
-        self.default_poster = True
+        self.default_poster: bool = True
 
         # Default reacter permission when adding a user
-        self.default_reacter = True
+        self.default_reacter: bool = True
 
         # Default mage permission when adding a user
-        self.default_mage = False
+        self.default_mage: bool = False
 
         # Default apiuser permission when adding a user
-        self.default_apiuser = False
+        self.default_apiuser: bool = False
 
         # Default privacy for post uploads by listers
-        self.default_privacy_lister = "private"
+        self.default_privacy_lister: str = "private"
 
         # Default privacy for post uploads by non listers
-        self.default_privacy_non_lister = "private"
+        self.default_privacy_non_lister: str = "private"
 
         # Show Links in the main menu
-        self.show_links = True
+        self.show_links: bool = True
 
         # Enable the random overview for rolls
-        self.show_overview = True
+        self.show_overview: bool = True
 
         # Enable the public contact form (/contact)
         self.contact_enabled: bool = True

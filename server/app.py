@@ -966,7 +966,9 @@ def admin(what: str) -> Any:
     media_type = request.args.get("media_type", None)
     random = request.args.get("random", "false") == "true"
     page = parse_int_arg(request.args.get("page", 1), default=1, min_val=1)
-    page_size = str(request.args.get("page_size", config.admin_page_size))
+    _, page_size, def_page_size, max_page_size = utils.resolve_page_size(
+        request.args.get("page_size"), admin=True
+    )
     post_items: list[Post] = []
     user_items: list[User] = []
     reaction_items: list[Reaction] = []
@@ -1006,7 +1008,6 @@ def admin(what: str) -> Any:
     else:
         return over()
 
-    def_page_size = page_size == str(config.admin_page_size)
     html_page = f"admin_{what}.jinja"
 
     if what == "posts":
@@ -1039,6 +1040,7 @@ def admin(what: str) -> Any:
         page_size=page_size,
         media_type=media_type,
         def_page_size=def_page_size,
+        max_page_size=max_page_size,
         used_user_id=user_id,
         sort=sort,
         **common_configs(user),
@@ -1412,7 +1414,9 @@ def show_list(what: str) -> Any:
                 return def_url()
 
     page = parse_int_arg(request.args.get("page", 1), default=1, min_val=1)
-    page_size = str(request.args.get("page_size", config.list_page_size))
+    _, page_size, def_page_size, max_page_size = utils.resolve_page_size(
+        request.args.get("page_size"), admin=False
+    )
     sort = request.args.get("sort", "date_asc")
     query = request.args.get("query", "")
     random = request.args.get("random", "false") == "true"
@@ -1455,7 +1459,6 @@ def show_list(what: str) -> Any:
     else:
         return over()
 
-    def_page_size = page_size == str(config.list_page_size)
     html_page = f"admin_{what}.jinja"
 
     if what == "posts":
@@ -1484,6 +1487,7 @@ def show_list(what: str) -> Any:
         page_size=page_size,
         media_type=media_type,
         def_page_size=def_page_size,
+        max_page_size=max_page_size,
         used_user_id=user_id,
         sort=sort,
         back="/",
@@ -1892,7 +1896,9 @@ def inbox() -> Any:
     except ValueError:
         page = 1
 
-    page_size = str(request.args.get("page_size", config.admin_page_size))
+    _, page_size, def_page_size, max_page_size = utils.resolve_page_size(
+        request.args.get("page_size"), admin=True
+    )
 
     items, total, next_page, total_stored = contact_procs.get_messages(
         page=page,
@@ -1902,8 +1908,6 @@ def inbox() -> Any:
         status=status,
         random=random,
     )
-
-    def_page_size = page_size == str(config.admin_page_size)
 
     return render_template(
         "admin_inbox.jinja",
@@ -1918,6 +1922,7 @@ def inbox() -> Any:
         page_size=page_size,
         status=status,
         def_page_size=def_page_size,
+        max_page_size=max_page_size,
         sort=sort,
         **common_configs(user),
     )

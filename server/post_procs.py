@@ -501,21 +501,7 @@ def get_posts(
     admin: bool = False,
 ) -> tuple[list[Post], str, bool]:
     page = max(1, page)
-    psize = 0
-
-    if page_size == "default":
-        psize = config.admin_page_size
-    elif page_size == "all":
-        pass  # Don't slice later
-    else:
-        try:
-            psize = int(page_size)
-        except (TypeError, ValueError):
-            psize = config.admin_page_size
-
-        if psize <= 0:
-            psize = config.admin_page_size
-
+    psize, _, _, _ = utils.resolve_page_size(page_size, admin=admin)
     query = utils.decode(query)
     query = utils.clean_query(query)
     safe_sort = valid_post_sort(sort, admin=admin)
@@ -529,7 +515,7 @@ def get_posts(
         and (sort_key in POST_SQL_SORT_COLS)
         and (database.media_type_sql_condition(media_type) is not None)
     ):
-        offset = (page - 1) * psize if psize > 0 else 0
+        offset = (page - 1) * psize
         db_posts, total_count, total_size = database.get_posts_page(
             limit=psize,
             offset=offset,
@@ -546,7 +532,7 @@ def get_posts(
         total_size_str = utils.get_size(total_size)
         total_str = f"{total_size_str} ({total_count})"
         effective_total = min(total_count, max_posts) if max_posts > 0 else total_count
-        has_next_page = (psize > 0) and ((offset + psize) < effective_total)
+        has_next_page = (offset + psize) < effective_total
         return page_posts, total_str, has_next_page
 
     # Fallback path for search queries, random order, or Python-computed sorts.
@@ -621,14 +607,10 @@ def get_posts(
     if max_posts > 0:
         matched = matched[:max_posts]
 
-    if psize > 0:
-        start_index = (page - 1) * psize
-        end_index = start_index + psize
-        has_next_page = end_index < len(matched)
-        page_slice = matched[start_index:end_index]
-    else:
-        has_next_page = False
-        page_slice = matched
+    start_index = (page - 1) * psize
+    end_index = start_index + psize
+    has_next_page = end_index < len(matched)
+    page_slice = matched[start_index:end_index]
 
     page_db_posts = [pair[1] for pair in page_slice]
 

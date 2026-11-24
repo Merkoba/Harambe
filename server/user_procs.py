@@ -271,21 +271,7 @@ def get_users(
     random: bool = False,
 ) -> tuple[list[User], str, bool]:
     page = max(1, page)
-    psize = 0
-
-    if page_size == "default":
-        psize = config.admin_page_size
-    elif page_size == "all":
-        pass  # Don't slice later
-    else:
-        try:
-            psize = int(page_size)
-        except (TypeError, ValueError):
-            psize = config.admin_page_size
-
-        if psize <= 0:
-            psize = config.admin_page_size
-
+    psize, _, _, _ = utils.resolve_page_size(page_size, admin=True)
     query = utils.decode(query)
     query = utils.clean_query(query)
     safe_sort = valid_user_sort(sort)
@@ -295,7 +281,7 @@ def get_users(
     sort_desc = (sort_key in {"register_date", "last_date"}) ^ (sort_order == "desc")
 
     if (not query) and (not random) and (sort_key in USER_SQL_SORT_COLS):
-        offset = (page - 1) * psize if psize > 0 else 0
+        offset = (page - 1) * psize
         db_users, total_count = database.get_users_page(
             limit=psize,
             offset=offset,
@@ -306,7 +292,7 @@ def get_users(
 
         now = utils.now()
         page_users = [make_user(u, now) for u in db_users]
-        has_next_page = (psize > 0) and ((offset + psize) < total_count)
+        has_next_page = (offset + psize) < total_count
         return page_users, f"{total_count}", has_next_page
 
     users = []
@@ -342,13 +328,10 @@ def get_users(
     else:
         utils.do_sort(users, safe_sort, ["register_date", "last_date"])
 
-    if psize > 0:
-        start_index = (page - 1) * psize
-        end_index = start_index + psize
-        has_next_page = end_index < len(users)
-        users = users[start_index:end_index]
-    else:
-        has_next_page = False
+    start_index = (page - 1) * psize
+    end_index = start_index + psize
+    has_next_page = end_index < len(users)
+    users = users[start_index:end_index]
 
     return users, total_str, has_next_page
 

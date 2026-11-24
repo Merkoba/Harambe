@@ -247,21 +247,7 @@ def get_reactions(
     random: bool = False,
 ) -> tuple[list[Reaction], str, bool]:
     page = max(1, page)
-    psize = 0
-
-    if page_size == "default":
-        psize = config.admin_page_size
-    elif page_size == "all":
-        pass  # Don't slice later
-    else:
-        try:
-            psize = int(page_size)
-        except (TypeError, ValueError):
-            psize = config.admin_page_size
-
-        if psize <= 0:
-            psize = config.admin_page_size
-
+    psize, _, _, _ = utils.resolve_page_size(page_size, admin=admin)
     query = utils.decode(query)
     query = utils.clean_query(query)
     safe_sort = valid_reaction_sort(sort, admin=admin)
@@ -276,7 +262,7 @@ def get_reactions(
         and (sort_key in REACTION_SQL_SORT_COLS)
         and (database.media_type_sql_condition(media_type) is not None)
     ):
-        offset = (page - 1) * psize if psize > 0 else 0
+        offset = (page - 1) * psize
         db_reactions, total_count = database.get_reactions_page(
             limit=psize,
             offset=offset,
@@ -293,7 +279,7 @@ def get_reactions(
         effective_total = (
             min(total_count, max_reactions) if max_reactions > 0 else total_count
         )
-        has_next_page = (psize > 0) and ((offset + psize) < effective_total)
+        has_next_page = (offset + psize) < effective_total
         return page_reactions, f"{total_count}", has_next_page
 
     reactions = []
@@ -343,13 +329,10 @@ def get_reactions(
     if max_reactions > 0:
         reactions = reactions[:max_reactions]
 
-    if psize > 0:
-        start_index = (page - 1) * psize
-        end_index = start_index + psize
-        has_next_page = end_index < len(reactions)
-        reactions = reactions[start_index:end_index]
-    else:
-        has_next_page = False
+    start_index = (page - 1) * psize
+    end_index = start_index + psize
+    has_next_page = end_index < len(reactions)
+    reactions = reactions[start_index:end_index]
 
     return reactions, total_str, has_next_page
 

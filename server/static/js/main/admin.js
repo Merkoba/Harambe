@@ -153,14 +153,6 @@ App.init = () => {
     el.innerHTML = App.text_html(v, false)
   }
 
-  let clear_filter_btn = DOM.el(`#clear_filter`)
-
-  if (clear_filter_btn) {
-    DOM.ev(clear_filter_btn, `click`, () => {
-      App.clear_filter()
-    })
-  }
-
   App.setup_sample()
 }
 
@@ -194,7 +186,16 @@ App.fill_page_select = (page_select) => {
   add_option(`Default`, App.def_page_size)
   add_separator()
 
-  let nums = [5, 10, 20, 50, 100, 200, 500, 1000]
+  let max_psize = parseInt(App.max_page_size) || 0
+  let nums = [5, 10, 20, 50, 100, 250]
+
+  if (max_psize > 0) {
+    nums = nums.filter(n => n <= max_psize)
+
+    if (!nums.includes(max_psize)) {
+      nums.push(max_psize)
+    }
+  }
 
   for (let n of nums) {
     let selected = false
@@ -207,9 +208,6 @@ App.fill_page_select = (page_select) => {
 
     add_option(n, selected)
   }
-
-  add_separator()
-  add_option(`All`, App.page_size === `all`)
 }
 
 App.on_page_select_change = () => {
@@ -972,14 +970,6 @@ App.set_filter = (value) => {
   App.do_filter()
 }
 
-App.clear_filter = () => {
-  App.set_filter(``)
-
-  if (!App.is_touch()) {
-    App.focus_filter()
-  }
-}
-
 App.focus_filter = () => {
   let filter = DOM.el(`#filter`)
   filter.focus()
@@ -1368,10 +1358,7 @@ App.get_page_size = () => {
     return
   }
 
-  if (value === `All`) {
-    psize = `all`
-  }
-  else if (value === `Default`) {
+  if (value === `Default`) {
     psize = `default`
   }
   else {
