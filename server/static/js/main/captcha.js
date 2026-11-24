@@ -125,7 +125,7 @@ App.setup_captcha = (args = {}) => {
     if (from_refresh) {
       if (refresh_btn) {
         refresh_btn.disabled = true
-        refresh_btn.textContent = `Loading...`
+        refresh_btn.textContent = `Loading`
       }
 
       if (submit_btn) {
