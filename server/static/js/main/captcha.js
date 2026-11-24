@@ -224,6 +224,10 @@ App.setup_captcha = (args = {}) => {
 
     if (solution_input) {
       solution_input.focus()
+
+      if (App.is_mobile && App.is_mobile()) {
+        container.scrollIntoView({behavior: `smooth`, block: `center`})
+      }
     }
 
     return `loaded`

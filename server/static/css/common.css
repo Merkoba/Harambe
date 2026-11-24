@@ -579,3 +579,248 @@ select option {
     color: FieldText;
     background-color: Field;
 }
+
+@media (hover: none) and (pointer: coarse) {
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    .button,
+    .icon_btn,
+    .icon_button,
+    .aero_button,
+    .aero_button_2,
+    .prompt_button,
+    .settings_button {
+        touch-action: manipulation;
+    }
+}
+
+@media (max-width: 768px) {
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+
+    .Msg-window:not(#Msg-window-modal_image) {
+        max-width: calc(100vw - 1.5rem) !important;
+        max-height: 88vh !important;
+        max-height: 88dvh !important;
+    }
+
+    .Msg-content-container {
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .Msg-content {
+        box-sizing: border-box;
+        max-width: 100%;
+    }
+
+    .Msg-window-floating-x {
+        width: 30px !important;
+        height: 30px !important;
+        margin-top: -12px !important;
+        margin-right: -10px !important;
+    }
+
+    #Msg-window-corner_msg {
+        width: auto !important;
+        max-width: calc(100vw - 2rem) !important;
+        right: 1rem !important;
+        bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
+    }
+
+    .menu_title {
+        max-width: 68vw;
+    }
+
+    .dialog_main {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.85rem;
+        width: 100%;
+    }
+
+    .dialog_container {
+        width: 100%;
+        min-width: 0;
+        gap: 0.45rem;
+    }
+
+    .dialog_row {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    .dialog_col {
+        width: 100%;
+        align-items: stretch;
+    }
+
+    .dialog_overview {
+        margin-left: 0;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+        width: 100%;
+    }
+
+    .explore_overview_item {
+        padding: 0.35rem;
+        min-width: 0;
+    }
+
+    .explore_overview_thumb {
+        width: 100%;
+    }
+
+    .explore_overview_title,
+    .explore_overview_status {
+        max-width: 100%;
+        text-overflow: ellipsis;
+    }
+
+    .aero_button,
+    .aero_button_2 {
+        min-width: 0;
+        min-height: 2.5rem;
+        padding: 0.45em 0.75em;
+        box-sizing: border-box;
+        gap: 0.6rem;
+    }
+
+    .smaller_button {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
+    .dual_button {
+        width: 100%;
+    }
+
+    .dual_button .aero_button_2 {
+        flex: 0 0 auto;
+    }
+
+    .button_text_number {
+        padding-right: 0.35rem;
+    }
+
+    .button_text_label {
+        flex-shrink: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #prompt_container {
+        min-width: 0;
+        width: min(88vw, 24rem);
+        max-width: 100%;
+        padding: 0.25rem;
+        box-sizing: border-box;
+        gap: 0.35rem;
+    }
+
+    #prompt_input {
+        min-width: 0;
+        width: 100%;
+        font-size: max(16px, 1rem);
+        padding: 0.55em;
+    }
+
+    textarea#prompt_input {
+        max-width: 100%;
+        min-height: 7em;
+        max-height: 45vh;
+        resize: vertical;
+    }
+
+    #prompt_buttons {
+        gap: 0.35rem;
+    }
+
+    .prompt_button {
+        min-height: 2.5rem;
+        padding: 0.45em 0.75em;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #confirmbox_container {
+        max-width: 100%;
+    }
+
+    #confirmbox_message {
+        max-width: 100%;
+    }
+
+    #confirmbox_buttons {
+        width: 100%;
+    }
+
+    #confirmbox_buttons .aero_button {
+        flex: 1;
+        min-width: 0;
+        justify-content: center;
+    }
+
+    #msgbox {
+        max-width: 100%;
+        padding: 0.5rem;
+        box-sizing: border-box;
+    }
+
+    #settings_container {
+        width: min(82vw, 20rem);
+        max-width: 100%;
+        box-sizing: border-box;
+        padding: 0.25rem;
+        gap: 0.9rem;
+    }
+
+    .settings_item {
+        width: 100%;
+    }
+
+    .settings_label {
+        gap: 0.75rem;
+    }
+
+    .settings_label .icon_button {
+        padding: 0.2rem 0.55rem;
+        border: 1px solid var(--frame_color);
+        border-radius: 0.25rem;
+        background-color: var(--contrast_background);
+    }
+
+    input[type="text"].settings_widget,
+    select.settings_widget,
+    .settings_sub_button {
+        width: 100%;
+        max-width: 16rem;
+        min-height: 2.4rem;
+        padding: 0.35rem 0.5rem;
+        font-size: max(16px, 1rem);
+        box-sizing: border-box;
+    }
+
+    #settings_buttons {
+        width: 100%;
+        max-width: 16rem;
+    }
+
+    .settings_button {
+        min-height: 2.4rem;
+        padding: 0.35rem 0.85rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+    }
+
+    #settings_buttons .settings_button {
+        flex: 1;
+    }
+}

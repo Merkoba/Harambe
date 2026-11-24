@@ -100,7 +100,9 @@ App.init = () => {
       App.do_filter()
     })
 
-    filter.focus()
+    if (!App.is_touch()) {
+      filter.focus()
+    }
   }
 
   let cb = DOM.el(`#checkbox`)
@@ -972,7 +974,10 @@ App.set_filter = (value) => {
 
 App.clear_filter = () => {
   App.set_filter(``)
-  App.focus_filter()
+
+  if (!App.is_touch()) {
+    App.focus_filter()
+  }
 }
 
 App.focus_filter = () => {
@@ -1138,6 +1143,12 @@ App.setup_pages = () => {
   }
 
   let page_info = DOM.el(`#page_info`)
+
+  DOM.ev(page_info, `click`, () => {
+    if (App.is_touch()) {
+      App.page_picker()
+    }
+  })
 
   DOM.ev(page_info, `contextmenu`, (e) => {
     App.page_picker()

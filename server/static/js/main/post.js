@@ -179,7 +179,12 @@ App.init = () => {
 
   if (title) {
     DOM.ev(title, `click`, () => {
-      App.expand_title()
+      if (App.is_touch() && title.classList.contains(`expanded`)) {
+        App.collapse_title()
+      }
+      else {
+        App.expand_title()
+      }
     })
   }
 
@@ -608,7 +613,7 @@ App.resize_max = () => {
   let vwidth = w_width - left_space - 20
   let vheight = App.viewport_height()
   let embed_top = DOM.el(`.embed`).getBoundingClientRect().top
-  let mheight = vheight - embed_top
+  let mheight = App.is_mobile() ? Math.max(220, vheight - Math.max(0, embed_top) - 10) : vheight - embed_top
 
   App.set_css_var(`max_width`, `${vwidth}px`)
   App.set_css_var(`max_height`, `${mheight}px`)

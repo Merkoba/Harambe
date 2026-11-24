@@ -292,18 +292,20 @@ App.init = () => {
     }
   })
 
-  // Focus the first empty required field
-  let focus_order = [
-    code_input,
-    username_input,
-    password_input,
-    password_2_input,
-  ]
+  // Focus the first empty required field on desktop
+  if (!App.is_touch()) {
+    let focus_order = [
+      code_input,
+      username_input,
+      password_input,
+      password_2_input,
+    ]
 
-  for (let input of focus_order) {
-    if (input && !input.value.trim()) {
-      input.focus()
-      return
+    for (let input of focus_order) {
+      if (input && !input.value.trim()) {
+        input.focus()
+        return
+      }
     }
   }
 }

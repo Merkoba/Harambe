@@ -82,6 +82,29 @@
                 padding: 0.85rem 1rem;
                 margin: 1rem 0;
             }
+
+            @media (max-width: 640px) {
+                body, html {
+                    font-size: 16px;
+                }
+
+                main {
+                    margin: 1rem auto;
+                    padding: 0 1rem calc(2rem + env(safe-area-inset-bottom));
+                }
+
+                nav a {
+                    padding: 0.2rem 0.15rem;
+                }
+
+                h1 {
+                    font-size: 1.45rem;
+                }
+
+                h2 {
+                    font-size: 1.12rem;
+                }
+            }
         </style>
     </head>
 

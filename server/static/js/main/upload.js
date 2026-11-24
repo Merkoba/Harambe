@@ -1090,6 +1090,10 @@ App.focus_pastebin = (c) => {
 }
 
 App.focus_title = () => {
+  if (App.is_touch()) {
+    return
+  }
+
   let title = DOM.el(`#title`)
 
   if (title) {

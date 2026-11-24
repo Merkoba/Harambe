@@ -62,3 +62,35 @@ img:hover {
     pointer-events: none;
     opacity: 0.8;
 }
+
+@media (max-width: 640px) {
+    body, html {
+        margin: 0;
+        padding: 1.25rem 1rem calc(1.5rem + env(safe-area-inset-bottom)) 1rem;
+        box-sizing: border-box;
+    }
+
+    #main {
+        width: 100%;
+        max-width: 100%;
+        gap: 1.1rem;
+    }
+
+    #message {
+        flex-wrap: wrap;
+        line-height: 1.45;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+
+    .no_expand {
+        max-width: 100%;
+    }
+
+    img {
+        height: auto;
+        max-height: 15rem;
+        max-width: 100%;
+        display: block;
+    }
+}

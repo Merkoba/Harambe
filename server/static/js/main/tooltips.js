@@ -12,6 +12,10 @@ class Tooltip {
     this.tip = null
 
     DOM.ev(args.element, `mouseover`, (e) => {
+      if (App.is_touch && App.is_touch()) {
+        return
+      }
+
       if (this.tip) {
         return
       }

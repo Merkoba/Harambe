@@ -1616,6 +1616,14 @@ App.any_modal_open = (what = `all`) => {
   }
 }
 
+App.is_mobile = () => {
+  return Boolean(window.matchMedia && window.matchMedia(`(max-width: 768px)`).matches)
+}
+
+App.is_touch = () => {
+  return Boolean(window.matchMedia && window.matchMedia(`(hover: none) and (pointer: coarse)`).matches)
+}
+
 App.viewport_height = () => {
   return Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0)
 }

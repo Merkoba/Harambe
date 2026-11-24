@@ -3,6 +3,7 @@
 <html>
     <head>
         <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <title>About Harambe</title>
         <link rel="icon" href="/static/img/favicon.png" type="image/x-icon">
 
@@ -35,6 +36,26 @@
 
             .keys {
                 font-weight: bold;
+            }
+
+            @media (max-width: 640px) {
+                body, html {
+                    font-size: 16px;
+                    line-height: 1.5;
+                    margin: 0;
+                    padding: 0;
+                }
+
+                body {
+                    padding: 0.9rem 1rem calc(1.75rem + env(safe-area-inset-bottom)) 1rem;
+                    overflow-wrap: break-word;
+                }
+
+                img {
+                    width: 100%;
+                    max-width: 100%;
+                    display: block;
+                }
             }
         </style>
     </head>

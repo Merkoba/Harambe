@@ -31,7 +31,7 @@
         <div class="pastebin_remove button" title="Remove this text">Remove</div>
     </div>
 
-    <input type="text" placeholder="File Name + Extension" class="pastebin_filename" name="pastebin_filename">
+    <input type="text" placeholder="File Name + Extension" class="pastebin_filename" name="pastebin_filename" enterkeyhint="next">
     <textarea class="pastebin" name="pastebin" rows="4" spellcheck="true" placeholder="Text or Code"></textarea>
 </template>
 
@@ -44,7 +44,7 @@
 
     {% if show_image %}
     <img id="image" title="{{image_tooltip}}">
-    <video id="video" preload="none" class="hidden" controls poster="/static/img/cover.jpg"></video>
+    <video id="video" preload="none" class="hidden" controls playsinline poster="/static/img/cover.jpg"></video>
     {% endif %}
 
     <form id="form" action="/" method="post" enctype="multipart/form-data" onsubmit="return App.validate();">
@@ -93,7 +93,7 @@
         {% endif %}
 
         {% if allow_titles and is_user and upload_enabled %}
-        <input id="title" type="text" name="title" placeholder="Post Title or URL" spellcheck="true">
+        <input id="title" type="text" name="title" placeholder="Post Title or URL" spellcheck="true" enterkeyhint="done">
         {% endif %}
 
         {% if allow_descriptions and is_user and upload_enabled %}

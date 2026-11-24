@@ -133,11 +133,13 @@ App.init = () => {
     }
   })
 
-  if (subject && !subject.value) {
-    subject.focus()
-  }
-  else if (body && !body.value) {
-    body.focus()
+  if (!App.is_touch()) {
+    if (subject && !subject.value) {
+      subject.focus()
+    }
+    else if (body && !body.value) {
+      body.focus()
+    }
   }
 }
 

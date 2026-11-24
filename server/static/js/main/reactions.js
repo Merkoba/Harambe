@@ -106,7 +106,11 @@ App.react_icon = async (id) => {
   App.msg_icons.show()
   let input = DOM.el(`#icons_input`)
   input.value = ``
-  input.focus()
+
+  if (!App.is_touch()) {
+    input.focus()
+  }
+
   App.select_first_icon()
   DOM.el(`#icons`).scrollTop = 0
 }

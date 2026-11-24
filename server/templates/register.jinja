@@ -25,6 +25,10 @@
                     value="{{entered_code}}"
                     placeholder="Registration code"
                     autocomplete="off"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    enterkeyhint="next"
                     required
                 >
             </div>
@@ -45,7 +49,9 @@
                     pattern="[A-Za-z0-9]+"
                     autocomplete="username"
                     autocapitalize="none"
+                    autocorrect="off"
                     spellcheck="false"
+                    enterkeyhint="next"
                     required
                 >
             </div>
@@ -64,6 +70,7 @@
                         minlength="{{min_password_length}}"
                         maxlength="{{max_password_length}}"
                         autocomplete="new-password"
+                        enterkeyhint="next"
                         required
                     >
                     <button
@@ -90,6 +97,7 @@
                         minlength="{{min_password_length}}"
                         maxlength="{{max_password_length}}"
                         autocomplete="new-password"
+                        enterkeyhint="next"
                         required
                     >
                     <button
@@ -115,6 +123,7 @@
                     placeholder="Defaults to username"
                     maxlength="{{max_name_length}}"
                     autocomplete="nickname"
+                    enterkeyhint="go"
                 >
             </div>
 

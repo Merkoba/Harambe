@@ -464,36 +464,101 @@ body, html {
     border-color: var(--frame_color);
 }
 
+@media (hover: none) and (pointer: coarse) {
+    .filter_pill:hover,
+    .tool_btn:hover,
+    .theme_card:hover,
+    .bar_btn:hover {
+        transform: none;
+    }
+
+    .theme_card:active {
+        transform: scale(0.99);
+    }
+}
+
+@media (max-width: 768px) {
+    #themes_grid {
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+        gap: 0.9rem;
+    }
+}
+
 @media (max-width: 640px) {
     #welcome_page {
-        padding: 1.5rem 0.9rem 7rem 0.9rem;
+        padding: 1.35rem 0.85rem calc(8.5rem + env(safe-area-inset-bottom)) 0.85rem;
+        gap: 1.15rem;
     }
 
     #welcome_title {
         font-size: 1.55rem;
     }
 
+    #welcome_subtitle {
+        font-size: 0.9rem;
+        line-height: 1.45;
+    }
+
     #welcome_toolbar {
+        flex-direction: column;
+        align-items: stretch;
         justify-content: center;
+        gap: 0.55rem;
+    }
+
+    #tone_filters,
+    #welcome_quick_actions {
+        justify-content: center;
+    }
+
+    .filter_pill,
+    .tool_btn {
+        min-height: 2.35rem;
+        padding: 0.4rem 0.85rem;
+        font-size: 0.86rem;
+    }
+
+    #welcome_bar_wrap {
+        padding: 0.65rem 0.75rem calc(0.65rem + env(safe-area-inset-bottom)) 0.75rem;
     }
 
     #welcome_bar {
         flex-direction: column;
         align-items: stretch;
         gap: 0.6rem;
+        padding: 0.7rem 0.85rem;
     }
 
     #welcome_status {
         justify-content: center;
+        font-size: 0.9rem;
     }
 
     #welcome_bar_actions {
         justify-content: stretch;
+        gap: 0.55rem;
     }
 
     .bar_btn {
         flex: 1;
+        min-height: 2.6rem;
+        padding: 0.5rem 0.9rem;
         text-align: center;
+    }
+}
+
+@media (max-width: 520px) {
+    #themes_grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.85rem;
+    }
+
+    .preview_body {
+        padding: 0.6rem;
+    }
+
+    .theme_meta {
+        padding: 0.65rem 0.75rem 0.7rem 0.75rem;
     }
 }
 

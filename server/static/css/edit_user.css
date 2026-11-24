@@ -104,3 +104,65 @@ a:hover {
     flex-direction: column;
     gap: 0.25rem;
 }
+
+@media (max-width: 640px) {
+    body, html {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        align-items: flex-start;
+        min-height: 100vh;
+        min-height: 100dvh;
+    }
+
+    body > div {
+        width: 100%;
+        max-width: 26rem;
+        margin: 0 auto;
+        padding: 1rem 0.9rem calc(2rem + env(safe-area-inset-bottom)) 0.9rem;
+        box-sizing: border-box;
+    }
+
+    #title {
+        font-size: 1.25rem;
+        font-weight: bold;
+    }
+
+    #form {
+        width: 100%;
+        max-width: 100%;
+        gap: 0.9rem;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    input[type="submit"] {
+        width: 100%;
+        box-sizing: border-box;
+        font-size: max(16px, 1rem);
+        min-height: 2.6rem;
+        padding: 0.45rem 0.6rem;
+    }
+
+    .checkbox {
+        align-items: center;
+        padding: 0.45rem 0.4rem;
+        border-radius: 0.25rem;
+        min-height: 2.35rem;
+        box-sizing: border-box;
+    }
+
+    input[type="checkbox"] {
+        width: 1.35rem;
+        height: 1.35rem;
+    }
+
+    #links {
+        flex-wrap: wrap;
+        gap: 0.65rem 1rem;
+    }
+
+    #links > * {
+        padding: 0.3rem 0.5rem;
+    }
+}

@@ -1,7 +1,7 @@
 App.init = () => {
   let uname = DOM.el(`#username`)
 
-  if (uname) {
+  if (uname && !App.is_touch()) {
     uname.focus()
   }
 

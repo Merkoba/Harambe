@@ -379,3 +379,195 @@ select {
     justify-content: flex-end;
     gap: 0.5rem;
 }
+
+@media (max-width: 768px) {
+    body, html {
+        height: 100%;
+        height: 100dvh;
+    }
+
+    #container {
+        padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom)) 0.5rem;
+    }
+
+    #top {
+        white-space: normal;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem;
+        padding-left: 0;
+    }
+
+    #top > .sep {
+        display: none;
+    }
+
+    #top > .button,
+    #top > .icon_button,
+    #top > .strike,
+    #top > #page_info,
+    #top > select {
+        min-height: 2.15rem;
+        padding: 0.25rem 0.55rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--contrast_background);
+        border: 1px solid var(--frame_color);
+        border-radius: 0.3rem;
+        box-sizing: border-box;
+        font-size: 0.88rem;
+    }
+
+    #top > select {
+        font-size: max(16px, 0.88rem);
+        padding: 0.2rem 0.4rem;
+    }
+
+    #top > div[title^="Total"],
+    #top > div[title^="Stored:"] {
+        font-size: 0.84rem;
+        opacity: 0.85;
+        padding: 0.15rem 0.35rem;
+    }
+
+    #filter {
+        flex: 1 1 8rem;
+        width: auto;
+        min-width: 7rem;
+        min-height: 2.15rem;
+        font-size: max(16px, 0.92rem);
+        padding: 0.25rem 0.5rem;
+        box-sizing: border-box;
+        background-color: var(--contrast_background);
+        color: var(--text_color);
+        border: 1px solid var(--frame_color);
+        border-radius: 0.3rem;
+    }
+
+    #clear_filter {
+        min-width: 2.15rem;
+    }
+
+    #items {
+        margin-top: 0.55rem;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+    }
+
+    .table_header .table_cell {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: linear-gradient(var(--contrast_background), var(--contrast_background)), var(--background_color);
+        box-shadow: inset 0 -1px 0 var(--frame_color);
+    }
+
+    .table_cell {
+        padding: 10px;
+        font-size: 0.9rem;
+        max-width: 14rem;
+    }
+
+    .table_cell .button {
+        padding: 0.15rem 0.2rem;
+    }
+
+    .table_cell.sample {
+        font-size: 1.15rem;
+        min-width: 2.4rem;
+    }
+
+    .table_cell.checkbox {
+        padding: 8px 10px;
+    }
+
+    input[type="checkbox"] {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+
+    .inbox_subject_cell {
+        max-width: 14rem;
+    }
+
+    .inbox_preview_cell {
+        max-width: 16rem;
+    }
+
+    #sample_container {
+        left: 0;
+        right: 0;
+        top: 0;
+        width: 100%;
+        max-width: 100%;
+        border-left: none;
+        box-sizing: border-box;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+
+    #sample_prev,
+    #sample_next {
+        min-height: 2.5rem;
+        padding: 0.4rem 0.9rem;
+        font-size: 1.1rem;
+    }
+
+    #sample_title {
+        padding: 0.45rem 0.35rem;
+        text-overflow: ellipsis;
+        font-size: 0.95rem;
+    }
+
+    #sample_content {
+        height: 45vh;
+        height: 45dvh;
+        max-height: 55vh;
+    }
+
+    #sample_text {
+        font-size: 0.9rem;
+        padding: 0.7rem;
+        overflow-wrap: anywhere;
+    }
+
+    #sample_close {
+        min-height: 2.6rem;
+        padding: 0.45rem;
+    }
+
+    #inbox_modal {
+        width: min(86vw, 42rem);
+        max-width: 100%;
+        padding: 0.25rem;
+        gap: 0.65rem;
+    }
+
+    #inbox_msg_subject {
+        font-size: 1.05rem;
+    }
+
+    #inbox_msg_body {
+        max-height: 45vh;
+        max-height: 45dvh;
+        padding: 0.6rem;
+        font-size: 0.94rem;
+    }
+
+    #inbox_msg_actions {
+        flex-wrap: wrap;
+        justify-content: stretch;
+        gap: 0.45rem;
+    }
+
+    #inbox_msg_actions .aero_button {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+
+    #show_reaction {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+}

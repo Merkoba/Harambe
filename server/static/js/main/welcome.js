@@ -67,6 +67,10 @@ App.init = () => {
     })
 
     DOM.ev(card, `dblclick`, () => {
+      if (App.is_touch()) {
+        return
+      }
+
       select_theme(card.dataset.theme)
       finish()
     })
