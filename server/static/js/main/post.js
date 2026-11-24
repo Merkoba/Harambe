@@ -55,6 +55,10 @@ App.init = () => {
       App.resize_max()
       App.check_max_editor()
     }
+
+    if (App.msg_image && App.msg_image.is_open() && App.update_modal_image_rotation) {
+      App.update_modal_image_rotation()
+    }
   })
 
   let user_opts = DOM.el(`#template_user_opts`)

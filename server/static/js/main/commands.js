@@ -1079,7 +1079,7 @@ App.image_rotate = (direction) => {
   }
 
   image.dataset.rotation = current_rotation
-  image.style.transform = `rotate(${current_rotation}deg)`
+  App.update_modal_image_rotation()
 
   App.corner_msg({
     mode: `modal_image`,
@@ -1094,6 +1094,31 @@ App.image_rotate = (direction) => {
   })
 }
 
+App.update_modal_image_rotation = () => {
+  let image = DOM.el(`#modal_image`)
+  let container = DOM.el(`#modal_image_container`)
+
+  if (!image || !container) {
+    return
+  }
+
+  let current_rotation = parseInt(image.dataset.rotation || 0)
+  let is_sideways = Math.abs(current_rotation) % 180 === 90
+
+  if (is_sideways && (container.clientWidth > 0) && (container.clientHeight > 0)) {
+    image.style.setProperty(`--rotated_width`, `${container.clientHeight}px`)
+    image.style.setProperty(`--rotated_height`, `${container.clientWidth}px`)
+    image.classList.add(`rotated_sideways`)
+  }
+  else {
+    image.classList.remove(`rotated_sideways`)
+    image.style.removeProperty(`--rotated_width`)
+    image.style.removeProperty(`--rotated_height`)
+  }
+
+  image.style.transform = `rotate(${current_rotation}deg)`
+}
+
 App.reset_image_rotation = () => {
   let image = DOM.el(`#modal_image`)
 
@@ -1102,6 +1127,9 @@ App.reset_image_rotation = () => {
   }
 
   image.dataset.rotation = 0
+  image.classList.remove(`rotated_sideways`)
+  image.style.removeProperty(`--rotated_width`)
+  image.style.removeProperty(`--rotated_height`)
   image.style.transform = `rotate(0deg)`
 }
 
