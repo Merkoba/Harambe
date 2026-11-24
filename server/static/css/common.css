@@ -603,7 +603,7 @@ select option {
     }
 
     .Msg-window:not(#Msg-window-modal_image) {
-        max-width: calc(100vw - 1.5rem) !important;
+        max-width: calc(100vw - 28px) !important;
         max-height: 88vh !important;
         max-height: 88dvh !important;
     }
@@ -621,7 +621,6 @@ select option {
         width: 30px !important;
         height: 30px !important;
         margin-top: -12px !important;
-        margin-right: -10px !important;
     }
 
     #Msg-window-corner_msg {

@@ -238,6 +238,7 @@ label {
 
 @media (max-width: 640px) {
     body, html {
+        width: 100%;
         justify-content: flex-start;
         min-height: 100vh;
         min-height: 100dvh;

@@ -707,7 +707,7 @@ a.link:hover,
         overflow: hidden;
     }
 
-    #flash {
+    #flash:not(.max) {
         width: 100% !important;
         max-width: 100% !important;
         height: auto !important;
