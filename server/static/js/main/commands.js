@@ -1,8 +1,11 @@
 App.fade_delay = 100
 App.fade_delay_fast = 25
 App.fade_step = 0.02
+App.fade_interval = null
+App.rewind_timeout = null
+App.fade_saved_volume = null
 App.audio_context = null
-App.pitch_node = null
+App.limiter_node = null
 App.reverb_node = null
 App.reverb_enabled = false
 App.bass_node = null
@@ -13,6 +16,8 @@ App.treble_boost_enabled = false
 App.treble_cut_enabled = false
 App.current_audio_source = null
 App.playback_step = 0.05
+App.playback_rate_mode = ``
+App.video_jump_feedback = false
 
 App.playback_titles = {
   speed: `Speed`,
@@ -67,6 +72,7 @@ App.video_jump = (feedback = false) => {
   if (video) {
     if (video.paused) {
       App.video_jump_enabled = true
+      App.video_jump_feedback = feedback
       video.play()
     }
     else {
@@ -75,14 +81,15 @@ App.video_jump = (feedback = false) => {
   }
 }
 
-App.video_jump_action = (feedback = false) => {
+App.video_jump_action = (feedback = App.video_jump_feedback) => {
   App.video_jump_enabled = false
+  App.video_jump_feedback = false
   let video = App.get_video()
 
   if (video) {
     let duration = video.duration
 
-    if (duration > 0) {
+    if (Number.isFinite(duration) && (duration > 0)) {
       let min = parseInt(0.1 * duration)
       let max = parseInt(0.9 * duration)
       let random_time = App.random_int({min, max})
@@ -93,12 +100,36 @@ App.video_jump_action = (feedback = false) => {
           text: `Jumped to ${parseInt(random_time)}s`,
           delay: App.jump_popup_delay,
           on_click: () => {
-            App.video_jump_action()
+            App.video_jump_action(true)
           },
         })
       }
     }
   }
+}
+
+App.clear_video_fade = () => {
+  if (App.fade_interval) {
+    clearInterval(App.fade_interval)
+    App.fade_interval = null
+  }
+
+  if (App.rewind_timeout) {
+    clearTimeout(App.rewind_timeout)
+    App.rewind_timeout = null
+  }
+}
+
+App.get_fade_target_volume = (video) => {
+  if ((App.fade_saved_volume !== null) && (App.fade_saved_volume > 0)) {
+    return App.fade_saved_volume
+  }
+
+  if (video.volume > 0) {
+    return video.volume
+  }
+
+  return 1.0
 }
 
 App.video_rewind = (seconds = 0) => {
@@ -108,22 +139,35 @@ App.video_rewind = (seconds = 0) => {
     return
   }
 
-  let volume = video.volume
+  if (seconds > 0) {
+    App.clear_video_fade()
+
+    if (App.fade_saved_volume !== null) {
+      video.volume = App.fade_saved_volume
+      App.fade_saved_volume = null
+    }
+
+    video.currentTime = Math.max(0, video.currentTime - seconds)
+    video.play()
+    return
+  }
+
+  let target_volume = App.get_fade_target_volume(video)
+  App.fade_saved_volume = target_volume
 
   function action() {
     video.currentTime = 0
 
-    setTimeout(() => {
-      video.volume = volume
+    App.rewind_timeout = setTimeout(() => {
+      App.rewind_timeout = null
+      video.volume = target_volume
+      App.fade_saved_volume = null
       video.play()
     }, 200)
   }
 
-  if (seconds > 0) {
-    video.currentTime -= seconds
-    video.play()
-  }
-  else if (video.paused) {
+  if (video.paused) {
+    App.clear_video_fade()
     action()
   }
   else {
@@ -131,6 +175,10 @@ App.video_rewind = (seconds = 0) => {
       action()
     })
   }
+}
+
+App.format_playback_rate = (rate) => {
+  return rate.toFixed(2).replace(/\.?0+$/, ``)
 }
 
 App.sync_playback_titles = () => {
@@ -145,7 +193,7 @@ App.update_playback_title = (mode) => {
     return
   }
 
-  let playback = video.playbackRate.toFixed(2).replace(/\.\?0+$/, ``)
+  let playback = App.format_playback_rate(video.playbackRate)
 
   if (mode === `speed`) {
     App.playback_titles.speed = `Speed: ${playback}x`
@@ -185,9 +233,9 @@ App.playback_change = (mode, action) => {
     rate = Math.max(0.1, rate - App.playback_step)
   }
 
+  rate = Math.round(rate * 100) / 100
   App.set_video_playback(rate, mode)
   App.update_playback_title(mode)
-  App.playback_rate_mode = mode
 }
 
 App.increase_playback = (mode) => {
@@ -230,9 +278,12 @@ App.set_video_playback = (value, mode) => {
   let video = App.get_video()
 
   if (video) {
-    video.playbackRate = value
+    let is_default = Math.abs(value - 1.0) < 0.001
+    let final_value = is_default ? 1.0 : value
+    video.playbackRate = final_value
+    App.playback_rate_mode = is_default ? `` : mode
 
-    if (value === 1.0) {
+    if (is_default) {
       App.button_highlight(`video_commands_opts_speed`, false)
       App.button_highlight(`video_commands_opts_pitch`, false)
     }
@@ -251,58 +302,71 @@ App.video_fade_in = () => {
   let video = App.get_video()
 
   if (video) {
+    let target_volume = App.get_fade_target_volume(video)
+    App.clear_video_fade()
+    App.fade_saved_volume = target_volume
     video.volume = 0
     video.play()
 
-    let fadeIn = setInterval(() => {
-      if (video.volume < 1) {
-        video.volume = Math.min(1, video.volume + App.fade_step)
+    App.fade_interval = setInterval(() => {
+      if (video.volume < target_volume) {
+        video.volume = Math.min(target_volume, video.volume + App.fade_step)
       }
       else {
-        clearInterval(fadeIn)
+        App.clear_video_fade()
+        App.fade_saved_volume = null
       }
     }, App.fade_delay)
   }
 }
 
-App.video_fade_out = (callback) => {
+App.video_fade_out = (callback, delay = App.fade_delay, restore_volume = true) => {
   let video = App.get_video()
 
   if (video) {
-    let fadeOut = setInterval(() => {
+    if ((App.fade_saved_volume === null) && (video.volume > 0)) {
+      App.fade_saved_volume = video.volume
+    }
+
+    App.clear_video_fade()
+
+    App.fade_interval = setInterval(() => {
       if (video.volume > 0) {
         video.volume = Math.max(0, video.volume - App.fade_step)
       }
       else {
-        clearInterval(fadeOut)
+        App.clear_video_fade()
         video.pause()
+
+        if (restore_volume && (App.fade_saved_volume !== null)) {
+          video.volume = App.fade_saved_volume
+          App.fade_saved_volume = null
+        }
 
         if (callback) {
           callback()
         }
       }
-    }, App.fade_delay)
+    }, delay)
   }
 }
 
 App.video_fade_out_fast = (callback) => {
-  let video = App.get_video()
+  App.video_fade_out(callback, App.fade_delay_fast, false)
+}
 
-  if (video) {
-    let fadeOut = setInterval(() => {
-      if (video.volume > 0) {
-        video.volume = Math.max(0, video.volume - App.fade_step)
-      }
-      else {
-        clearInterval(fadeOut)
-        video.pause()
-
-        if (callback) {
-          callback()
-        }
-      }
-    }, App.fade_delay_fast)
+App.create_limiter_node = () => {
+  if (!App.audio_context) {
+    return
   }
+
+  let comp = App.audio_context.createDynamicsCompressor()
+  comp.threshold.value = -1.5
+  comp.knee.value = 6
+  comp.ratio.value = 12
+  comp.attack.value = 0.003
+  comp.release.value = 0.1
+  App.limiter_node = comp
 }
 
 App.init_audio_context = () => {
@@ -312,9 +376,16 @@ App.init_audio_context = () => {
 
   try {
     App.audio_context = new (window.AudioContext || window.webkitAudioContext)()
-    App.create_reverb_node()
     App.create_bass_node()
     App.create_treble_node()
+    App.create_reverb_node()
+    App.create_limiter_node()
+
+    App.bass_node.output.connect(App.treble_node.input)
+    App.treble_node.output.connect(App.reverb_node.input)
+    App.reverb_node.output.connect(App.limiter_node)
+    App.limiter_node.connect(App.audio_context.destination)
+
     let video = App.get_video()
 
     if (video) {
@@ -337,22 +408,16 @@ App.setup_audio_context = (video) => {
     App.audio_context.resume()
   }
 
-  if (!App.pitch_node || (video.audioSource !== App.current_audio_source)) {
+  if (!App.current_audio_source || (video.audioSource !== App.current_audio_source)) {
     try {
       if (App.current_audio_source) {
         App.current_audio_source.disconnect()
       }
 
-      let source = App.audio_context.createMediaElementSource(video)
-      App.current_audio_source = source
-      App.pitch_node = App.audio_context.createGain()
-
-      source.connect(App.pitch_node)
-      App.pitch_node.connect(App.bass_node.input)
-      App.bass_node.output.connect(App.treble_node.input)
-      App.treble_node.output.connect(App.reverb_node.input)
-      App.reverb_node.output.connect(App.audio_context.destination)
+      let source = video.audioSource || App.audio_context.createMediaElementSource(video)
       video.audioSource = source
+      App.current_audio_source = source
+      source.connect(App.bass_node.input)
     }
     catch (e) {
       if (e.name === `InvalidStateError`) {
@@ -424,14 +489,10 @@ App.create_reverb_node = () => {
 
   try {
     let ac = App.audio_context
+    let input_gain = ac.createGain()
     let convolver = ac.createConvolver()
     let dry_gain = ac.createGain()
     let wet_gain = ac.createGain()
-    // Node to sum the final output of the effect chain
-    let effect_sum_gain = ac.createGain()
-    // A new gain node for the bypass signal
-    let bypass_gain = ac.createGain()
-    // The final output node that collects signal from either the effect or bypass
     let output_gain = ac.createGain()
 
     let pre_delay = ac.createDelay(1.0)
@@ -449,70 +510,78 @@ App.create_reverb_node = () => {
     comp.attack.value = 0.008
     comp.release.value = 0.25
 
-    let ir_rms = App.create_impulse_response(convolver) || 1.0
-
     convolver.normalize = true
+    App.create_impulse_response(convolver)
+
     dry_gain.gain.value = 1.0
     wet_gain.gain.value = 0.0
-    effect_sum_gain.gain.value = 1.0
     output_gain.gain.value = 1.0
 
-    // *** Key Change: Set the bypass to be active by default ***
-    bypass_gain.gain.value = 1.0 // Pass signal through
-    effect_sum_gain.gain.value = 0.0 // Mute the effect chain output
-
     App.reverb_node = {
-      input: ac.createGain(),
+      input: input_gain,
       convolver,
       pre_delay,
       lowpass,
       dry: dry_gain,
       wet: wet_gain,
-      sum: effect_sum_gain,
-      bypass: bypass_gain,
       comp,
       output: output_gain,
-      impulse_rms: ir_rms,
       last_mix: 0,
       is_active: false,
+      wet_connected: false,
+      disconnect_timeout: null,
     }
 
     let reverb = App.reverb_node
 
-    // --- Wiring ---
-
-    // 1. Input splits to the effect chain AND the bypass chain
+    // Dry path stays connected for zero-overhead unity pass-through
     reverb.input.connect(reverb.dry)
-    reverb.input.connect(reverb.pre_delay)
-    reverb.input.connect(reverb.bypass)
+    reverb.dry.connect(reverb.output)
 
-    // 2. The original effect chain wiring
+    // Internal wet chain (attached to input/output only while reverb is active)
     reverb.pre_delay.connect(reverb.convolver)
     reverb.convolver.connect(reverb.lowpass)
     reverb.lowpass.connect(reverb.wet)
     reverb.wet.connect(reverb.comp)
-    reverb.comp.connect(reverb.sum)
-    reverb.dry.connect(reverb.sum)
 
-    // 3. Both the effect chain's output and the bypass chain's output connect to the final output
-    reverb.sum.connect(reverb.output)
-    reverb.bypass.connect(reverb.output)
+    reverb.connect_wet = () => {
+      if (reverb.disconnect_timeout) {
+        clearTimeout(reverb.disconnect_timeout)
+        reverb.disconnect_timeout = null
+      }
 
-    // --- Control Methods ---
+      if (!reverb.wet_connected) {
+        reverb.input.connect(reverb.pre_delay)
+        reverb.comp.connect(reverb.output)
+        reverb.wet_connected = true
+      }
 
-    reverb.enable = () => {
-      // Use setTargetAtTime for smooth, click-free transitions
-      let now = App.audio_context.currentTime
-      reverb.bypass.gain.setTargetAtTime(0.0, now, 0.01)
-      reverb.sum.gain.setTargetAtTime(1.0, now, 0.01)
       reverb.is_active = true
     }
 
-    reverb.disable = () => {
-      let now = App.audio_context.currentTime
-      reverb.bypass.gain.setTargetAtTime(1.0, now, 0.01)
-      reverb.sum.gain.setTargetAtTime(0.0, now, 0.01)
+    reverb.disconnect_wet = () => {
       reverb.is_active = false
+
+      if (reverb.disconnect_timeout) {
+        clearTimeout(reverb.disconnect_timeout)
+      }
+
+      // Detach wet chain after fade-out completes so convolver idles at 0 CPU
+      reverb.disconnect_timeout = setTimeout(() => {
+        reverb.disconnect_timeout = null
+
+        if (!reverb.is_active && reverb.wet_connected) {
+          try {
+            reverb.input.disconnect(reverb.pre_delay)
+            reverb.comp.disconnect(reverb.output)
+          }
+          catch (e) {
+            App.print_error(`Could not disconnect reverb wet path:`, e)
+          }
+
+          reverb.wet_connected = false
+        }
+      }, 120)
     }
   }
   catch (e) {
@@ -531,6 +600,7 @@ App.create_impulse_response = (convolver) => {
 
     let early_times = [0.007, 0.013, 0.021, 0.033]
     let early_gains = [0.6, 0.45, 0.32, 0.22]
+    let tail_ramp_samples = Math.floor(sample_rate * 0.04)
 
     for (let channel = 0; channel < 2; channel++) {
       let data = impulse.getChannelData(channel)
@@ -538,6 +608,7 @@ App.create_impulse_response = (convolver) => {
       for (let j = 0; j < early_times.length; j++) {
         let t = early_times[j] + (channel === 0 ? 0.000 : 0.0015)
         let idx = Math.floor(t * sample_rate)
+
         if (idx < length) {
           let gain = early_gains[j]
 
@@ -546,7 +617,7 @@ App.create_impulse_response = (convolver) => {
 
             if ((p >= 0) && (p < length)) {
               let window = 1 - Math.abs(k) / 8
-              data[p] += gain * window * 0.04
+              data[p] += gain * window * 0.45
             }
           }
         }
@@ -556,8 +627,9 @@ App.create_impulse_response = (convolver) => {
 
       for (let i = 0; i < length; i++) {
         let t = i / length
-        let env = Math.pow(1 - t, decay)
-        let noise = ((Math.random() * 2) - 1) * env * 0.6
+        let attack = i < tail_ramp_samples ? i / tail_ramp_samples : 1
+        let env = Math.pow(1 - t, decay) * attack
+        let noise = ((Math.random() * 2) - 1) * env * 0.5
         data[i] += noise
       }
 
@@ -567,27 +639,10 @@ App.create_impulse_response = (convolver) => {
       }
     }
 
-    // Compute RMS of impulse for makeup gain compensation
-    let sum_sq = 0
-    let total_samples = 0
-
-    for (let c = 0; c < impulse.numberOfChannels; c++) {
-      let data = impulse.getChannelData(c)
-      total_samples += data.length
-
-      for (let i = 0; i < data.length; i++) {
-        let v = data[i]
-        sum_sq += v * v
-      }
-    }
-
-    let rms = Math.sqrt(sum_sq / Math.max(1, total_samples)) || 1.0
     convolver.buffer = impulse
-    return rms
   }
   catch (e) {
     App.print_error(`Could not create impulse response:`, e)
-    return 1.0
   }
 }
 
@@ -598,66 +653,16 @@ App.create_bass_node = () => {
 
   try {
     let ac = App.audio_context
-    let input_gain = ac.createGain()
-    let effect_output_gain = ac.createGain()
-    let bypass_gain = ac.createGain()
-    let final_output_gain = ac.createGain()
-
     let bass_filter = ac.createBiquadFilter()
     bass_filter.type = `lowshelf`
     bass_filter.frequency.value = 320
     bass_filter.gain.value = 0
-    bass_filter.Q.value = 1.0
-
-    let highpass = ac.createBiquadFilter()
-    highpass.type = `highpass`
-    highpass.frequency.value = 40
-    highpass.Q.value = 0.7
-
-    // Default state: bypass is on, effect is off
-    bypass_gain.gain.value = 1.0
-    effect_output_gain.gain.value = 0.0
 
     App.bass_node = {
-      input: input_gain,
+      input: bass_filter,
       bass_filter,
-      highpass,
-      effect_output: effect_output_gain,
-      bypass: bypass_gain,
-      output: final_output_gain,
+      output: bass_filter,
       is_active: false,
-    }
-
-    let bass = App.bass_node
-
-    // --- Wiring ---
-
-    // 1. Input splits to the effect chain AND the bypass chain
-    bass.input.connect(bass.highpass)
-    bass.input.connect(bass.bypass)
-
-    // 2. Effect chain
-    bass.highpass.connect(bass.bass_filter)
-    bass.bass_filter.connect(bass.effect_output)
-
-    // 3. Both paths connect to the final output
-    bass.effect_output.connect(bass.output)
-    bass.bypass.connect(bass.output)
-
-    // --- Control Methods ---
-
-    bass.enable = () => {
-      let now = App.audio_context.currentTime
-      bass.bypass.gain.setTargetAtTime(0.0, now, 0.01)
-      bass.effect_output.gain.setTargetAtTime(1.0, now, 0.01)
-      bass.is_active = true
-    }
-
-    bass.disable = () => {
-      let now = App.audio_context.currentTime
-      bass.bypass.gain.setTargetAtTime(1.0, now, 0.01)
-      bass.effect_output.gain.setTargetAtTime(0.0, now, 0.01)
-      bass.is_active = false
     }
   }
   catch (e) {
@@ -672,67 +677,16 @@ App.create_treble_node = () => {
 
   try {
     let ac = App.audio_context
-    let input_gain = ac.createGain()
-    let effect_output_gain = ac.createGain()
-    let bypass_gain = ac.createGain()
-    let final_output_gain = ac.createGain()
-
     let treble_filter = ac.createBiquadFilter()
     treble_filter.type = `highshelf`
     treble_filter.frequency.value = 3200
-    treble_filter.gain.value = 0 // Starts at 0dB boost
-    treble_filter.Q.value = 1.0
-
-    // Note: This highpass might be redundant if you always chain after the bass boost
-    let highpass = ac.createBiquadFilter()
-    highpass.type = `highpass`
-    highpass.frequency.value = 40
-    highpass.Q.value = 0.7
-
-    // Default state: bypass is on, effect is off
-    bypass_gain.gain.value = 1.0
-    effect_output_gain.gain.value = 0.0
+    treble_filter.gain.value = 0
 
     App.treble_node = {
-      input: input_gain,
+      input: treble_filter,
       treble_filter,
-      highpass,
-      effect_output: effect_output_gain,
-      bypass: bypass_gain,
-      output: final_output_gain,
+      output: treble_filter,
       is_active: false,
-    }
-
-    let treble = App.treble_node
-
-    // --- Wiring ---
-
-    // 1. Input splits to the effect chain AND the bypass chain
-    treble.input.connect(treble.highpass)
-    treble.input.connect(treble.bypass)
-
-    // 2. Effect chain
-    treble.highpass.connect(treble.treble_filter)
-    treble.treble_filter.connect(treble.effect_output)
-
-    // 3. Both paths connect to the final output
-    treble.effect_output.connect(treble.output)
-    treble.bypass.connect(treble.output)
-
-    // --- Control Methods ---
-
-    treble.enable = () => {
-      let now = App.audio_context.currentTime
-      treble.bypass.gain.setTargetAtTime(0.0, now, 0.01)
-      treble.effect_output.gain.setTargetAtTime(1.0, now, 0.01)
-      treble.is_active = true
-    }
-
-    treble.disable = () => {
-      let now = App.audio_context.currentTime
-      treble.bypass.gain.setTargetAtTime(1.0, now, 0.01)
-      treble.effect_output.gain.setTargetAtTime(0.0, now, 0.01)
-      treble.is_active = false
     }
   }
   catch (e) {
@@ -748,14 +702,23 @@ App.set_bass_gain = (gain_db) => {
   let ac = App.audio_context
   let now = ac.currentTime
   let clamped_gain = Math.max(-12, Math.min(12, gain_db))
-  App.bass_node.bass_filter.gain.setTargetAtTime(clamped_gain, now, 0.01)
+  let param = App.bass_node.bass_filter.gain
 
-  if (gain_db === 0) {
-    App.bass_node.disable()
+  if (typeof param.cancelAndHoldAtTime === `function`) {
+    param.cancelAndHoldAtTime(now)
+  }
+  else {
+    param.cancelScheduledValues(now)
+  }
+
+  param.setTargetAtTime(clamped_gain, now, 0.015)
+
+  if (clamped_gain === 0) {
+    App.bass_node.is_active = false
     App.button_highlight(`video_commands_opts_bass`, false)
   }
   else {
-    App.bass_node.enable()
+    App.bass_node.is_active = true
     App.button_highlight(`video_commands_opts_bass`)
   }
 }
@@ -768,15 +731,43 @@ App.set_treble_gain = (gain_db) => {
   let ac = App.audio_context
   let now = ac.currentTime
   let clamped_gain = Math.max(-12, Math.min(12, gain_db))
-  App.treble_node.treble_filter.gain.setTargetAtTime(clamped_gain, now, 0.01)
+  let param = App.treble_node.treble_filter.gain
 
-  if (gain_db === 0) {
-    App.treble_node.disable()
+  if (typeof param.cancelAndHoldAtTime === `function`) {
+    param.cancelAndHoldAtTime(now)
+  }
+  else {
+    param.cancelScheduledValues(now)
+  }
+
+  param.setTargetAtTime(clamped_gain, now, 0.015)
+
+  if (clamped_gain === 0) {
+    App.treble_node.is_active = false
     App.button_highlight(`video_commands_opts_treble`, false)
   }
   else {
-    App.treble_node.enable()
+    App.treble_node.is_active = true
     App.button_highlight(`video_commands_opts_treble`)
+  }
+}
+
+App.ramp_audio_param = (param, value, now, ramp_time) => {
+  let end = now + ramp_time
+
+  try {
+    if (typeof param.cancelAndHoldAtTime === `function`) {
+      param.cancelAndHoldAtTime(now)
+    }
+    else {
+      param.cancelScheduledValues(now)
+      param.setValueAtTime(param.value, now)
+    }
+
+    param.linearRampToValueAtTime(value, end)
+  }
+  catch (e) {
+    param.setValueAtTime(value, end)
   }
 }
 
@@ -795,54 +786,24 @@ App.set_reverb_mix = (mix) => {
   }
 
   let now = ac.currentTime
+  let ramp_time = 0.03
 
   if (clamped === 0) {
-    // When mix is zero, just disable the effect path.
-    // The disable() method handles the crossfade to the bypass node correctly.
-    node.disable()
-
-    // We can still reset the internal gains for a clean state when the
-    // reverb is re-enabled, but we must NOT interfere with the
-    // sum.gain ramp that disable() has already started.
-    node.dry.gain.cancelScheduledValues(now)
-    node.wet.gain.cancelScheduledValues(now)
-
-    node.dry.gain.setValueAtTime(1.0, now)
-    node.wet.gain.setValueAtTime(0.0, now)
+    App.ramp_audio_param(node.dry.gain, 1.0, now, ramp_time)
+    App.ramp_audio_param(node.wet.gain, 0.0, now, ramp_time)
+    node.disconnect_wet()
   }
   else {
-    // If mix is greater than zero, ensure the effect path is active.
-    node.enable()
+    node.connect_wet()
 
-    // Perceptual remap for mix control
+    // Equal-power wet/dry crossfade (convolver.normalize = true already normalizes IR energy)
     let percept = Math.pow(clamped, 0.6)
     let t = percept * Math.PI / 2
     let dry_level = Math.cos(t)
     let wet_level = Math.sin(t)
 
-    // Energy compensation factoring IR RMS
-    let ir_rms = node.impulse_rms || 1.0
-    let total_level = Math.sqrt((dry_level * dry_level) + (wet_level * wet_level * ir_rms * ir_rms))
-    let makeup_gain = 1.0 / Math.max(0.0001, total_level)
-    makeup_gain = Math.max(0.5, Math.min(1.5, makeup_gain))
-
-    let ramp_time = 0.03
-    let end = now + ramp_time
-
-    function ramp(param, value) {
-      try {
-        param.cancelScheduledValues(now)
-        param.setValueAtTime(param.value, now)
-        param.linearRampToValueAtTime(value, end)
-      }
-      catch (e) {
-        param.setValueAtTime(value, end) // Fallback
-      }
-    }
-
-    ramp(node.dry.gain, dry_level)
-    ramp(node.wet.gain, wet_level)
-    ramp(node.sum.gain, makeup_gain)
+    App.ramp_audio_param(node.dry.gain, dry_level, now, ramp_time)
+    App.ramp_audio_param(node.wet.gain, wet_level, now, ramp_time)
   }
 
   node.last_mix = clamped
@@ -886,8 +847,6 @@ App.video_reverb_toggle = () => {
 }
 
 App.video_bass_boost_toggle = () => {
-  App.video_bass_cut_off()
-
   if (App.bass_boost_enabled) {
     App.video_bass_boost_off()
   }
@@ -914,6 +873,10 @@ App.video_bass_boost_on = () => {
 }
 
 App.video_bass_boost_off = () => {
+  if (!App.bass_boost_enabled) {
+    return
+  }
+
   let video = App.get_video()
 
   if (video) {
@@ -926,8 +889,6 @@ App.video_bass_boost_off = () => {
 }
 
 App.video_bass_cut_toggle = () => {
-  App.video_bass_boost_off()
-
   if (App.bass_cut_enabled) {
     App.video_bass_cut_off()
   }
@@ -954,6 +915,10 @@ App.video_bass_cut_on = () => {
 }
 
 App.video_bass_cut_off = () => {
+  if (!App.bass_cut_enabled) {
+    return
+  }
+
   let video = App.get_video()
 
   if (video) {
@@ -971,8 +936,6 @@ App.sync_video_bass_menu = () => {
 }
 
 App.video_treble_boost_toggle = () => {
-  App.video_treble_cut_off()
-
   if (App.treble_boost_enabled) {
     App.video_treble_boost_off()
   }
@@ -999,6 +962,10 @@ App.video_treble_boost_on = () => {
 }
 
 App.video_treble_boost_off = () => {
+  if (!App.treble_boost_enabled) {
+    return
+  }
+
   let video = App.get_video()
 
   if (video) {
@@ -1011,8 +978,6 @@ App.video_treble_boost_off = () => {
 }
 
 App.video_treble_cut_toggle = () => {
-  App.video_treble_boost_off()
-
   if (App.treble_cut_enabled) {
     App.video_treble_cut_off()
   }
@@ -1039,6 +1004,10 @@ App.video_treble_cut_on = () => {
 }
 
 App.video_treble_cut_off = () => {
+  if (!App.treble_cut_enabled) {
+    return
+  }
+
   let video = App.get_video()
 
   if (video) {
@@ -1142,7 +1111,7 @@ App.start_auto_video = () => {
 
   App.auto_video_on = true
 
-  if (video.paused) {
+  if (!video.paused) {
     App.auto_video_action()
   }
   else {
@@ -1155,6 +1124,7 @@ App.start_auto_video = () => {
 App.stop_auto_video = () => {
   App.auto_video_on = false
   clearTimeout(App.auto_video_timeout)
+  App.auto_video_timeout = null
   App.button_highlight(`video_commands_opts_auto`, false)
 }
 
@@ -1168,6 +1138,7 @@ App.toggle_auto_video = () => {
 }
 
 App.start_auto_video_timeout = () => {
+  clearTimeout(App.auto_video_timeout)
   let delay_type = App.random_int({min: 1, max: 3})
   let delay
 
@@ -1227,14 +1198,13 @@ App.auto_video_action = () => {
 
         if (possible_actions.length > 0) {
           let action = App.get_cmd_action(possible_actions)
+
           if (action === `boost`) {
-            App.video_bass_cut_off()
             App.video_bass_boost_on()
             msg = `Bass Boost`
           }
 
           if (action === `cut`) {
-            App.video_bass_boost_off()
             App.video_bass_cut_on()
             msg = `Bass Cut`
           }
@@ -1268,14 +1238,13 @@ App.auto_video_action = () => {
 
         if (possible_actions.length > 0) {
           let action = App.get_cmd_action(possible_actions)
+
           if (action === `boost`) {
-            App.video_treble_cut_off()
             App.video_treble_boost_on()
             msg = `Treble Boost`
           }
 
           if (action === `cut`) {
-            App.video_treble_boost_off()
             App.video_treble_cut_on()
             msg = `Treble Cut`
           }
@@ -1296,7 +1265,7 @@ App.auto_video_action = () => {
         let possible_actions = [`random`]
 
         if (App.playback_rate_mode === `pitch`) {
-          if (video.playbackRate !== 1.0) {
+          if (Math.abs(video.playbackRate - 1.0) > 0.001) {
             possible_actions.push(`reset`)
           }
         }
@@ -1311,10 +1280,10 @@ App.auto_video_action = () => {
           App.set_video_preserve_pitch(false)
           let min = 0.8
           let max = 1.3
-          let new_rate = (Math.random() * (max - min)) + min
+          let new_rate = Math.round(((Math.random() * (max - min)) + min) * 100) / 100
           App.set_video_playback(new_rate, `pitch`)
           App.update_playback_title(`pitch`)
-          msg = `Pitch: ${new_rate.toFixed(2)}x`
+          msg = `Pitch: ${App.format_playback_rate(new_rate)}x`
         }
 
         action_performed = true
@@ -1325,7 +1294,7 @@ App.auto_video_action = () => {
         let possible_actions = [`random`]
 
         if (App.playback_rate_mode === `speed`) {
-          if (video.playbackRate !== 1.0) {
+          if (Math.abs(video.playbackRate - 1.0) > 0.001) {
             possible_actions.push(`reset`)
           }
         }
@@ -1340,10 +1309,10 @@ App.auto_video_action = () => {
           App.set_video_preserve_pitch(true)
           let min = 0.75
           let max = 1.5
-          let new_rate = (Math.random() * (max - min)) + min
+          let new_rate = Math.round(((Math.random() * (max - min)) + min) * 100) / 100
           App.set_video_playback(new_rate, `speed`)
           App.update_playback_title(`speed`)
-          msg = `Speed: ${new_rate.toFixed(2)}x`
+          msg = `Speed: ${App.format_playback_rate(new_rate)}x`
         }
 
         action_performed = true
