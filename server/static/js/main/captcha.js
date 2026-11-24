@@ -133,7 +133,7 @@ App.setup_captcha = (args = {}) => {
       }
     }
     else {
-      set_submit_busy(`Captcha...`)
+      set_submit_busy(`Captcha`)
 
       if (refresh_btn) {
         refresh_btn.disabled = true
