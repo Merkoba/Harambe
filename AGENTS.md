@@ -4,3 +4,48 @@
 
 - Do **not** prefix "private" or internal helper functions with a leading underscore (e.g., write `def do_something():`, not `def _do_something():`).
 - Avoid leading underscores on module-level helper variables/constants and attributes as well — use normal, descriptive names (except standard Python dunder methods like `__init__` or `__post_init__`).
+
+## Vertical Spacing (Blank Lines)
+
+Follow a strict structural rule for blank lines rather than grouping statements by logical relatedness:
+
+- **Keep consecutive single-line statements together** with no blank lines between them, even when they are logically unrelated.
+- **Separate anything that spans multiple lines** from adjacent single-line statements and from other multi-line blocks with a blank line, even when they are logically related (do not add blank lines immediately after a block header or at the end of a block).
+- This applies to **both** compound blocks (`if`/`else`, `for`, `while`, `try`/`except`, `with`) **and** single statements wrapped across multiple lines (e.g., multi-line function calls, assignments, or collection literals) — if a statement spans more than one line, treat it as a block.
+
+Example:
+
+```python
+some_action()
+a = 5
+x = len("something")
+
+if a < 4:
+    do_something()
+
+b = 49
+other_action()
+
+result = compute(
+    a,
+    b,
+    flag=True,
+)
+
+c = result + 1
+
+for x in some_list:
+    x += 1
+
+    if x > 4:
+        print("ok")
+    else:
+        print("what")
+
+    x += 2
+    print(x)
+
+something = 45
+m = "another line"
+```
+
