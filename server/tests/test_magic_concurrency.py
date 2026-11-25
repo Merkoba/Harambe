@@ -222,6 +222,7 @@ def test_multi_file_magic_requires_mage_permission_on_upload(
     wizard_slug = wizard_resp.headers["Location"].split("?", 1)[0].rsplit("/", 1)[-1]
     wizard_post = database.get_posts(name=wizard_slug)[0]
     assert wizard_post.ext == "mp3"
+
     assert (
         utils.files_dir() / f"{wizard_slug}.mp3"
     ).read_bytes() == b"ID3fake-merged-mp3"
