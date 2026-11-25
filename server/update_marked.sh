@@ -31,14 +31,15 @@ else
   TARGET_FILE=$(find ./static/js/libs -maxdepth 2 -type f -name 'marked*.js' 2>/dev/null | head -n 1 || true)
   TARGET_FILE="${TARGET_FILE:-./static/js/libs/marked.js}"
 fi
+
 NPM_REGISTRY_URL="https://registry.npmjs.org/marked/latest"
 TEMP_DIR="$(mktemp -d -t marked-update-XXXXXX)"
 
 cleanup() {
   rm -rf "$TEMP_DIR"
 }
-trap cleanup EXIT
 
+trap cleanup EXIT
 echo "==> Starting Marked.js update for: $TARGET_FILE"
 
 # 2. Dependency Checks
@@ -60,6 +61,7 @@ if [[ -f "$TARGET_FILE" ]]; then
 
   # Extract version from the header comment (e.g., "marked v15.0.7")
   detected_ver=$(grep -oE 'marked v[0-9]+\.[0-9]+\.[0-9]+' "$TARGET_FILE" | head -n 1 | cut -d ' ' -f 2 || true)
+
   if [[ -n "$detected_ver" ]]; then
     CURRENT_VERSION="$detected_ver"
   fi
@@ -74,6 +76,7 @@ if [[ -f "$TARGET_FILE" ]]; then
 
   # Check line count; minified marked is < 50 lines, unminified is > 2,000 lines
   line_count=$(wc -l < "$TARGET_FILE")
+
   if [[ "$line_count" -lt 50 ]]; then
     is_minified=true
   fi
@@ -97,7 +100,6 @@ fi
 # 4. Fetch Latest Version & Tarball URL from npm Registry
 # ------------------------------------------------------------------------------
 echo "==> Checking npm registry for the latest release of marked..."
-
 NPM_JSON=$(curl -sL "$NPM_REGISTRY_URL")
 
 LATEST_VERSION=$(echo "$NPM_JSON" \
@@ -151,7 +153,6 @@ else
 
   echo "==> Downloading $TARBALL_URL..."
   curl -fL --silent --show-error "$TARBALL_URL" -o "$ARCHIVE_PATH"
-
   echo "==> Extracting $PACKAGE_FILE..."
   mkdir -p "$EXTRACT_PATH"
   tar -xzf "$ARCHIVE_PATH" -C "$EXTRACT_PATH" --strip-components=1 "package/$PACKAGE_FILE"
@@ -166,14 +167,13 @@ fi
 # 6. Replace with New Version
 # ------------------------------------------------------------------------------
 mkdir -p "$(dirname "$TARGET_FILE")"
-
 echo "==> Installing new build ($VARIANT) to '$TARGET_FILE'..."
 cp -f "$SOURCE_FILE" "$TARGET_FILE"
-
 echo "==> Update complete!"
 echo "    Previous : $CURRENT_VERSION"
 echo "    Updated  : v$LATEST_VERSION"
 echo "    Variant  : $VARIANT"
+
 if [[ -n "${BACKUP_FILE:-}" ]]; then
   echo "    Backup   : $BACKUP_FILE"
 fi

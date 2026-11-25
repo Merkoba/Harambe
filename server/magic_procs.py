@@ -425,7 +425,6 @@ def do_visual_magic(files: list[FileStorage]) -> bytes | None:
 
         img = save(image, Path(d) / "image.bin")
         inputs += get_input(img, IMAGE_FORMATS)
-
         n = len(audios)
         w = str(config.visual_magic_width)
         h = str(config.visual_magic_height)

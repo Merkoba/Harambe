@@ -75,7 +75,6 @@ class Promptext {
     button.id = `prompt_submit`
     button.textContent = `Submit`
     buttons.appendChild(button)
-
     msg.set(c)
 
     DOM.ev(input, `input`, (e) => {

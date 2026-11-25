@@ -7,7 +7,6 @@ App.init = () => {
   App.editor_lines = 25
   App.max_on = false
   App.description_expanded = false
-
   let edit = DOM.el(`#edit`)
 
   if (edit) {
@@ -31,7 +30,6 @@ App.init = () => {
   DOM.ev(document, `keydown`, () => App.init_audio_context(), {once: true})
   DOM.ev(document, `touchstart`, () => App.init_audio_context(), {once: true})
   DOM.ev(document, `play`, () => App.init_audio_context(), {once: true})
-
   App.start_embed()
 
   DOM.ev(document, `dragover`, (e) => {
@@ -353,9 +351,11 @@ App.edit_filename = () => {
 
       if (response.ok) {
         let json = await App.json(response)
+
         let old_ext = (App.post.original_full || ``).includes(`.`)
           ? App.post.original_full.split(`.`).at(-1).toLowerCase()
           : ``
+
         let new_ext = (json.ext || ``).toLowerCase()
 
         if (new_ext && (new_ext !== old_ext)) {
@@ -574,7 +574,6 @@ App.toggle_max = (max_on) => {
     App.max_og_height = el.style.height
     App.max_og_max_width = el.style.maxWidth
     App.max_og_max_height = el.style.maxHeight
-
     el.style.width = ``
     el.style.height = ``
     el.style.maxWidth = ``
@@ -618,7 +617,6 @@ App.resize_max = () => {
   let vheight = App.viewport_height()
   let embed_top = DOM.el(`.embed`).getBoundingClientRect().top
   let mheight = App.is_mobile() ? Math.max(220, vheight - Math.max(0, embed_top) - 10) : vheight - embed_top
-
   App.set_css_var(`max_width`, `${vwidth}px`)
   App.set_css_var(`max_height`, `${mheight}px`)
 }
@@ -923,10 +921,12 @@ App.setup_refresh = () => {
 
 App.sanitize_markdown_fragment = (html) => {
   let doc = new DOMParser().parseFromString(html, `text/html`)
+
   let blocked_tags = new Set([
     `SCRIPT`, `IFRAME`, `OBJECT`, `EMBED`, `STYLE`, `LINK`,
     `META`, `BASE`, `FORM`, `SVG`, `MATH`, `TEMPLATE`,
   ])
+
   let url_attrs = new Set([`href`, `src`, `action`, `xlink:href`])
   let allowed_protocols = new Set([`http:`, `https:`, `mailto:`])
 

@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 set -e
-
 RUFFLE_DIR="./static/ruffle"
 
 if [ ! -d "$RUFFLE_DIR" ]; then
@@ -19,14 +18,10 @@ fi
 echo "Downloading $DOWNLOAD_URL..."
 TMP_ZIP=$(mktemp)
 curl -L -s -o "$TMP_ZIP" "$DOWNLOAD_URL"
-
 echo "Wiping existing Ruffle directory..."
 rm -rf "${RUFFLE_DIR:?}"/*
-
 echo "Extracting new files..."
 unzip -q "$TMP_ZIP" -d "$RUFFLE_DIR"
-
 echo "Cleaning up..."
 rm "$TMP_ZIP"
-
 echo "Ruffle update complete."

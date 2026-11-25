@@ -40,7 +40,6 @@ if !head_status.success?
 end
 
 head_sha = head_sha_out.strip
-
 count_out, _, count_status = Open3.capture3("git", "rev-list", "--count", "HEAD")
 
 if !count_status.success?
@@ -121,7 +120,6 @@ end
 
 # 8. Create GitHub Release
 puts "Creating GitHub Release #{next_title} for tag #{commit_tag}..."
-
 gh_cmd = ["gh", "release", "create", commit_tag, "--title", next_title, "--generate-notes"]
 
 if !latest.nil? && !latest[:tag].empty?

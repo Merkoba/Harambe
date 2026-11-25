@@ -354,7 +354,6 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
 
     post_name = get_name(user)
     zip_archive = utils.get_checkbox(request, "zip")
-
     image_magic = False
     audio_magic = False
     video_magic = False

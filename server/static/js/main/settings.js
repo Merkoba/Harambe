@@ -23,7 +23,6 @@ App.show_settings = () => {
       option.value = theme[0]
       option.textContent = theme[1]
       select.appendChild(option)
-
       let desc = DOM.create(`option`, `info_option`)
       desc.value = ``
       desc.textContent = theme[2]
@@ -79,7 +78,6 @@ App.show_settings = () => {
     }
 
     App.register_cycle(fs_cycles, `font_size`, false)
-
     let font_family = DOM.el(`#settings_font_family`)
     font_family.value = App.get_cookie(`font_family`) || App.font_family
 
@@ -198,7 +196,6 @@ App.cycle_select = (name) => {
 
 App.set_theme = (value) => {
   App.set_cookie(`theme`, value)
-
   let select = DOM.el(`#settings_theme`)
 
   if (select && (select.value !== value)) {
@@ -388,7 +385,6 @@ App.themes_demo = async (args = {}) => {
   video.muted = true
   video.playsInline = true
   video.srcObject = stream
-
   let style_el
   let captures = []
 
@@ -400,7 +396,6 @@ App.themes_demo = async (args = {}) => {
     }
 
     await video.play()
-
     let delay_sec = Math.max(0, Number(args.delay) || 0)
     let delay_ms = Math.round(delay_sec * 1000)
     let step_delay = Math.max(50, Number(args.step_delay) || 250)
@@ -422,7 +417,6 @@ App.themes_demo = async (args = {}) => {
     style_el.id = `themes_demo_no_transition`
     style_el.textContent = `*, *::before, *::after { transition: none !important; }`
     document.head.appendChild(style_el)
-
     let canvas = DOM.create(`canvas`)
     let ctx = canvas.getContext(`2d`)
 
@@ -434,7 +428,6 @@ App.themes_demo = async (args = {}) => {
 
       let key = theme[0]
       App.apply_theme_colors(App.theme_colors[key])
-
       await next_frame()
       await next_frame()
       await sleep(step_delay)

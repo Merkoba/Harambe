@@ -75,7 +75,6 @@ schemas = {
     },
 }
 
-
 indexes = {
     "posts": [
         "CREATE INDEX IF NOT EXISTS idx_posts_id ON posts(id);",
@@ -315,6 +314,7 @@ def fetch_reaction_counts_by_posts(
 
     for chunk in chunked(post_ids):
         placeholders = ", ".join("?" for _ in chunk)
+
         c.execute(
             f"select post, count(*) from reactions where post in ({placeholders}) group by post",
             chunk,
@@ -339,6 +339,7 @@ def fetch_last_reactions_by_posts(
 
     for chunk in chunked(post_ids):
         placeholders = ", ".join("?" for _ in chunk)
+
         c.execute(
             f"""
             select id, post, user, value, date, ip
@@ -361,6 +362,7 @@ def fetch_last_reactions_by_posts(
         return last_map
 
     users_map: dict[int, User] = dict(known_users) if known_users else {}
+
     missing_user_ids = {
         r.user for r in last_map.values() if r.user and (r.user not in users_map)
     }
@@ -401,6 +403,7 @@ def fetch_reactions_by_posts(
         return grouped
 
     users_map: dict[int, User] = dict(known_users) if known_users else {}
+
     missing_user_ids = {
         r.user for r in all_reactions if r.user and (r.user not in users_map)
     }
@@ -426,6 +429,7 @@ def fetch_user_counts(
 
     for chunk in chunked(user_ids):
         placeholders = ", ".join("?" for _ in chunk)
+
         c.execute(
             f"select user, count(*) from posts where user in ({placeholders}) group by user",
             chunk,
@@ -554,31 +558,37 @@ def get_posts(
                 f"select p.* from {from_clause} where p.id = ?{pub}{listed_cond}",
                 (post_id,),
             )
+
             rows = [c.fetchone()]
         elif names:
             placeholders = ", ".join("?" for _ in names)
+
             c.execute(
                 f"select p.* from {from_clause} where p.name in ({placeholders}){pub}{listed_cond}",
                 names,
             )
+
             rows = c.fetchall()
         elif name:
             c.execute(
                 f"select p.* from {from_clause} where p.name = ?{pub}{listed_cond}",
                 (name,),
             )
+
             rows = [c.fetchone()]
         elif user_id:
             c.execute(
                 f"select p.* from {from_clause} where p.user = ?{pub}{listed_cond}",
                 (user_id,),
             )
+
             rows = c.fetchall()
         elif file_hash:
             c.execute(
                 f"select p.* from {from_clause} where p.file_hash = ?{pub}{listed_cond}",
                 (file_hash,),
             )
+
             rows = c.fetchall()
         elif title and description:
             c.execute(
@@ -592,17 +602,20 @@ def get_posts(
                 f"select p.* from {from_clause} where p.title = ?{pub}{listed_cond}",
                 (title,),
             )
+
             rows = c.fetchall()
         elif value:
             c.execute(
                 f"select p.* from {from_clause} where p.value = ?{pub}{listed_cond}",
                 (value,),
             )
+
             rows = c.fetchall()
         elif only_listed:
             c.execute(
                 "select p.* from posts p join users u on p.user = u.id where p.privacy = 'public' and u.lister = 1"
             )
+
             rows = c.fetchall()
         elif only_public:
             c.execute("select * from posts where privacy = 'public'")
@@ -697,6 +710,7 @@ def get_posts_by_ids(post_ids: list[int]) -> dict[int, Post]:
         return {}
 
     connection = get_conn()
+
     try:
         return fetch_posts_by_ids(set(post_ids), connection)
     finally:
@@ -714,12 +728,14 @@ def hydrate_posts_metadata(
         return
 
     post_ids = [post.id for post in posts]
+
     known_users: dict[int, User] = {
         post.author.id: post.author for post in posts if post.author
     }
 
     if include_counts or include_last:
         connection = get_conn()
+
         try:
             if include_counts:
                 counts = fetch_reaction_counts_by_posts(post_ids, connection)
@@ -823,7 +839,6 @@ def get_posts_page(
     where_sql = f" where {' and '.join(where_parts)}" if where_parts else ""
     order_dir = "desc" if descending else "asc"
     order_sql = f" order by {sort_col} {order_dir}, p.id {order_dir}"
-
     connection = get_conn()
     conn, c = connection.tuple()
 
@@ -832,10 +847,10 @@ def get_posts_page(
             f"select count(*), coalesce(sum(p.size), 0) from posts p{join_sql}{where_sql}",
             params,
         )
+
         agg = c.fetchone()
         total_count = int(agg[0]) if agg and (agg[0] is not None) else 0
         total_size = int(agg[1]) if agg and (agg[1] is not None) else 0
-
         effective_total = min(total_count, max_posts) if max_posts > 0 else total_count
 
         if (total_count == 0) or (offset >= effective_total):
@@ -843,6 +858,7 @@ def get_posts_page(
 
         if limit > 0:
             actual_limit = min(limit, effective_total - offset)
+
             c.execute(
                 f"select p.* from posts p{join_sql}{where_sql}{order_sql} limit ? offset ?",
                 [*params, actual_limit, offset],
@@ -870,6 +886,7 @@ def get_posts_page(
 
             post_ids = [post.id for post in posts]
             counts = fetch_reaction_counts_by_posts(post_ids, connection)
+
             last_reactions = fetch_last_reactions_by_posts(
                 post_ids, connection, known_users=authors
             )
@@ -939,6 +956,7 @@ def increase_post_views_batch(increments: dict[int, tuple[int, int]]) -> None:
                 "update posts set views = views + ?, view_date = max(view_date, ?) where id = ?",
                 rows,
             )
+
             conn.commit()
     finally:
         conn.close()
@@ -995,6 +1013,7 @@ def edit_posts_title(post_ids: list[int], title: str) -> None:
     try:
         for chunk in chunked(post_ids):
             placeholders = ", ".join("?" for _ in chunk)
+
             c.execute(
                 f"update posts set title = ? where id in ({placeholders})",
                 (title, *chunk),
@@ -1019,6 +1038,7 @@ def edit_posts_description(post_ids: list[int], description: str) -> None:
     try:
         for chunk in chunked(post_ids):
             placeholders = ", ".join("?" for _ in chunk)
+
             c.execute(
                 f"update posts set description = ? where id in ({placeholders})",
                 (description, *chunk),
@@ -1090,6 +1110,7 @@ def edit_post_file_fields(
     params.append(post_id)
     connection = get_conn()
     conn, c = connection.tuple()
+
     try:
         c.execute(f"update posts set {', '.join(sets)} where id = ?", params)
         conn.commit()
@@ -1111,6 +1132,7 @@ def edit_posts_privacy(post_ids: list[int], privacy: str) -> None:
     try:
         for chunk in chunked(post_ids):
             placeholders = ", ".join("?" for _ in chunk)
+
             c.execute(
                 f"update posts set privacy = ? where id in ({placeholders})",
                 (privacy, *chunk),
@@ -1159,7 +1181,6 @@ def add_user(
     reacter_val = config.default_reacter if reacter is None else reacter
     mage_val = config.default_mage if mage is None else mage
     apiuser_val = config.default_apiuser if apiuser is None else apiuser
-
     connection = get_conn()
     conn, c = connection.tuple()
     date = utils.now()
@@ -1289,7 +1310,6 @@ def get_users_page(
     params: list[Any] = [user_id] if user_id else []
     order_dir = "desc" if descending else "asc"
     order_sql = f" order by {sort_col} {order_dir}, id {order_dir}"
-
     connection = get_conn()
     conn, c = connection.tuple()
 
@@ -1332,6 +1352,7 @@ def get_user_post_files(user_id: int) -> list[tuple[str, str]]:
 
     try:
         c.execute("select name, ext from posts where user = ?", (user_id,))
+
         return [
             (str(row["name"] or ""), str(row["ext"] or ""))
             for row in c.fetchall()
@@ -1349,6 +1370,7 @@ def get_normal_users_post_files() -> list[tuple[str, str]]:
         c.execute(
             "select p.name, p.ext from posts p join users u on p.user = u.id where u.admin != 1"
         )
+
         return [
             (str(row["name"] or ""), str(row["ext"] or ""))
             for row in c.fetchall()
@@ -1481,7 +1503,6 @@ def get_random_posts(
     where_sql = " and ".join(where_parts)
     query = f"select p.* from {from_clause} where {where_sql} order by random() limit ?"
     params.append(limit)
-
     connection = get_conn()
     conn, c = connection.tuple()
 
@@ -1533,7 +1554,6 @@ def get_next_post(
         params.extend(type_params)
         where_parts.append("p.date < ?")
         params.append(post.date)
-
         where_sql = " and ".join(where_parts)
         query = f"select p.* from {from_clause} where {where_sql} order by p.date desc limit 1"
         c.execute(query, params)
@@ -1560,8 +1580,8 @@ def get_latest_post(
     type_clauses, type_params = type_filter
     where_parts.extend(type_clauses)
     params.extend(type_params)
-
     where_sql = " and ".join(where_parts)
+
     query = (
         f"select p.* from {from_clause} where {where_sql} order by p.date desc limit 1"
     )
@@ -1650,6 +1670,7 @@ def get_reactions(
                 f"select r.* from reactions r join posts p on r.post = p.id join users u on r.user = u.id where {' and '.join(where_parts)}",
                 params,
             )
+
             rows = c.fetchall()
         elif reaction_id:
             c.execute("select * from reactions where id = ?", (reaction_id,))
@@ -1750,7 +1771,6 @@ def get_reactions_page(
     where_sql = f" where {' and '.join(where_parts)}" if where_parts else ""
     order_dir = "desc" if descending else "asc"
     order_sql = f" order by {sort_col} {order_dir}, r.id {order_dir}"
-
     connection = get_conn()
     conn, c = connection.tuple()
 
@@ -1758,6 +1778,7 @@ def get_reactions_page(
         c.execute(f"select count(*) from reactions r{join_sql}{where_sql}", params)
         row = c.fetchone()
         total_count = int(row[0]) if row and (row[0] is not None) else 0
+
         effective_total = (
             min(total_count, max_reactions) if max_reactions > 0 else total_count
         )
@@ -1767,6 +1788,7 @@ def get_reactions_page(
 
         if limit > 0:
             actual_limit = min(limit, effective_total - offset)
+
             c.execute(
                 f"select r.* from reactions r{join_sql}{where_sql}{order_sql} limit ? offset ?",
                 [*params, actual_limit, offset],
@@ -1812,6 +1834,7 @@ def get_reaction_counts_for_post(post_id: int, user_id: int) -> tuple[int, int]:
             "select count(*), coalesce(sum(case when user = ? then 1 else 0 end), 0) from reactions where post = ?",
             (user_id, post_id),
         )
+
         row = c.fetchone()
 
         if row is None:
@@ -2015,6 +2038,7 @@ def add_message(
         username=username,
         max_messages=0,
     )
+
     return message_id
 
 
@@ -2068,7 +2092,6 @@ def get_messages_page(
 
     order_dir = "desc" if descending else "asc"
     order_sql = f" order by {sort_col} {order_dir}, id {order_dir}"
-
     connection = get_conn()
     conn, c = connection.tuple()
 
@@ -2076,6 +2099,7 @@ def get_messages_page(
         c.execute(
             "select count(*), coalesce(sum(case when read = 0 then 1 else 0 end), 0) from messages"
         )
+
         agg = c.fetchone()
         total_stored = int(agg[0]) if agg and (agg[0] is not None) else 0
         unread_total = int(agg[1]) if agg and (agg[1] is not None) else 0

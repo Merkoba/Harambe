@@ -263,6 +263,7 @@ def get_reactions(
         and (database.media_type_sql_condition(media_type) is not None)
     ):
         offset = (page - 1) * psize
+
         db_reactions, total_count = database.get_reactions_page(
             limit=psize,
             offset=offset,
@@ -276,9 +277,11 @@ def get_reactions(
 
         now = utils.now()
         page_reactions = [make_reaction(r, now, include_ip=admin) for r in db_reactions]
+
         effective_total = (
             min(total_count, max_reactions) if max_reactions > 0 else total_count
         )
+
         has_next_page = (offset + psize) < effective_total
         return page_reactions, f"{total_count}", has_next_page
 
@@ -333,7 +336,6 @@ def get_reactions(
     end_index = start_index + psize
     has_next_page = end_index < len(reactions)
     reactions = reactions[start_index:end_index]
-
     return reactions, total_str, has_next_page
 
 

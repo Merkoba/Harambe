@@ -25,8 +25,8 @@ TEMP_DIR="$(mktemp -d -t ace-update-XXXXXX)"
 cleanup() {
   rm -rf "$TEMP_DIR"
 }
-trap cleanup EXIT
 
+trap cleanup EXIT
 echo "==> Starting Ace Editor update for: $TARGET_DIR"
 
 # 2. Dependency Checks
@@ -51,7 +51,6 @@ fi
 
 if [[ -f "$INSPECT_FILE" ]]; then
   echo "==> Inspecting '$INSPECT_FILE' to match build variant..."
-
   is_noconflict=false
   is_minified=false
 
@@ -60,6 +59,7 @@ if [[ -f "$INSPECT_FILE" ]]; then
   fi
 
   line_count=$(wc -l < "$INSPECT_FILE")
+
   if [[ "$line_count" -lt 500 ]]; then
     is_minified=true
   fi
@@ -82,7 +82,6 @@ fi
 # 4. Fetch Latest Version & Tarball URL from npm Registry
 # ------------------------------------------------------------------------------
 echo "==> Checking npm registry for the latest release of ace-builds..."
-
 NPM_JSON=$(curl -sL "$NPM_REGISTRY_URL")
 
 LATEST_VERSION=$(echo "$NPM_JSON" \
@@ -106,14 +105,11 @@ echo "==> Latest version available: v$LATEST_VERSION"
 # ------------------------------------------------------------------------------
 ARCHIVE_PATH="$TEMP_DIR/ace-builds.tgz"
 EXTRACT_PATH="$TEMP_DIR/extracted"
-
 echo "==> Downloading $TARBALL_URL..."
 curl -fL --silent --show-error "$TARBALL_URL" -o "$ARCHIVE_PATH"
-
 echo "==> Extracting '$VARIANT' from archive..."
 mkdir -p "$EXTRACT_PATH"
 tar -xzf "$ARCHIVE_PATH" -C "$EXTRACT_PATH" --strip-components=1 "package/$VARIANT"
-
 SOURCE_VARIANT_DIR="$EXTRACT_PATH/$VARIANT"
 
 if [[ ! -d "$SOURCE_VARIANT_DIR" ]]; then
@@ -126,12 +122,9 @@ fi
 echo "==> Installing new files from '$VARIANT' into '$TARGET_DIR'..."
 mkdir -p "$TARGET_DIR"
 cp -R "$SOURCE_VARIANT_DIR/"* "$TARGET_DIR/"
-
 echo "v$LATEST_VERSION ($VARIANT)" > "$TARGET_DIR/.ace-version"
-
 mode_count=$(find "$TARGET_DIR" -maxdepth 1 -name "mode-*.js" | wc -l)
 snippet_count=$(find "$TARGET_DIR/snippets" -maxdepth 1 -name "*.js" 2>/dev/null | wc -l)
-
 echo "==> Update complete!"
 echo "    Version  : v$LATEST_VERSION"
 echo "    Variant  : $VARIANT"

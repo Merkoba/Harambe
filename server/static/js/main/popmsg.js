@@ -20,10 +20,8 @@ class Popmsg {
     }
 
     content.tabIndex = 0
-
     msg.set(content)
     msg.show()
-
     DOM.el(`.popmsg_content`, message.content).focus()
   }
 }

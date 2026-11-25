@@ -17,6 +17,7 @@ from config import config
 from database import Message as DbMessage
 from user_procs import User
 
+
 CONTACT_DUP_PREFIX = "contact_dup:"
 CONTACT_DUP_TTL = 300
 MIN_SUBJECT_LENGTH = 3
@@ -93,6 +94,7 @@ def contact_limit() -> tuple[RateLimitItemPerHour, str]:
 
 def contact_rate_limited() -> bool:
     """Return True if the client IP has exhausted its hourly contact quota."""
+
     if config.contact_rate_limit_hour <= 0:
         return False
 
@@ -108,6 +110,7 @@ def contact_rate_limited() -> bool:
 
 def consume_contact_quota() -> bool:
     """Consume one slot from the client IP's hourly contact quota."""
+
     if config.contact_rate_limit_hour <= 0:
         return True
 
@@ -219,6 +222,7 @@ def submit_message(req: Request, user: User | None = None) -> tuple[bool, str]:
         return False, "Too many messages sent, try again later"
 
     username = user.username if user else ""
+
     message_id, inbox_full = database.add_message_checked(
         subject=subject,
         contact=contact,
@@ -277,7 +281,6 @@ def get_messages(
 ) -> tuple[list[ContactMessage], str, bool, int]:
     page = max(1, page)
     psize, _, _, _ = utils.resolve_page_size(page_size, admin=True)
-
     query = utils.decode(query)
     query = utils.clean_query(query)
     safe_sort = valid_message_sort(sort)
@@ -288,6 +291,7 @@ def get_messages(
 
     if (not query) and (not random) and (sort_key in MESSAGE_SQL_SORT_COLS):
         offset = (page - 1) * psize
+
         db_messages, filtered_total, unread_total, total_stored = (
             database.get_messages_page(
                 limit=psize,
@@ -312,7 +316,6 @@ def get_messages(
     all_messages = get_messagelist()
     total_stored = len(all_messages)
     unread_total = sum(1 for m in all_messages if not m.read)
-
     messages: list[ContactMessage] = []
 
     for msg in all_messages:
@@ -352,7 +355,6 @@ def get_messages(
     end_index = start_index + psize
     has_next_page = end_index < len(messages)
     messages = messages[start_index:end_index]
-
     return messages, total_str, has_next_page, total_stored
 
 

@@ -1,6 +1,5 @@
 App.ls_storage = `storage_v1`
 App.corner_msg_delay = 6200
-
 App.SECOND = 1000
 App.MINUTE = App.SECOND * 60
 App.HOUR = App.MINUTE * 60
@@ -11,7 +10,6 @@ App.DECADE = App.YEAR * 10
 App.CENTURY = App.YEAR * 100
 App.MILLENNIUM = App.YEAR * 1000
 App.double_tap_delay = 300
-
 App.LETTERS = [`a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, `j`, `k`, `l`, `m`, `n`, `o`, `p`, `q`, `r`, `s`, `t`, `u`, `v`, `w`, `x`, `y`, `z`]
 
 App.media_types = [
@@ -448,7 +446,6 @@ App.parse_backticks = (text, placeholders) => {
 
     // Clean content newlines
     content = content.replace(/^\n/, ``).replace(/\n$/, ``)
-
     let html = `<div class="${css_class}">${content}</div>`
     placeholders.push(html)
 
@@ -589,7 +586,6 @@ App.text_html = (text, markdown = true) => {
   // :image_names:
   re = /(^|[^\w:]):(\w+):(?!\w)/gi
   text = text.replace(re, `$1<img src="/static/icons/$2.gif" class="reaction_icon" title="$2">`)
-
   return text
 }
 
@@ -687,7 +683,6 @@ App.bind_button = (args = {}) => {
   let index = btns.indexOf(el)
   let otext = el.textContent
   el.textContent = ``
-
   let text = DOM.create(`div`, `aero_text`)
   let text_label = DOM.create(`div`, `button_text_label`)
   text_label.textContent = otext
@@ -1091,12 +1086,9 @@ App.double_confirm = (message, func, confirmed = false) => {
 App.get_youtube_id = (url) => {
   let v_id = false
   let list_id = false
-
   let split = url.split(/(vi\/|v%3D|v=|\/v\/|youtu\.be\/|\/embed\/|\/live\/)/)
   let id = undefined !== split[2] ? split[2].split(/[^0-9a-z_-]/i)[0] : split[0]
-
   v_id = id.length === 11 ? id : false
-
   let list_match = url.match(/(?:\?|&)(list=[0-9A-Za-z_-]+)/)
   let index_match = url.match(/(?:\?|&)(index=[0-9]+)/)
 
@@ -1146,6 +1138,7 @@ App.is_a_url = (s) => {
 
 App.urlize = (text) => {
   let re = /(\bhttps?:\/\/[^\s"'<>]+)/gi
+
   return text.replace(re, (match) => {
     let href = App.safe_url(match)
 
@@ -1466,7 +1459,6 @@ App.explore_overview_status = (text) => {
   }
 
   container.innerHTML = ``
-
   let status = DOM.create(`div`, `explore_overview_status`)
   status.textContent = text
   container.appendChild(status)
@@ -1494,13 +1486,10 @@ App.render_explore_overview = (items = []) => {
     let card = DOM.create(`div`, `explore_overview_item`)
     card.dataset.post = item.name
     card.title = item.title || item.name
-
     let thumb = DOM.create(`div`, `explore_overview_thumb`)
     thumb.style.backgroundImage = `url(${item.sample}), url(/static/img/cover.jpg)`
-
     let title = DOM.create(`div`, `explore_overview_title`)
     title.textContent = item.title || item.name
-
     card.appendChild(thumb)
     card.appendChild(title)
     container.appendChild(card)
@@ -1520,7 +1509,6 @@ App.clear_explore_overview = () => {
   App.overview_req_id = (App.overview_req_id || 0) + 1
   App.overview_loaded_key = ``
   App.overview_user_id = undefined
-
   let container = DOM.el(`#explore_overview`)
 
   if (container) {

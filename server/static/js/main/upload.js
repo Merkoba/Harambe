@@ -699,6 +699,7 @@ App.check_magic = () => {
       question: false,
       callback_yes: () => {
         cb.checked = true
+
         App.submit_form(true, {
           make_file: false,
           check_magic: false,
@@ -706,6 +707,7 @@ App.check_magic = () => {
       },
       callback_no: () => {
         cb.checked = false
+
         App.submit_form(true, {
           make_file: false,
           check_magic: false,
@@ -1188,6 +1190,7 @@ App.ask_make_file = () => {
     },
     callback_no: () => {
       App.make_file_declined = true
+
       App.submit_form(true, {
         make_file: false,
       })
@@ -1245,7 +1248,6 @@ App.add_drag_events = (el) => {
 
     e.preventDefault()
     e.stopPropagation()
-
     let direction = e.clientY > App.drag_y ? `down` : `up`
     let target = e.target.closest(`.picker`)
 

@@ -174,6 +174,7 @@ App.init = () => {
 
     DOM.ev(pw_field, `keydown`, update_caps_state)
     DOM.ev(pw_field, `keyup`, update_caps_state)
+
     DOM.ev(pw_field, `blur`, () => {
       if (caps_hint) {
         DOM.hide(caps_hint)

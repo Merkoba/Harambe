@@ -380,12 +380,10 @@ App.init_audio_context = () => {
     App.create_treble_node()
     App.create_reverb_node()
     App.create_limiter_node()
-
     App.bass_node.output.connect(App.treble_node.input)
     App.treble_node.output.connect(App.reverb_node.input)
     App.reverb_node.output.connect(App.limiter_node)
     App.limiter_node.connect(App.audio_context.destination)
-
     let video = App.get_video()
 
     if (video) {
@@ -494,25 +492,20 @@ App.create_reverb_node = () => {
     let dry_gain = ac.createGain()
     let wet_gain = ac.createGain()
     let output_gain = ac.createGain()
-
     let pre_delay = ac.createDelay(1.0)
     pre_delay.delayTime.value = 0.03
-
     let lowpass = ac.createBiquadFilter()
     lowpass.type = `lowpass`
     lowpass.frequency.value = 7 * 1000
     lowpass.Q.value = 0.7
-
     let comp = ac.createDynamicsCompressor()
     comp.threshold.value = -18
     comp.knee.value = 20
     comp.ratio.value = 2
     comp.attack.value = 0.008
     comp.release.value = 0.25
-
     convolver.normalize = true
     App.create_impulse_response(convolver)
-
     dry_gain.gain.value = 1.0
     wet_gain.gain.value = 0.0
     output_gain.gain.value = 1.0
@@ -593,11 +586,9 @@ App.create_impulse_response = (convolver) => {
   try {
     let ac = App.audio_context
     let sample_rate = ac.sampleRate
-
     let seconds = 3.0
     let length = Math.floor(sample_rate * seconds)
     let impulse = ac.createBuffer(2, length, sample_rate)
-
     let early_times = [0.007, 0.013, 0.021, 0.033]
     let early_gains = [0.6, 0.45, 0.32, 0.22]
     let tail_ramp_samples = Math.floor(sample_rate * 0.04)
@@ -801,7 +792,6 @@ App.set_reverb_mix = (mix) => {
     let t = percept * Math.PI / 2
     let dry_level = Math.cos(t)
     let wet_level = Math.sin(t)
-
     App.ramp_audio_param(node.dry.gain, dry_level, now, ramp_time)
     App.ramp_audio_param(node.wet.gain, wet_level, now, ramp_time)
   }

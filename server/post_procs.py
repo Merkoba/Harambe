@@ -516,6 +516,7 @@ def get_posts(
         and (database.media_type_sql_condition(media_type) is not None)
     ):
         offset = (page - 1) * psize
+
         db_posts, total_count, total_size = database.get_posts_page(
             limit=psize,
             offset=offset,
@@ -541,6 +542,7 @@ def get_posts(
     need_counts_all = (not random) and (sort_key == "num_reactions")
     need_pending_all = (not random) and (sort_key == "views")
     now = utils.now()
+
     db_all = database.get_posts(
         user_id=user_id,
         only_listed=only_listed,
@@ -611,7 +613,6 @@ def get_posts(
     end_index = start_index + psize
     has_next_page = end_index < len(matched)
     page_slice = matched[start_index:end_index]
-
     page_db_posts = [pair[1] for pair in page_slice]
 
     if page_db_posts:
@@ -769,6 +770,7 @@ def get_post_cached(name: str, increase: bool = True) -> Post | None:
                 return post
 
     pending_map: dict[int, int] = {}
+
     post = get_post(
         name=name,
         full=True,
@@ -1085,7 +1087,6 @@ def invalidate_storage_cache() -> None:
 def check_storage(incoming_size: int = 0) -> None:
     max_posts = config.max_posts
     max_storage = config.get_max_storage()
-
     now = utils.now()
     cached = utils.cache_get_json(STORAGE_CACHE_KEY)
 
@@ -1121,7 +1122,6 @@ def check_storage(incoming_size: int = 0) -> None:
     files = scan_dir_files(directory)
     total_files = len(files)
     total_size = sum(item[1] for item in files)
-
     sd = utils.samples_dir()
 
     if utils.check_dir(str(sd)):
@@ -1310,6 +1310,7 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
 
     final_ext = ext or (posts[0].ext if posts else "")
     final_original = original or (posts[0].original if posts else "")
+
     final_full = (
         f"{final_original}.{final_ext}" if (final_original and final_ext) else filename
     )
@@ -1416,6 +1417,7 @@ def get_post_update(post_id: int, name: str = "") -> tuple[bool, dict[str, Any]]
             return True, update
 
     pending_map: dict[int, int] = {}
+
     post = get_post(
         name=clean_name,
         full=True,

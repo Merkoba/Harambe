@@ -6,7 +6,6 @@ App.init = () => {
   let cancel_btn = DOM.el(`#welcome_cancel_btn`)
   let random_btn = DOM.el(`#random_theme_btn`)
   let default_btn = DOM.el(`#default_theme_btn`)
-
   let current_key = App.welcome_initial_theme || App.theme
   let current_filter = `all`
 

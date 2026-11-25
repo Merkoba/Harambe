@@ -37,9 +37,9 @@ from post_procs import Post
 from react_procs import Reaction
 from user_procs import User
 
+
 if TYPE_CHECKING:
     from contact_procs import ContactMessage
-
 
 Items = list[Post] | list[Reaction] | list[User] | list["ContactMessage"]
 # SECURITY: Keep app/captcha keys in Redis DB 1 so they are isolated from
@@ -88,7 +88,6 @@ captcha_generator.character_rotate = (-12, 12)
 # Default is (0.1, 0.3) and (0.2, 0.3) — reducing warp keeps '1', '2', and '7' distinct
 captcha_generator.character_warp_dx = (0.05, 0.15)
 captcha_generator.character_warp_dy = (0.1, 0.2)
-
 
 TLDS = [
     "com",
@@ -465,6 +464,7 @@ def decode(s: str) -> str:
 
 def is_text_file(path: Path) -> bool:
     """Determine if a file is text by attempting to read it."""
+
     # Read first chunk of the file (e.g., 8KB)
     with path.open("rb") as f:
         chunk = f.read(8192)
@@ -548,6 +548,7 @@ def random_string(n: int) -> str:
 
 def captcha_enabled(purpose: str) -> bool:
     """Return whether captcha is enabled for the given form ('login', 'register', 'contact', or 'upload')."""
+
     if not config.captcha_enabled:
         return False
 
@@ -568,6 +569,7 @@ def captcha_enabled(purpose: str) -> bool:
 
 def captcha_items(purpose: str) -> int:
     """Return the configured number of sum operands for the given form (minimum 2)."""
+
     if purpose == "login":
         raw = config.login_captcha_items
     elif purpose == "contact":
@@ -582,6 +584,7 @@ def captcha_items(purpose: str) -> int:
 
 def captcha_digits(purpose: str) -> int:
     """Return the configured number of digits per operand for the given form (1-6)."""
+
     if purpose == "login":
         raw = config.login_captcha_digits
     elif purpose == "contact":
@@ -602,13 +605,14 @@ def get_captcha(
     # Clamp operand count and digit count so misconfigured values never crash
     # or produce trivial/zero-sum captchas.
     count = max(2, int(items)) if items is not None else captcha_items(purpose)
+
     num_digits = (
         max(1, min(int(digits), 6)) if digits is not None else captcha_digits(purpose)
     )
+
     min_num = 10 ** (num_digits - 1)
     max_num = (10**num_digits) - 1
     span = (max_num - min_num) + 1
-
     nums = [secrets.randbelow(span) + min_num for _ in range(count)]
     n = now()
     answer = sum(nums)
@@ -654,6 +658,7 @@ def consume_captcha(key: str) -> dict[str, Any] | None:
 
 def verify_captcha(request: Request, purpose: str) -> tuple[bool, str]:
     """Validate and atomically consume the submitted captcha for the given purpose."""
+
     if not captcha_enabled(purpose):
         return True, ""
 
@@ -722,6 +727,7 @@ def redis_get(key: str, delete: bool = False) -> Any:
             return json.loads(value)
         except Exception:
             pass
+
     return {}
 
 
@@ -790,6 +796,7 @@ def record_post_view_with_pending(post_id: int) -> tuple[bool | None, int | None
     throttled/skipped, or None if Redis failed. pending_views is the new
     pending count when counted is True, otherwise None.
     """
+
     if has_request_context() and (flask_request.method == "HEAD"):
         return False, None
 
@@ -824,6 +831,7 @@ def record_post_view(post_id: int) -> bool | None:
 
     Returns True if counted, False if throttled/skipped, or None if Redis failed.
     """
+
     recorded, _ = record_post_view_with_pending(post_id)
     return recorded
 
@@ -1547,6 +1555,7 @@ def resolve_page_size(
     Returns (psize, normalized_page_size, is_default, max_size), where
     1 <= psize <= max_size.
     """
+
     raw_default: Any = config.admin_page_size if admin else config.list_page_size
     raw_max: Any = config.admin_max_page_size if admin else config.list_max_page_size
 
@@ -1602,9 +1611,11 @@ def get_favicon() -> str:
 
     if (ts <= 0.0) or ((now_mono - ts) > STATIC_ASSET_CACHE_TTL):
         custom_path = Path("static/img/custom_favicon.png")
+
         FAVICON_CACHE["value"] = (
             "custom_favicon.png" if custom_path.exists() else "favicon.png"
         )
+
         FAVICON_CACHE["ts"] = now_mono
 
     return str(FAVICON_CACHE["value"])

@@ -47,17 +47,13 @@ class Tooltip {
     // temporarily place off-screen so we can measure natural size
     tip.style.left = `-10000px`
     tip.style.top = `-10000px`
-
     this.tip = tip
     document.body.appendChild(tip)
-
     let bbox = tip.getBoundingClientRect()
     let gap = 12
     let cursor_gap = 10
-
     let width = bbox.width
     let height = bbox.height
-
     let left = e.clientX + cursor_gap
     let top = e.clientY + cursor_gap
 
@@ -73,7 +69,6 @@ class Tooltip {
     // clamp within viewport with padding
     left = Math.min(Math.max(gap, left), Math.max(gap, window.innerWidth - width - gap))
     top = Math.min(Math.max(gap, top), Math.max(gap, window.innerHeight - height - gap))
-
     tip.style.left = `${left}px`
     tip.style.top = `${top}px`
 

@@ -40,14 +40,10 @@ from react_procs import Reaction
 # Possible exit here
 database.check_db()
 utils.start_view_flusher()
-
-
 MAX_USED_IDS = 10
 USED_IDS = "used_ids"
 ICONS = utils.load_icons()
-
 MEDIA_TYPES = tuple(database.POST_TYPES)
-
 app = Flask(__name__)
 app.url_map.strict_slashes = False
 
@@ -87,6 +83,7 @@ def get_secret_key() -> str:
 
     try:
         fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+
         try:
             os.write(fd, key.encode("utf-8"))
         finally:
@@ -483,9 +480,7 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
     theme_ = get_cookie("theme", config.theme)
     theme = config.themes.get(theme_) or config.themes.get(config.theme, {})
     colors = theme.get("colors", {})
-
     magics, themes, theme_colors = get_static_configs()
-
     font_family = get_cookie("font_family", config.font_family)
     font_size = get_cookie("font_size", config.font_size).strip()
 
@@ -542,7 +537,6 @@ limiter = Limiter(
     storage_uri=f"redis://localhost:{config.redis_port}",
     strategy="fixed-window",
 )
-
 
 error_json: tuple[dict[str, Any], int] = {}, 400
 invalid = "Error: Invalid request"
@@ -672,6 +666,7 @@ def api_upload() -> Any:
 @payload_check()
 def message() -> Any:
     data = session.get("data")
+
     if not isinstance(data, dict):
         return def_url()
 
@@ -691,7 +686,6 @@ def message() -> Any:
 @post_access_required()
 def post(name: str) -> Any:
     user = get_user()
-
     name = utils.decode(name)
     name = name.split("?")[0]
     post = post_procs.get_post_cached(name=name, increase=True)
@@ -831,6 +825,7 @@ def random_post(post_type: str | None = None) -> Any:
 
     def action() -> database.Post | None:
         used_ids = get_used_ids()
+
         return database.get_random_post(
             used_ids, user_id=target_user_id, post_type=post_type
         )
@@ -971,9 +966,11 @@ def admin(what: str) -> Any:
     media_type = request.args.get("media_type", None)
     random = request.args.get("random", "false") == "true"
     page = parse_int_arg(request.args.get("page", 1), default=1, min_val=1)
+
     _, page_size, def_page_size, max_page_size = utils.resolve_page_size(
         request.args.get("page_size"), admin=True
     )
+
     post_items: list[Post] = []
     user_items: list[User] = []
     reaction_items: list[Reaction] = []
@@ -1178,6 +1175,7 @@ CAPTCHA_PURPOSES = ("login", "register", "contact", "upload")
 
 def make_captcha(purpose: str) -> tuple[str, str]:
     """Generate a base64-encoded captcha image and key if enabled for this form."""
+
     if not utils.captcha_enabled(purpose):
         return "", ""
 
@@ -1221,10 +1219,12 @@ def request_captcha() -> Any:
         resp = make_response(
             jsonify({"enabled": False, "captcha": "", "captcha_key": ""})
         )
+
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
     captcha, captcha_key = make_captcha(purpose)
+
     resp = make_response(
         jsonify(
             {
@@ -1234,6 +1234,7 @@ def request_captcha() -> Any:
             }
         )
     )
+
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -1419,9 +1420,11 @@ def show_list(what: str) -> Any:
                 return def_url()
 
     page = parse_int_arg(request.args.get("page", 1), default=1, min_val=1)
+
     _, page_size, def_page_size, max_page_size = utils.resolve_page_size(
         request.args.get("page_size"), admin=False
     )
+
     sort = request.args.get("sort", "date_asc")
     query = request.args.get("query", "")
     random = request.args.get("random", "false") == "true"
@@ -1845,7 +1848,6 @@ def contact() -> Any:
         subject = request.form.get("subject", "")
         contact_info = request.form.get("contact", "")
         body = request.form.get("body", "")
-
         ok, msg = contact_procs.submit_message(request, user)
 
         if ok:

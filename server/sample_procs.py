@@ -17,7 +17,6 @@ SAMPLE_EXTS = ("jpg", "mp3", "txt", "png", "webp", "gif")
 def sample_exists(path: Path) -> bool:
     samples_dir = utils.samples_dir()
     stem = path.stem
-
     return any((samples_dir / f"{stem}.{ext}").is_file() for ext in SAMPLE_EXTS)
 
 
@@ -182,6 +181,7 @@ def get_video_sample(path: Path) -> None:
             method()
         except Exception:
             continue
+
         # Check if file was actually created
         if sample_path.exists() and sample_path.stat().st_size > 0:
             return  # Success!
@@ -190,7 +190,6 @@ def get_video_sample(path: Path) -> None:
 def get_image_sample(path: Path) -> None:
     sample_name = f"{path.stem}.jpg"
     sample_path = utils.samples_dir() / Path(sample_name)
-
     tw = config.sample_width
     th = config.sample_height
     tc = config.sample_color or "black"
@@ -217,7 +216,6 @@ def get_image_sample(path: Path) -> None:
 def get_gif_sample(path: Path) -> None:
     sample_name = f"{path.stem}.jpg"
     sample_path = utils.samples_dir() / Path(sample_name)
-
     tw = config.sample_width
     th = config.sample_height
     tc = config.sample_color or "black"

@@ -282,6 +282,7 @@ def get_users(
 
     if (not query) and (not random) and (sort_key in USER_SQL_SORT_COLS):
         offset = (page - 1) * psize
+
         db_users, total_count = database.get_users_page(
             limit=psize,
             offset=offset,
@@ -332,7 +333,6 @@ def get_users(
     end_index = start_index + psize
     has_next_page = end_index < len(users)
     users = users[start_index:end_index]
-
     return users, total_str, has_next_page
 
 
@@ -608,6 +608,7 @@ def _decr_limit(
 
 def auth_blocked(username: str) -> bool:
     """True if this (IP, username) or client IP has too many failed logins."""
+
     try:
         limiter = get_auth_limiter()
         return any(not limiter.test(item, key) for item, key in auth_limits(username))
@@ -619,6 +620,7 @@ def auth_blocked(username: str) -> bool:
 
 def consume_auth_attempt(username: str) -> bool:
     """Atomically reserve an auth attempt slot before password hashing."""
+
     try:
         limiter = get_auth_limiter()
         user_limit, ip_limit = auth_limits(username)
@@ -646,12 +648,12 @@ def consume_auth_attempt(username: str) -> bool:
 
 def refund_auth_attempt(username: str) -> None:
     """Clear (IP, username) failures and refund this attempt's IP slot on success."""
+
     try:
         limiter = get_auth_limiter()
         user_limit, ip_limit = auth_limits(username)
         user_item, user_key = user_limit
         ip_item, ip_key = ip_limit
-
         limiter.clear(user_item, user_key)
         _decr_limit(limiter, ip_item, ip_key)
     except Exception as e:

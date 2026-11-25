@@ -351,6 +351,7 @@ App.react_prompt = (id) => {
             Promptext.instance.focus()
           }
         })
+
         return true
       }
 

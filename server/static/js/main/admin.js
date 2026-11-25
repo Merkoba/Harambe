@@ -5,10 +5,8 @@ App.init = () => {
   App.sample_cache = {}
   App.sample_req_id = 0
   App.inbox_read_inflight = new Set()
-
   App.key_events()
   App.pointer_events()
-
   let refresh_btn = DOM.el(`#refresh`)
 
   if (refresh_btn) {
@@ -46,7 +44,6 @@ App.init = () => {
   }
 
   App.setup_edit()
-
   let page_select = DOM.el(`#page_select`)
 
   if (page_select) {
@@ -122,12 +119,10 @@ App.init = () => {
   }
 
   App.setup_pages()
-
   let menu_opts = DOM.el(`#template_menu_opts`)
 
   if (menu_opts) {
     App.setup_menu_opts()
-
     let menu = DOM.el(`#menu`)
 
     if (menu) {
@@ -185,7 +180,6 @@ App.fill_page_select = (page_select) => {
 
   add_option(`Default`, App.def_page_size)
   add_separator()
-
   let max_psize = parseInt(App.max_page_size) || 0
   let nums = [5, 10, 20, 50, 100, 250]
 
@@ -445,10 +439,8 @@ App.edit_post_privacy = (privacy) => {
           let lister_str = is_lister ? `Lister` : `Not Lister`
           let privacy_str = `${priv_label} | ${lister_str}`
           let listed_str = (privacy === `public`) && is_lister ? `Yes` : `No`
-
           item.dataset.privacy = privacy_str
           item.dataset.listed = listed_str
-
           let cell = DOM.el(`.listed_cell`, item)
 
           if (cell) {
@@ -1201,7 +1193,6 @@ App.show_sample_video = (path, title) => {
 App.show_sample_text = async (path, title = ``, name = ``, req_id = 0) => {
   App.hide_sample_media()
   App.set_sample_title(title)
-
   let cached = name ? App.sample_cache[name] : null
 
   if (cached && (cached.text !== undefined)) {
@@ -1276,7 +1267,6 @@ App.show_sample = async (item, from = `normal`) => {
   App.set_sample_title(title)
   DOM.show(`#sample_container`)
   App.check_sample_buttons()
-
   let cached = App.sample_cache[name]
 
   if (cached) {
@@ -1710,6 +1700,7 @@ App.mark_selected_messages = (read) => {
   }
 
   let target = read ? `1` : `0`
+
   let ids = items
     .filter(x => x.dataset.read !== target)
     .map(x => parseInt(x.dataset.id))
@@ -1730,7 +1721,6 @@ App.update_message_read_ui = (id, read) => {
 
   el.dataset.read = read ? `1` : `0`
   el.dataset.read_str = read ? `Read` : `Unread`
-
   let cell = DOM.el(`.inbox_status_cell`, el)
 
   if (cell) {
@@ -1782,19 +1772,16 @@ App.show_inbox_message = (item) => {
   }
 
   App.inbox_msg.set(t.innerHTML)
-
   let id = parseInt(item.dataset.id)
   let subject = item.dataset.subject || `(No subject)`
   let sender = item.dataset.sender || `Anonymous`
   let date = item.dataset.date || ``
   let ago = item.dataset.ago || ``
   let body = item.dataset.body || ``
-
   DOM.el(`#inbox_msg_subject`).textContent = subject
   DOM.el(`#inbox_msg_sender`).textContent = `From: ${sender}`
   DOM.el(`#inbox_msg_date`).textContent = ago ? `${date} (${ago})` : date
   DOM.el(`#inbox_msg_body`).textContent = body
-
   let toggle_btn = DOM.el(`#inbox_msg_toggle_read`)
   let delete_btn = DOM.el(`#inbox_msg_delete`)
   let close_btn = DOM.el(`#inbox_msg_close`)
@@ -1806,6 +1793,7 @@ App.show_inbox_message = (item) => {
 
   if ((item.dataset.read === `0`) && !App.inbox_read_inflight.has(id)) {
     App.inbox_read_inflight.add(id)
+
     App.mark_messages_read([id], true).then((ok) => {
       if (ok) {
         sync_toggle_label()

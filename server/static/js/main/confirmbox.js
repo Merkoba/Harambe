@@ -38,12 +38,10 @@ class Confirmbox {
     n.textContent = args.no
     let y = DOM.create(`div`, `aero_button`, `confirmbox_opts_yes`)
     y.textContent = args.yes
-
     c.appendChild(m)
     btns.appendChild(n)
     btns.appendChild(y)
     c.appendChild(btns)
-
     msg.set(c)
     App.msg_confirmbox = msg
 

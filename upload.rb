@@ -149,7 +149,6 @@ if prompt && !file_paths.empty?
     file_titles << title
     file_descriptions << description
   end
-
 elsif prompt && file_paths.empty?
   # No files, just pastebins
   title = `zenity --entry --title="Harambe Upload" --text="Enter a title:"`.chomp
@@ -160,7 +159,6 @@ elsif prompt && file_paths.empty?
   end
 
   file_titles << title
-
   description = `zenity --entry --title="Harambe Upload" --text="Enter a description:"`.chomp
 
   if $?.exitstatus != 0
@@ -196,6 +194,7 @@ file_paths.each_with_index do |file_path, idx|
   if prompt && file_titles[idx]
     form_data << ["title", file_titles[idx]]
   end
+
   # If prompting, add a description for each file
   if prompt && file_descriptions[idx]
     form_data << ["description", file_descriptions[idx]]
