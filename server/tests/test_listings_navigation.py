@@ -79,6 +79,7 @@ def test_list_posts_and_reactions_hide_private_and_non_lister_content(
 
     database.add_reaction(pub_post.id, lister.id, "VisiblePublicReaction")
     database.add_reaction(priv_post.id, lister.id, "LeakedPrivateReaction")
+
     # Public /list/posts only shows listed (public + lister) posts.
     login_as(client, viewer)
     posts_resp = client.get("/list/posts")
@@ -88,6 +89,7 @@ def test_list_posts_and_reactions_hide_private_and_non_lister_content(
     assert "Secret Private Post" not in posts_html
     assert "privslug" not in posts_html
     assert "NonLister Post" not in posts_html
+
     # Public /list/reactions must not show reactions attached to private posts.
     reacts_resp = client.get("/list/reactions")
     assert reacts_resp.status_code == 200
@@ -108,6 +110,7 @@ def test_user_history_shows_own_private_posts_but_blocks_other_users_scope(
     admin = make_user("admin", "pass12345", admin=True)
     insert_post(alice.id, "alicepriv", title="Alice Diary", privacy="private", date=100)
     insert_post(alice.id, "alicepub", title="Alice Public", privacy="public", date=200)
+
     # Alice sees her own private post in her personal history even when list_private=True.
     config.list_private = True
     login_as(client, alice)
@@ -116,6 +119,7 @@ def test_user_history_shows_own_private_posts_but_blocks_other_users_scope(
     own_html = own_history.get_data(as_text=True)
     assert "Alice Diary" in own_html
     assert "Alice Public" in own_html
+
     # Bob requesting Alice's user_id on /list/posts only gets Alice's public posts (not private).
     login_as(client, bob)
     bob_list = client.get(f"/list/posts?user_id={alice.id}")
@@ -123,6 +127,7 @@ def test_user_history_shows_own_private_posts_but_blocks_other_users_scope(
     bob_html = bob_list.get_data(as_text=True)
     assert "Alice Public" in bob_html
     assert "Alice Diary" not in bob_html
+
     # Bob requesting Alice's user_id on explore endpoints (/fresh, /next, /random, /get_overview) is denied.
     assert client.get(f"/fresh?user_id={alice.id}").status_code == 302
     assert client.get(f"/fresh?user_id={alice.id}").headers["Location"].endswith("/")
@@ -131,6 +136,7 @@ def test_user_history_shows_own_private_posts_but_blocks_other_users_scope(
     overview_denied = client.get(f"/get_overview?user_id={alice.id}")
     assert overview_denied.status_code == 200
     assert overview_denied.is_json is False
+
     # Admin IS allowed to scope explore endpoints to Alice's user_id.
     login_as(client, admin)
     admin_fresh = client.get(f"/fresh?user_id={alice.id}")
@@ -158,14 +164,17 @@ def test_fresh_next_and_media_type_navigation_and_json_mode(
     )
 
     login_as(client, author)
+
     # /fresh redirects to newest listed post (p3).
     fresh = client.get("/fresh")
     assert fresh.status_code == 302
     assert fresh.headers["Location"].endswith(f"/post/{p3.name}")
+
     # /fresh/image filters by media type and supports ?json=true.
     fresh_img = client.get("/fresh/image?json=true")
     assert fresh_img.status_code == 200
     assert fresh_img.get_json()["name"] == p2.name
+
     # /next steps chronologically backward from p3 -> p2 -> p1 -> 204 stay.
     nxt1 = client.get(f"/next?post_id={p3.id}&json=true")
     assert nxt1.status_code == 200
@@ -175,6 +184,7 @@ def test_fresh_next_and_media_type_navigation_and_json_mode(
     assert nxt2.get_json()["name"] == p1.name
     nxt_end = client.get(f"/next?post_id={p1.id}")
     assert nxt_end.status_code == 204
+
     # Unknown post_type returns over.jinja (200 HTML, not JSON or redirect).
     bad_type = client.get("/fresh/nonexistent_type?json=true")
     assert bad_type.status_code == 200
@@ -206,8 +216,10 @@ def test_random_post_avoids_immediate_repeats_and_resets_when_exhausted(
     assert r2.status_code == 200
     first_id = r1.get_json()["id"]
     second_id = r2.get_json()["id"]
+
     # Two consecutive rolls across 2 listed posts must cover both without touching private post.
     assert {first_id, second_id} == {p1.id, p2.id}
+
     # A third roll exhausts unseen IDs, resets used_ids keeping the last one, and returns the other.
     r3 = client.get("/random?json=true")
     assert r3.status_code == 200
@@ -240,6 +252,7 @@ def test_get_overview_returns_only_listed_items_and_respects_toggle(
     names = [item["name"] for item in items]
     assert "vidpub" in names
     assert "vidpriv" not in names
+
     # Disabling show_overview returns over.jinja instead of JSON.
     config.show_overview = False
     disabled = client.get("/get_overview?media_type=video")

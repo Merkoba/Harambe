@@ -1181,6 +1181,7 @@ def add_user(
     reacter_val = config.default_reacter if reacter is None else reacter
     mage_val = config.default_mage if mage is None else mage
     apiuser_val = config.default_apiuser if apiuser is None else apiuser
+
     connection = get_conn()
     conn, c = connection.tuple()
     date = utils.now()

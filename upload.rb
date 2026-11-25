@@ -97,6 +97,7 @@ end.parse!(into: {})
 ARGV.each do |arg|
   # Remove "file://" prefix if present
   arg = arg.sub(/^file:\/\//, "")
+
   # Convert to absolute path
   file_paths << File.absolute_path(arg)
 end

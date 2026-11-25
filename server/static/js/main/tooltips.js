@@ -50,6 +50,7 @@ class Tooltip {
     this.tip = tip
     document.body.appendChild(tip)
     let bbox = tip.getBoundingClientRect()
+
     let gap = 12
     let cursor_gap = 10
     let width = bbox.width
@@ -69,6 +70,7 @@ class Tooltip {
     // clamp within viewport with padding
     left = Math.min(Math.max(gap, left), Math.max(gap, window.innerWidth - width - gap))
     top = Math.min(Math.max(gap, top), Math.max(gap, window.innerHeight - height - gap))
+
     tip.style.left = `${left}px`
     tip.style.top = `${top}px`
 

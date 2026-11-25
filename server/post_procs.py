@@ -332,6 +332,7 @@ def make_post(
     # Use libarchive to check if it's actually an archive
     file_path = str(utils.files_dir() / full) if full else None
     zip_embed = Post.is_archive(mtype, file_path)
+
     file_hash = post.file_hash
     text = ""
 

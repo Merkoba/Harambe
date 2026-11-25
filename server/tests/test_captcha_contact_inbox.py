@@ -31,17 +31,21 @@ def test_captcha_endpoint_gating_and_no_store_header(
     login_as: Callable[[FlaskClient, user_procs.User], None],
 ) -> None:
     """Verify /captcha purpose validation, feature flag gating, Cache-Control, and disabled mode."""
+
     # Invalid purpose rejected.
     assert client.post("/captcha", json={"purpose": "unknown"}).status_code == 400
+
     # Upload purpose requires logged-in poster.
     assert client.post("/captcha", json={"purpose": "upload"}).status_code == 400
     non_poster = make_user("nopost", "pass12345", poster=False)
     login_as(client, non_poster)
     assert client.post("/captcha", json={"purpose": "upload"}).status_code == 400
+
     # Disabled feature flags block /captcha for that purpose.
     config.contact_enabled = False
     assert client.post("/captcha", json={"purpose": "contact"}).status_code == 400
     config.contact_enabled = True
+
     # When captcha is disabled, /captcha returns enabled=False with Cache-Control: no-store.
     config.captcha_enabled = False
     disabled_resp = client.post("/captcha", json={"purpose": "contact"})
@@ -75,6 +79,7 @@ def test_captcha_enforces_single_use_purpose_binding_and_expiry(
     config.login_captcha_enabled = True
     config.register_captcha_enabled = True
     make_user("alice", "pass12345")
+
     # 1. Cross-purpose replay: puzzle minted for `login` must fail on `/register`.
     login_cap = client.post("/captcha", json={"purpose": "login"}).get_json()
     login_key = login_cap["captcha_key"]
@@ -108,6 +113,7 @@ def test_captcha_enforces_single_use_purpose_binding_and_expiry(
 
     assert reuse_login.status_code == 200
     assert b"Invalid captcha" in reuse_login.data
+
     # 2. Valid single-use solve succeeds once, then fails on replay.
     fresh_cap = client.post("/captcha", json={"purpose": "login"}).get_json()
     fresh_key = fresh_cap["captcha_key"]
@@ -139,6 +145,7 @@ def test_captcha_enforces_single_use_purpose_binding_and_expiry(
 
     assert replay_login.status_code == 200
     assert b"Invalid captcha" in replay_login.data
+
     # 3. Expired captcha timestamp is rejected even if still in Redis.
     exp_cap = client.post("/captcha", json={"purpose": "login"}).get_json()
     exp_key = exp_cap["captcha_key"]
@@ -169,6 +176,7 @@ def test_contact_form_validation_honeypot_dedupe_capacity_and_fail_closed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Validate contact honeypot, control chars, length rules, duplicates, inbox cap, and Redis fail-closed."""
+
     # 1. Honeypot field filled by bot -> rejected without storing.
     bot_resp = client.post(
         "/contact",
@@ -237,6 +245,7 @@ def test_contact_form_validation_honeypot_dedupe_capacity_and_fail_closed(
     assert dup_resp.status_code == 200
     assert b"already submitted recently" in dup_resp.data
     assert database.get_message_count() == 1
+
     # 6. inbox_max_messages cap rejects new messages when full.
     config.inbox_max_messages = 1
 
@@ -298,9 +307,11 @@ def test_admin_inbox_filtering_read_status_and_deletion(
     assert m1_id is not None
     assert m2_id is not None
     login_as(client, admin)
+
     # Mark first message as read.
     mark_resp = client.post("/inbox/read", json={"ids": [m1_id], "read": True})
     assert mark_resp.status_code == 200
+
     # Unread filter shows only Second Ticket; read filter shows only First Ticket.
     unread_html = client.get("/inbox?status=unread").get_data(as_text=True)
     assert "Second Ticket" in unread_html
@@ -308,6 +319,7 @@ def test_admin_inbox_filtering_read_status_and_deletion(
     read_html = client.get("/inbox?status=read").get_data(as_text=True)
     assert "First Ticket" in read_html
     assert "Second Ticket" not in read_html
+
     # Delete a single message, then delete all remaining messages.
     del_one = client.post("/delete_messages", json={"ids": [m1_id]})
     assert del_one.status_code == 200

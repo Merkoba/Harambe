@@ -445,6 +445,7 @@ App.parse_backticks = (text, placeholders) => {
 
     // Clean content newlines
     content = content.replace(/^\n/, ``).replace(/\n$/, ``)
+
     let html = `<div class="${css_class}">${content}</div>`
     placeholders.push(html)
 
@@ -585,6 +586,7 @@ App.text_html = (text, markdown = true) => {
   // :image_names:
   re = /(^|[^\w:]):(\w+):(?!\w)/gi
   text = text.replace(re, `$1<img src="/static/icons/$2.gif" class="reaction_icon" title="$2">`)
+
   return text
 }
 

@@ -135,6 +135,7 @@ def test_edit_user_create_update_and_admin_self_protection(
     refreshed_admin = user_procs.get_user(admin.id)
     assert refreshed_admin is not None
     assert refreshed_admin.admin is True
+
     # Session pw_token was rotated so admin remains authenticated.
     assert client.get("/admin/users").status_code == 200
 
@@ -173,10 +174,12 @@ def test_delete_users_and_delete_normal_users_cleanup_and_admin_preservation(
 
     database.add_reaction(admin_post.id, alice.id, "from alice")
     login_as(client, admin_1)
+
     # Admin cannot delete themselves.
     self_del = client.post("/delete_users", json={"ids": [admin_1.id]})
     assert self_del.status_code == 400
     assert "delete yourself" in self_del.get_json()["message"]
+
     # Deleting Alice removes her user row, posts, reactions, uploaded file, and sample.
     del_alice = client.post("/delete_users", json={"ids": [alice.id]})
     assert del_alice.status_code == 200
@@ -185,6 +188,7 @@ def test_delete_users_and_delete_normal_users_cleanup_and_admin_preservation(
     assert not database.get_reactions(post_id=admin_post.id)
     assert not (utils.files_dir() / f"{alice_post.name}.txt").exists()
     assert not (utils.samples_dir() / f"{alice_post.name}.txt").exists()
+
     # /delete_normal_users deletes Bob and his artifacts while preserving both admins and admin_post.
     del_norm = client.post("/delete_normal_users")
     assert del_norm.status_code == 200
@@ -216,18 +220,22 @@ def test_admin_bulk_delete_posts_and_reactions(
     assert r2 is not None
     assert r3 is not None
     login_as(client, admin)
+
     # Delete a specific reaction.
     assert client.post("/delete_reactions", json={"ids": [r2]}).status_code == 200
     assert len(database.get_reactions(post_id=p2.id)) == 1
+
     # Delete all reactions.
     assert client.post("/delete_all_reactions").status_code == 200
     assert database.get_reactions() == []
+
     # Delete specific posts (p1, p2) leaving p3 intact.
     assert client.post("/delete_posts", json={"ids": [p1.id, p2.id]}).status_code == 200
     assert not database.get_posts(post_id=p1.id)
     assert not database.get_posts(post_id=p2.id)
     assert not (utils.files_dir() / f"{p1.name}.txt").exists()
     assert database.get_posts(post_id=p3.id)
+
     # Delete all remaining posts and disk artifacts.
     assert client.post("/delete_all_posts").status_code == 200
     assert database.get_posts() == []
@@ -266,6 +274,7 @@ def test_admin_pages_search_sort_and_pagination(
 
     database.add_reaction(p1.id, bob.id, "FindableReactionText", ip="198.51.100.55")
     login_as(client, admin)
+
     # /admin/posts shows private posts, supports query search, IP sort, and pagination.
     search_posts = client.get("/admin/posts?query=UniqueAlphaPost&sort=ip_asc")
     assert search_posts.status_code == 200
@@ -280,18 +289,21 @@ def test_admin_pages_search_sort_and_pagination(
     assert "UniqueAlphaPost" in page_1.get_data(as_text=True)
     assert "UniqueBetaPost" not in page_1.get_data(as_text=True)
     assert "UniqueBetaPost" in page_2.get_data(as_text=True)
+
     # /admin/users search matches display name/username.
     users_resp = client.get("/admin/users?query=Wonderland")
     assert users_resp.status_code == 200
     users_html = users_resp.get_data(as_text=True)
     assert "alice" in users_html
     assert "bob" not in users_html
+
     # /admin/reactions displays reactions on private posts and admin IP column.
     reacts_resp = client.get("/admin/reactions?query=FindableReactionText&sort=ip_desc")
     assert reacts_resp.status_code == 200
     reacts_html = reacts_resp.get_data(as_text=True)
     assert "FindableReactionText" in reacts_html
     assert "198.51.100.55" in reacts_html
+
     # Unknown /admin/<what> redirects back to default URL.
     unknown = client.get("/admin/unknown")
     assert unknown.status_code == 302

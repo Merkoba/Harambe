@@ -42,9 +42,6 @@ if TYPE_CHECKING:
     from contact_procs import ContactMessage
 
 Items = list[Post] | list[Reaction] | list[User] | list["ContactMessage"]
-
-# SECURITY: Keep app/captcha keys in Redis DB 1 so they are isolated from
-# rate-limiter counters in DB 0, and respect config.redis_port.
 CAPTCHA_KEY_PREFIX = "captcha_"
 CAPTCHA_KEY_RE = re.compile(r"^captcha_[0-9a-f]{32}$")
 URL_CACHE_PREFIX = "url_cache:"
@@ -75,6 +72,9 @@ BANNER_CACHE: dict[str, Any] = {"ts": 0.0, "items": []}
 FAVICON_CACHE: dict[str, Any] = {"ts": 0.0, "value": "favicon.png"}
 FLUSHER_STATE: dict[str, int] = {"pid": 0}
 FLUSHER_LOCK = threading.Lock()
+
+# SECURITY: Keep app/captcha keys in Redis DB 1 so they are isolated from
+# rate-limiter counters in DB 0, and respect config.redis_port.
 redis_client = redis.Redis(host="localhost", port=config.redis_port, db=1)
 
 captcha_generator = ImageCaptcha(

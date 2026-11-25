@@ -37,8 +37,10 @@ def test_job_limiter_enforces_concurrency_cap_timeout_and_release() -> None:
     config.magic_queue_timeout = 0
     limiter = magic_procs.JobLimiter()
     assert limiter.acquire() is True
+
     # Second acquire fails immediately when magic_queue_timeout is 0.
     assert limiter.acquire() is False
+
     # With a short timeout, a waiting thread acquires the slot as soon as release() runs.
     config.magic_queue_timeout = 2
     acquired_by_worker = threading.Event()
@@ -98,15 +100,19 @@ def test_single_file_magic_eligibility_respects_checkbox_toggles_and_ignore_list
     ):
         req = app_module.request
         assert magic_procs.is_image_magic(req, png) is True
+
         # JPEG is in default magic_image_ignore, and GIF is explicitly ignored by image magic.
         assert magic_procs.is_image_magic(req, jpg) is False
         assert magic_procs.is_image_magic(req, gif) is False
+
         # WAV is eligible for audio magic; MP3 is in default magic_audio_ignore.
         assert magic_procs.is_audio_magic(req, wav) is True
         assert magic_procs.is_audio_magic(req, mp3) is False
+
         # AVI is eligible for video magic; MP4 is in default magic_video_ignore.
         assert magic_procs.is_video_magic(req, avi) is True
         assert magic_procs.is_video_magic(req, mp4) is False
+
         # Disabling config toggle blocks eligibility even with checkbox checked.
         config.image_magic_enabled = False
         assert magic_procs.is_image_magic(req, png) is False
@@ -134,15 +140,18 @@ def test_multi_file_magic_eligibility_rules() -> None:
         data={"album_magic": "on", "gif_magic": "on"},
     ):
         req = app_module.request
+
         # Album magic requires >1 audio files and no non-audio files.
         assert magic_procs.is_album_magic(req, [a1, a2]) is True
         assert magic_procs.is_album_magic(req, [a1]) is False
         assert magic_procs.is_album_magic(req, [a1, txt]) is False
+
         # Visual magic requires exactly 1 image + >=1 audio file and no other types.
         assert magic_procs.is_visual_magic(req, [img1, a1]) is True
         assert magic_procs.is_visual_magic(req, [img1, a1, a2]) is True
         assert magic_procs.is_visual_magic(req, [img1, img2, a1]) is False
         assert magic_procs.is_visual_magic(req, [img1, txt]) is False
+
         # Gif magic requires >=2 non-GIF images and no non-image files.
         assert magic_procs.is_gif_magic(req, [img1, img2]) is True
         assert magic_procs.is_gif_magic(req, [img1, gif]) is False
@@ -166,6 +175,7 @@ def test_multi_file_magic_requires_mage_permission_on_upload(
         return b"ID3fake-merged-mp3", ".mp3"
 
     monkeypatch.setattr(magic_procs, "do_magic", fake_do_magic)
+
     # 1. Normal user (mage=False) must NOT invoke do_magic; files are zipped instead.
     muggle = make_user("muggle", "pass12345", poster=True, mage=False)
     login_as(client, muggle)
@@ -189,6 +199,7 @@ def test_multi_file_magic_requires_mage_permission_on_upload(
     zip_path = utils.files_dir() / f"{muggle_slug}.zip"
     assert zip_path.is_file()
     assert zipfile.is_zipfile(zip_path)
+
     # 2. User with mage=True invokes do_magic("album", ...) and saves the resulting .mp3.
     wizard = make_user("wizard", "pass12345", poster=True, mage=True)
     login_as(client, wizard)

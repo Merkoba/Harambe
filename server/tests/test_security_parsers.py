@@ -86,6 +86,7 @@ def test_is_public_url_rejects_dual_record_with_one_private_ip(
 
 def test_read_archive_enforces_size_entry_and_file_count_caps() -> None:
     """Enforce per-file byte cap, total byte cap, max_entries cap, and config.max_archive_files."""
+
     # 1. Per-file cap skips oversized entries while still reading smaller ones.
     zip_per_file = build_zip_bytes(
         [
@@ -113,6 +114,7 @@ def test_read_archive_enforces_size_entry_and_file_count_caps() -> None:
 
     assert total_items is not None
     assert [name for name, _, _ in total_items] == ["one.txt", "two.txt"]
+
     # 3. max_entries and config.max_archive_files bound archive enumeration.
     many_entries = [(f"f{i}.txt", b"x") for i in range(10)]
     zip_many = build_zip_bytes(many_entries)
@@ -123,6 +125,7 @@ def test_read_archive_enforces_size_entry_and_file_count_caps() -> None:
     capped_files = utils.read_archive(zip_many, "many.zip")
     assert capped_files is not None
     assert len(capped_files) == 4
+
     # 4. Non-archive extensions return None immediately.
     assert utils.read_archive(zip_per_file, "plain.txt") is None
 
@@ -164,6 +167,7 @@ def test_payload_check_returns_413_for_large_post_and_414_for_long_get(
     client: FlaskClient,
 ) -> None:
     """Enforce payload_check max_post (413) and max_get (414) route limits."""
+
     # /refresh uses @payload_check() with default max_post=2048.
     oversized_post = client.post(
         "/refresh",
@@ -172,6 +176,7 @@ def test_payload_check_returns_413_for_large_post_and_414_for_long_get(
     )
 
     assert oversized_post.status_code == 413
+
     # /terms uses @payload_check() with default max_get=2048.
     oversized_get = client.get(f"/terms?pad={'a' * 2200}")
     assert oversized_get.status_code == 414

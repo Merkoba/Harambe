@@ -39,6 +39,7 @@ from react_procs import Reaction
 
 # Possible exit here
 database.check_db()
+
 utils.start_view_flusher()
 MAX_USED_IDS = 10
 USED_IDS = "used_ids"
@@ -116,6 +117,7 @@ app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=config.session_days)
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = bool(config.secure_cookies)
+
 app.config["USE_X_SENDFILE"] = bool(config.use_x_sendfile)
 
 # SECURITY: Flask only auto-escapes .html/.htm/.xml/.svg templates.
@@ -132,6 +134,7 @@ def harden_file_response(response: Any) -> Any:
     # browser from guessing an HTML type for e.g. a .txt file.
     response.headers["Content-Security-Policy"] = "sandbox"
     response.headers["X-Content-Type-Options"] = "nosniff"
+
     return response
 
 
@@ -370,6 +373,7 @@ def stay() -> tuple[str, int]:
 def fill_session(user: User) -> None:
     # SECURITY: Start from a clean session on login (avoid carrying over old state)
     session.clear()
+
     session["user_id"] = user.id
     session["pw_token"] = user_procs.session_token(user, str(app.secret_key))
     session.permanent = True
