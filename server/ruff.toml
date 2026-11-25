@@ -48,3 +48,6 @@ exclude = [
     "tests.py",
     "scripts/*",
 ]
+
+[lint.per-file-ignores]
+"tests/*.py" = ["assert"]

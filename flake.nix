@@ -60,6 +60,7 @@ nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
             ps.captcha
             ps.ruff
             ps.mypy
+            ps.pytest
           ]);
         in {
           default = pkgs.mkShell {
