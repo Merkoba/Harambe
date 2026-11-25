@@ -47,6 +47,7 @@ def test_captcha_endpoint_gating_and_no_store_header(
     disabled_resp = client.post("/captcha", json={"purpose": "contact"})
     assert disabled_resp.status_code == 200
     assert disabled_resp.headers.get("Cache-Control") == "no-store"
+
     assert disabled_resp.get_json() == {
         "enabled": False,
         "captcha": "",
@@ -93,6 +94,7 @@ def test_captcha_enforces_single_use_purpose_binding_and_expiry(
     assert cross_reg.status_code == 200
     assert b"Invalid captcha" in cross_reg.data
     assert user_procs.get_user(username="replayer") is None
+
     # Key was atomically consumed by the failed replay, so even `/login` now rejects it.
     reuse_login = client.post(
         "/login",
@@ -276,6 +278,7 @@ def test_admin_inbox_filtering_read_status_and_deletion(
 ) -> None:
     """Admins can filter inbox by read status, toggle read/unread, and delete messages."""
     admin = make_user("admin", "pass12345", admin=True)
+
     m1_id, _ = database.add_message_checked(
         subject="First Ticket",
         contact="a@example.com",
@@ -312,4 +315,3 @@ def test_admin_inbox_filtering_read_status_and_deletion(
     del_all = client.post("/delete_all_messages")
     assert del_all.status_code == 200
     assert database.get_message_count() == 0
-
