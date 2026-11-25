@@ -1,0 +1,247 @@
+from __future__ import annotations
+
+# Standard
+from collections.abc import Callable
+
+# Libraries
+from flask.testing import FlaskClient
+
+# Modules
+import database
+import user_procs
+import utils
+from config import config
+
+
+def insert_post(
+    user_id: int,
+    name: str,
+    *,
+    ext: str = "txt",
+    title: str = "",
+    mtype: str = "text/plain",
+    privacy: str = "public",
+    date: int = 1_700_000_000,
+) -> database.Post:
+    """Insert a post directly with a deterministic timestamp and matching disk file."""
+    full_name = f"{name}.{ext}" if ext else name
+    (utils.files_dir() / full_name).write_bytes(b"payload")
+
+    database.add_post(
+        user_id=user_id,
+        name=name,
+        ext=ext,
+        title=title or name,
+        original=name,
+        mtype=mtype,
+        size=7,
+        file_hash=f"hash_{name}",
+        privacy=privacy,
+        description="",
+        value="",
+        ip="127.0.0.1",
+    )
+
+    connection = database.get_conn()
+    conn, cursor = connection.tuple()
+
+    try:
+        cursor.execute("update posts set date = ? where name = ?", (date, name))
+        conn.commit()
+    finally:
+        conn.close()
+
+    rows = database.get_posts(name=name)
+    assert len(rows) == 1
+    return rows[0]
+
+
+def test_list_posts_and_reactions_hide_private_and_non_lister_content(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Public lists must exclude private posts, non-lister posts, and reactions on private posts."""
+    lister = make_user("lister", "pass12345", lister=True)
+    quiet = make_user("quiet", "pass12345", lister=False)
+    viewer = make_user("viewer", "pass12345", reader=True)
+    pub_post = insert_post(
+        lister.id, "pubslug", title="Public Visible Post", privacy="public", date=100
+    )
+
+    priv_post = insert_post(
+        lister.id, "privslug", title="Secret Private Post", privacy="private", date=200
+    )
+
+    insert_post(
+        quiet.id, "quietslug", title="NonLister Post", privacy="public", date=300
+    )
+
+    database.add_reaction(pub_post.id, lister.id, "VisiblePublicReaction")
+    database.add_reaction(priv_post.id, lister.id, "LeakedPrivateReaction")
+    # Public /list/posts only shows listed (public + lister) posts.
+    login_as(client, viewer)
+    posts_resp = client.get("/list/posts")
+    assert posts_resp.status_code == 200
+    posts_html = posts_resp.get_data(as_text=True)
+    assert "Public Visible Post" in posts_html
+    assert "Secret Private Post" not in posts_html
+    assert "privslug" not in posts_html
+    assert "NonLister Post" not in posts_html
+    # Public /list/reactions must not show reactions attached to private posts.
+    reacts_resp = client.get("/list/reactions")
+    assert reacts_resp.status_code == 200
+    reacts_html = reacts_resp.get_data(as_text=True)
+    assert "VisiblePublicReaction" in reacts_html
+    assert "LeakedPrivateReaction" not in reacts_html
+    assert "privslug" not in reacts_html
+
+
+def test_user_history_shows_own_private_posts_but_blocks_other_users_scope(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Users can view their own private posts via ?user_id=<self>, but not another user's."""
+    alice = make_user("alice", "pass12345", lister=True, reader=True)
+    bob = make_user("bob", "pass12345", lister=True, reader=True)
+    admin = make_user("admin", "pass12345", admin=True)
+    insert_post(alice.id, "alicepriv", title="Alice Diary", privacy="private", date=100)
+    insert_post(alice.id, "alicepub", title="Alice Public", privacy="public", date=200)
+    # Alice sees her own private post in her personal history even when list_private=True.
+    config.list_private = True
+    login_as(client, alice)
+    own_history = client.get(f"/list/posts?user_id={alice.id}")
+    assert own_history.status_code == 200
+    own_html = own_history.get_data(as_text=True)
+    assert "Alice Diary" in own_html
+    assert "Alice Public" in own_html
+    # Bob requesting Alice's user_id on /list/posts only gets Alice's public posts (not private).
+    login_as(client, bob)
+    bob_list = client.get(f"/list/posts?user_id={alice.id}")
+    assert bob_list.status_code == 200
+    bob_html = bob_list.get_data(as_text=True)
+    assert "Alice Public" in bob_html
+    assert "Alice Diary" not in bob_html
+    # Bob requesting Alice's user_id on explore endpoints (/fresh, /next, /random, /get_overview) is denied.
+    assert client.get(f"/fresh?user_id={alice.id}").status_code == 302
+    assert client.get(f"/fresh?user_id={alice.id}").headers["Location"].endswith("/")
+    assert client.get(f"/random?user_id={alice.id}").status_code == 302
+    assert client.get(f"/random?user_id={alice.id}").headers["Location"].endswith("/")
+    overview_denied = client.get(f"/get_overview?user_id={alice.id}")
+    assert overview_denied.status_code == 200
+    assert overview_denied.is_json is False
+    # Admin IS allowed to scope explore endpoints to Alice's user_id.
+    login_as(client, admin)
+    admin_fresh = client.get(f"/fresh?user_id={alice.id}")
+    assert admin_fresh.status_code == 302
+    assert "/post/alicepub" in admin_fresh.headers["Location"]
+
+
+def test_fresh_next_and_media_type_navigation_and_json_mode(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Verify /fresh, /next, media type filtering, JSON responses, and invalid media types."""
+    author = make_user("navauthor", "pass12345", lister=True)
+    p1 = insert_post(
+        author.id, "txtold", ext="txt", mtype="text/plain", title="Old Text", date=100
+    )
+
+    p2 = insert_post(
+        author.id, "imgmid", ext="png", mtype="image/png", title="Mid Image", date=200
+    )
+
+    p3 = insert_post(
+        author.id, "txtnew", ext="txt", mtype="text/plain", title="New Text", date=300
+    )
+
+    login_as(client, author)
+    # /fresh redirects to newest listed post (p3).
+    fresh = client.get("/fresh")
+    assert fresh.status_code == 302
+    assert fresh.headers["Location"].endswith(f"/post/{p3.name}")
+    # /fresh/image filters by media type and supports ?json=true.
+    fresh_img = client.get("/fresh/image?json=true")
+    assert fresh_img.status_code == 200
+    assert fresh_img.get_json()["name"] == p2.name
+    # /next steps chronologically backward from p3 -> p2 -> p1 -> 204 stay.
+    nxt1 = client.get(f"/next?post_id={p3.id}&json=true")
+    assert nxt1.status_code == 200
+    assert nxt1.get_json()["name"] == p2.name
+    nxt2 = client.get(f"/next/text?post_id={p3.id}&json=true")
+    assert nxt2.status_code == 200
+    assert nxt2.get_json()["name"] == p1.name
+    nxt_end = client.get(f"/next?post_id={p1.id}")
+    assert nxt_end.status_code == 204
+    # Unknown post_type returns over.jinja (200 HTML, not JSON or redirect).
+    bad_type = client.get("/fresh/nonexistent_type?json=true")
+    assert bad_type.status_code == 200
+    assert bad_type.is_json is False
+
+
+def test_random_post_avoids_immediate_repeats_and_resets_when_exhausted(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """/random tracks seen IDs in session and resets cleanly once all posts have been visited."""
+    author = make_user("randauthor", "pass12345", lister=True)
+    p1 = insert_post(author.id, "rand1", ext="txt", mtype="text/plain", date=100)
+    p2 = insert_post(author.id, "rand2", ext="txt", mtype="text/plain", date=200)
+    insert_post(
+        author.id,
+        "randpriv",
+        ext="txt",
+        mtype="text/plain",
+        privacy="private",
+        date=300,
+    )
+
+    login_as(client, author)
+    r1 = client.get("/random?json=true")
+    r2 = client.get("/random?json=true")
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+    first_id = r1.get_json()["id"]
+    second_id = r2.get_json()["id"]
+    # Two consecutive rolls across 2 listed posts must cover both without touching private post.
+    assert {first_id, second_id} == {p1.id, p2.id}
+    # A third roll exhausts unseen IDs, resets used_ids keeping the last one, and returns the other.
+    r3 = client.get("/random?json=true")
+    assert r3.status_code == 200
+    assert r3.get_json()["id"] == first_id
+
+
+def test_get_overview_returns_only_listed_items_and_respects_toggle(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+) -> None:
+    """/get_overview returns public listed items for the requested media type and honors show_overview."""
+    author = make_user("overauthor", "pass12345", lister=True)
+    insert_post(
+        author.id, "vidpub", ext="mp4", mtype="video/mp4", title="Public Clip", date=100
+    )
+
+    insert_post(
+        author.id,
+        "vidpriv",
+        ext="mp4",
+        mtype="video/mp4",
+        title="Private Clip",
+        privacy="private",
+        date=200,
+    )
+
+    resp = client.get("/get_overview?media_type=video")
+    assert resp.status_code == 200
+    items = resp.get_json()["items"]
+    names = [item["name"] for item in items]
+    assert "vidpub" in names
+    assert "vidpriv" not in names
+    # Disabling show_overview returns over.jinja instead of JSON.
+    config.show_overview = False
+    disabled = client.get("/get_overview?media_type=video")
+    assert disabled.status_code == 200
+    assert disabled.is_json is False

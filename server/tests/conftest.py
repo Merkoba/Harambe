@@ -348,6 +348,16 @@ def apply_test_config_defaults(files_dir: Path, samples_dir: Path) -> None:
     config.max_user_reactions = 5
     config.max_posts = 1000
     config.max_storage = 1000
+    config.show_overview = True
+    config.contact_enabled = True
+    config.inbox_max_messages = 100
+    config.contact_rate_limit_hour = 20
+    config.contact_min_message_length = 10
+    config.contact_max_message_length = 5_000
+    config.contact_max_subject_length = 150
+    config.contact_max_contact_length = 150
+    config.max_captcha_time = 180
+    config.max_archive_files = 100
     config.version += 1
 
 

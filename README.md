@@ -497,6 +497,27 @@ Edit `url`, `username`, `password`, and `endpoint` (matching `api_upload_endpoin
 
 ---
 
+## Testing
+
+Harambe includes an isolated `pytest` suite in [server/tests/](server/tests/) that runs against a temporary SQLite database, temporary upload/sample directories, and an in-memory Redis stand-in (it does not touch your live `database.sqlite3`, `files/`, or Redis instance).
+
+Run the suite from the repository root:
+
+```bash
+./utils/test.sh
+```
+
+You can also pass `pytest` flags or specific test files directly:
+
+```bash
+./utils/test.sh -k auth
+./utils/test.sh tests/test_uploads.py
+```
+
+`pytest` is included in the Nix dev shell (`nix develop`), or can be installed into `server/venv` (`venv/bin/pip install pytest`).
+
+---
+
 ## Also
 
 The reaction icons were an idea by `fourdrey`.
