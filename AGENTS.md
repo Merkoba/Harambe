@@ -12,7 +12,9 @@ Follow a strict structural rule for blank lines rather than grouping statements 
 - **Keep consecutive single-line statements together** with no blank lines between them, even when they are logically unrelated.
 - **Separate anything that spans multiple lines** from adjacent single-line statements and from other multi-line blocks with a blank line, even when they are logically related (do not add blank lines immediately after a block header or at the end of a block).
 - This applies to **both** compound blocks (`if`/`else`, `for`, `while`, `try`/`except`, `with`) **and** single statements wrapped across multiple lines (e.g., multi-line function calls, assignments, or collection literals) — if a statement spans more than one line, treat it as a block.
-- **Treat a leading comment describing a block as part of that block** — keep the comment directly attached to the block (no blank line between the comment and the block), and place the separating blank line *before* the comment so the comment + block unit is separated from preceding statements.
+- **Treat a leading comment and the code it describes as a block** — keep the comment directly attached to the code it describes (no blank line after the comment), and surround the whole comment + code unit with blank lines just like any other multi-line block. This applies to commented multi-line blocks as well as commented single-line statements:
+  - A comment followed by a single-line statement forms a multi-line unit, so place a blank line before the comment and after the statement.
+  - When a comment describes multiple consecutive single-line statements, keep those lines grouped directly under the comment, then add a blank line before unrelated statements that follow.
 - **Exception for collection literals (lists, tuples, dicts, sets)**: do **not** add blank lines before comments or between multi-line items inside a collection literal — the formatter/linter removes empty lines between collection elements anyway, so keep elements and their comments compact inside the collection.
 
 Example:
@@ -36,6 +38,18 @@ result = compute(
 )
 
 c = result + 1
+
+# A commented single line is also treated as a block.
+limit = 10
+
+d = c + limit
+
+# Group consecutive lines together when the comment describes all of them.
+prepare_input()
+run_step()
+save_output()
+
+unrelated_action()
 
 for x in some_list:
     x += 1
