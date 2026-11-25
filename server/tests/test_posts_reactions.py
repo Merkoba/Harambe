@@ -53,6 +53,7 @@ def test_post_edit_ownership_and_allow_edit_toggle(
     admin = make_user("admin", "pass12345", admin=True)
     login_as(client, alice)
     db_post = upload_sample_post(client, title="Alpha")
+
     # Owner can edit title, description, privacy, and filename (with disk extension rename).
     t_resp = client.post(
         "/edit_title",
@@ -85,6 +86,7 @@ def test_post_edit_ownership_and_allow_edit_toggle(
     assert f_resp.get_json()["ext"] == "md"
     assert not (utils.files_dir() / f"{db_post.name}.txt").exists()
     assert (utils.files_dir() / f"{db_post.name}.md").is_file()
+
     # Non-owner Bob cannot edit or delete Alice's post.
     login_as(client, bob)
 
@@ -96,6 +98,7 @@ def test_post_edit_ownership_and_allow_edit_toggle(
     )
 
     assert client.post("/delete_post", json={"post_id": db_post.id}).status_code == 400
+
     # When allow_edit is False, even owner Alice is blocked, while admin still succeeds.
     config.allow_edit = False
     login_as(client, alice)
@@ -149,6 +152,7 @@ def test_cache_invalidation_and_refresh_name_guard(
     alice = make_user("alice", "pass12345")
     login_as(client, alice)
     db_post = upload_sample_post(client, title="Initial Title")
+
     # Populate both post page cache and refresh cache.
     page_1 = client.get(f"/post/{db_post.name}")
     assert b"Initial Title" in page_1.data
@@ -169,6 +173,7 @@ def test_cache_invalidation_and_refresh_name_guard(
     )
 
     assert wrong_name.status_code == 400
+
     # Edit title and add a reaction; both cached views must immediately reflect updates.
     assert (
         client.post(
@@ -241,6 +246,7 @@ def test_ip_address_never_leaks_to_public_serialization_or_non_admin_sort(
     ref_body = ref_resp.get_data(as_text=True)
     assert "203.0.113.77" not in ref_body
     assert "198.51.100.42" not in ref_body
+
     # Dataclass asdict() must not include `ip` even when include_ip=True.
     made_post = post_procs.make_post(db_post, utils.now(), include_ip=True)
     assert made_post.ip == "203.0.113.77"
@@ -249,6 +255,7 @@ def test_ip_address_never_leaks_to_public_serialization_or_non_admin_sort(
     made_reaction = react_procs.make_reaction(db_reaction, utils.now(), include_ip=True)
     assert made_reaction.ip == "198.51.100.42"
     assert "ip" not in made_reaction.to_dict()
+
     # Non-admin sort validation rejects `ip_asc`, while admin allows it.
     assert post_procs.valid_post_sort("ip_asc", admin=False) == "date_asc"
     assert post_procs.valid_post_sort("ip_asc", admin=True) == "ip_asc"
@@ -267,6 +274,7 @@ def test_reactions_lifecycle_ownership_and_limits(
     admin = make_user("admin", "pass12345", admin=True)
     login_as(client, alice)
     db_post = upload_sample_post(client, title="React Target")
+
     # URLs inside reaction text are rejected.
     url_react = client.post(
         "/react",
@@ -274,10 +282,12 @@ def test_reactions_lifecycle_ownership_and_limits(
     )
 
     assert url_react.status_code == 400
+
     # Valid reaction creation.
     add_resp = client.post("/react", json={"post_id": db_post.id, "text": "great post"})
     assert add_resp.status_code == 200
     reaction_id = add_resp.get_json()["reaction"]["id"]
+
     # Owner can edit their reaction.
     edit_resp = client.post(
         "/edit_reaction",
@@ -286,6 +296,7 @@ def test_reactions_lifecycle_ownership_and_limits(
 
     assert edit_resp.status_code == 200
     assert edit_resp.get_json()["reaction"]["value"] == "edited reaction"
+
     # Bob cannot edit or delete Alice's reaction.
     login_as(client, bob)
 
@@ -298,8 +309,10 @@ def test_reactions_lifecycle_ownership_and_limits(
     )
 
     assert client.post("/delete_reaction", json={"id": reaction_id}).status_code == 400
+
     # Per-user reaction limit enforced.
     config.max_user_reactions = 1
+
     assert (
         client.post(
             "/react", json={"post_id": db_post.id, "text": "bob one"}
@@ -314,6 +327,7 @@ def test_reactions_lifecycle_ownership_and_limits(
 
     assert over_user_limit.status_code == 400
     assert "more reactions" in over_user_limit.get_json()["message"]
+
     # Post-wide reaction limit enforced (currently 2 reactions: Alice + Bob).
     config.max_user_reactions = 5
     config.post_reaction_limit = 2
@@ -326,11 +340,13 @@ def test_reactions_lifecycle_ownership_and_limits(
 
     assert over_post_limit.status_code == 400
     assert "limit reached" in over_post_limit.get_json()["message"]
+
     # reactions_enabled=False blocks new reactions.
     config.post_reaction_limit = 10
     config.reactions_enabled = False
     disabled_react = client.post("/react", json={"post_id": db_post.id, "text": "off"})
     assert disabled_react.status_code == 400
+
     # Admin can delete Alice's reaction even when allow_edit=False.
     config.allow_edit = False
     del_resp = client.post("/delete_reaction", json={"id": reaction_id})

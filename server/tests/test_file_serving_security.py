@@ -54,6 +54,7 @@ def test_uploaded_file_and_sample_responses_have_security_headers(
     assert file_resp.status_code == 200
     assert file_resp.headers.get("Content-Security-Policy") == "sandbox"
     assert file_resp.headers.get("X-Content-Type-Options") == "nosniff"
+
     # Place a sample file and verify sample route also hardens headers.
     sample_path = utils.samples_dir() / f"{post_name}.txt"
     sample_path.write_text("sample preview", encoding="utf-8")
@@ -108,14 +109,18 @@ def test_public_posts_false_gates_post_file_sample_refresh_and_data(
     assert b"secret content" not in anon.get(f"{file_route_prefix}/{post_name}").data
     assert b"preview" not in anon.get(f"/sample/{post_name}").data
     assert b"Doc" not in anon.get(f"/post/{post_name}").data
+
     assert (
         anon.post("/refresh", json={"post_id": post_id, "name": post_name}).status_code
         == 400
     )
+
     assert b"Doc" not in anon.get(f"/data/{post_name}").data
+
     # Logged-in user can still access everything.
     assert client.get(f"{file_route_prefix}/{post_name}").data == b"secret content"
     assert client.get(f"/sample/{post_name}").data == b"preview"
+
     assert (
         client.post(
             "/refresh", json={"post_id": post_id, "name": post_name}
@@ -136,6 +141,7 @@ def test_hotlink_protection_blocks_external_and_missing_referrers(
     post_name = create_uploaded_post(client, b"protected bytes", "pic.txt")
     (utils.samples_dir() / f"{post_name}.txt").write_text("thumb", encoding="utf-8")
     config.allow_hotlinks = False
+
     # Missing Referer -> 403
     assert client.get(f"{file_route_prefix}/{post_name}").status_code == 403
     assert client.get(f"/sample/{post_name}").status_code == 403
@@ -189,6 +195,7 @@ def test_file_view_counting_respects_range_and_post_referrer(
     login_as(client, user)
     post_name = create_uploaded_post(client, b"a" * 500, "clip.txt")
     post_id = database.get_posts(name=post_name)[0].id
+
     # Mid-file Range request should NOT count as a view.
     r_mid = client.get(
         f"{file_route_prefix}/{post_name}",
@@ -215,6 +222,7 @@ def test_file_view_counting_respects_range_and_post_referrer(
 
     assert r_start.status_code == 206
     assert utils.get_pending_views(post_id) == 1
+
     # Flushing pending views persists the buffered count into SQLite.
     flushed = utils.flush_pending_views(force=True)
     assert flushed == 1
@@ -241,14 +249,17 @@ def test_info_pages_prefer_static_pages_override_over_static_info(
         resp_default = client.get("/terms")
         assert resp_default.status_code == 200
         assert resp_default.get_data(as_text=True) == "default terms"
+
         # Add an override in static/pages/terms.html and clear cache to confirm precedence.
         (pages_dir / "terms.html").write_text("custom terms", encoding="utf-8")
         app_module.info_page_cache.clear()
         resp_custom = client.get("/terms")
         assert resp_custom.status_code == 200
         assert resp_custom.get_data(as_text=True) == "custom terms"
+
         # Info pages should not carry the upload-file sandbox CSP.
         assert "Content-Security-Policy" not in resp_custom.headers
+
         # Unoverridden page still resolves from info/.
         resp_robots = client.get("/robots.txt")
         assert resp_robots.status_code == 200

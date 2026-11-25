@@ -199,6 +199,7 @@ def test_upload_size_limits_reject_oversized_requests(
     """Reject uploads exceeding per-user max_size and pre-parse Content-Length cap."""
     user = make_user("smallquota", "pass12345", poster=True, max_size=1)
     login_as(client, user)
+
     # 1.2 MB exceeds user's 1 MB max_size even when under pre-parse max_body overhead.
     over_quota = client.post(
         "/",
@@ -210,6 +211,7 @@ def test_upload_size_limits_reject_oversized_requests(
     assert "/message" in over_quota.headers["Location"]
     msg_page = client.get("/message")
     assert b"Upload is too big" in msg_page.data
+
     # 2. Body exceeding max_body (1 MB + pastebin*4 + 2 MB overhead) returns HTTP 413 pre-parse.
     huge_body = client.post(
         "/",
@@ -230,6 +232,7 @@ def test_hash_deduplication_reuses_public_but_never_leaks_private(
     alice = make_user("alice", "pass12345", poster=True, lister=True)
     bob = make_user("bob", "pass12345", poster=True, lister=True)
     secret_bytes = b"confidential payload 12345"
+
     # Alice uploads the payload as private.
     login_as(client, alice)
 
@@ -245,6 +248,7 @@ def test_hash_deduplication_reuses_public_but_never_leaks_private(
 
     assert priv_resp.status_code == 302
     priv_name = extract_post_name(priv_resp.headers["Location"])
+
     # Bob uploads the exact same bytes publicly; must NOT get redirected to Alice's private post.
     login_as(client, bob)
 
@@ -300,6 +304,7 @@ def test_title_embedded_url_blocked_and_url_mode_upload_works(
     assert bad_title.status_code == 302
     assert "/message" in bad_title.headers["Location"]
     assert b"Title contains a URL" in client.get("/message").data
+
     # Mock outbound URL metadata fetch so URL-mode upload stays completely offline.
     monkeypatch.setattr(
         utils,
@@ -337,6 +342,7 @@ def test_check_storage_evicts_oldest_post_when_max_posts_exceeded(
         names.append(name)
         fpath: Path = files_dir / f"{name}.txt"
         fpath.write_bytes(b"data")
+
         # Give post0 an older mtime so eviction order is deterministic.
         mtime = 1_700_000_000 + (idx * 100)
         os_utime: Any = __import__("os").utime

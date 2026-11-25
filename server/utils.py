@@ -42,6 +42,7 @@ if TYPE_CHECKING:
     from contact_procs import ContactMessage
 
 Items = list[Post] | list[Reaction] | list[User] | list["ContactMessage"]
+
 # SECURITY: Keep app/captcha keys in Redis DB 1 so they are isolated from
 # rate-limiter counters in DB 0, and respect config.redis_port.
 CAPTCHA_KEY_PREFIX = "captcha_"

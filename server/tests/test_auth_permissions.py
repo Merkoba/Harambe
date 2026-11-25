@@ -139,8 +139,10 @@ def test_password_change_invalidates_other_sessions_but_keeps_self_session(
 
     assert resp.status_code == 200
     assert resp.get_json()["status"] == "ok"
+
     # Active client_a had its session pw_token rotated, so protected routes keep working.
     assert client_a.get("/get_icons").status_code == 200
+
     # Sibling client_b still holds the old pw_token and must be logged out.
     b_resp = client_b.get("/get_icons")
     assert b_resp.status_code == 302
@@ -228,6 +230,7 @@ def test_role_permissions_enforced_server_side(
     )
 
     uploader = make_user("uploader", "pass12345", poster=True, lister=True)
+
     # Seed a public post so we have a target for reaction and list endpoints.
     login_as(client, uploader)
 
@@ -242,8 +245,10 @@ def test_role_permissions_enforced_server_side(
     posts = database.get_posts(name=post_name)
     assert len(posts) == 1
     post_id = posts[0].id
+
     # Switch to the restricted user.
     login_as(client, restricted)
+
     # 1. poster=False blocked on web upload POST (returns over.jinja, not a redirect).
     web_up = client.post(
         "/",
@@ -272,6 +277,7 @@ def test_role_permissions_enforced_server_side(
     react_resp = client.post("/react", json={"post_id": post_id, "text": "nice"})
     assert react_resp.status_code == 400
     assert react_resp.get_json()["status"] == "error"
+
     # 4. reader=False blocked on /list/posts and /fresh when list_private=True.
     config.list_private = True
     list_resp = client.get("/list/posts")

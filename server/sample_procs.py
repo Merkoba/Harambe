@@ -72,6 +72,7 @@ def get_video_sample(path: Path) -> None:
         )
 
         duration = float(result.stdout.strip())
+
         # For very short videos or single-frame videos, use the first frame
         time_str = "0" if duration < 0.1 else str(duration / 2)
     except Exception:
@@ -107,6 +108,7 @@ def get_video_sample(path: Path) -> None:
                 str(sample_path),
             ]
         ),
+
         # First frame without timestamp
         lambda: utils.run_cmd(
             [
@@ -126,6 +128,7 @@ def get_video_sample(path: Path) -> None:
                 str(sample_path),
             ]
         ),
+
         # Simplest approach - first frame with minimal options
         lambda: utils.run_cmd(
             [
@@ -142,6 +145,7 @@ def get_video_sample(path: Path) -> None:
                 str(sample_path),
             ]
         ),
+
         # More robust approach for problematic videos
         lambda: utils.run_cmd(
             [
@@ -160,6 +164,7 @@ def get_video_sample(path: Path) -> None:
                 str(sample_path),
             ]
         ),
+
         # Ultimate fallback - create a color image
         lambda: utils.run_cmd(
             [

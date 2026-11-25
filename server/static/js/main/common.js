@@ -434,7 +434,6 @@ App.parse_backticks = (text, placeholders) => {
   // 7. ```            -> End tag
   // 8. [ \t]* -> Eat trailing indentation
   // 9. (?:[\r\n]+|$)  -> Match one or more newlines OR end of string (eats all gaps below)
-
   let code_regex = /(?:^|[\r\n]+)[ \t]*```(\w*)[^\n]*\n([\s\S]*?)```[ \t]*(?:[\r\n]+|$)/g
 
   text = text.replace(code_regex, (match, lang, content) => {

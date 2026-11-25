@@ -12,6 +12,7 @@ Follow a strict structural rule for blank lines rather than grouping statements 
 - **Keep consecutive single-line statements together** with no blank lines between them, even when they are logically unrelated.
 - **Separate anything that spans multiple lines** from adjacent single-line statements and from other multi-line blocks with a blank line, even when they are logically related (do not add blank lines immediately after a block header or at the end of a block).
 - This applies to **both** compound blocks (`if`/`else`, `for`, `while`, `try`/`except`, `with`) **and** single statements wrapped across multiple lines (e.g., multi-line function calls, assignments, or collection literals) — if a statement spans more than one line, treat it as a block.
+- **Treat a leading comment describing a block as part of that block** — keep the comment directly attached to the block (no blank line between the comment and the block), and place the separating blank line *before* the comment so the comment + block unit is separated from preceding statements.
 
 Example:
 
@@ -26,6 +27,7 @@ if a < 4:
 b = 49
 other_action()
 
+# Leading comments belong to the block, so the blank line goes before the comment.
 result = compute(
     a,
     b,
