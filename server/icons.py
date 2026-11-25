@@ -194,6 +194,9 @@ def fill_icons(config: Config) -> None:
     # Icon for inbox
     config.icons["inbox"] = "📬"
 
+    # Icon for timestamp
+    config.icons["timestamp"] = "⏱️"
+
 
 def fill_media_icons(config: Config) -> None:
     # Sample icon for admin pages

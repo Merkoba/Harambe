@@ -28,7 +28,8 @@ App.jump_popup_delay = 5000
 App.rotate_popup_delay = 5000
 App.copy_url_popup_delay = 3000
 App.REVERB_DEFAULT_MIX = 0.55 // default wet mix when enabling reverb
-App.EFFECT_PARAMS = [`speed`, `pitch`, `reverb`, `bass`, `treble`]
+App.EFFECT_PARAMS = [`speed`, `pitch`, `reverb`, `bass`, `treble`, `t`]
+App.pending_video_time = null
 
 App.toggle_commands = () => {
   if (App.multimedia_embed()) {
@@ -84,6 +85,7 @@ App.video_jump = (feedback = false) => {
 App.video_jump_action = (feedback = App.video_jump_feedback) => {
   App.video_jump_enabled = false
   App.video_jump_feedback = false
+  App.pending_video_time = null
   let video = App.get_video()
 
   if (video) {
@@ -133,6 +135,7 @@ App.get_fade_target_volume = (video) => {
 }
 
 App.video_rewind = (seconds = 0) => {
+  App.pending_video_time = null
   let video = App.get_video()
 
   if (!video) {
@@ -1189,8 +1192,56 @@ App.parse_effect_rate = (raw) => {
   return rate
 }
 
+// Parses a timestamp query parameter in seconds, returning null if invalid or non-positive.
+App.parse_effect_time = (raw) => {
+  if (raw === null) {
+    return null
+  }
+
+  let trimmed = raw.trim()
+
+  if (!trimmed) {
+    return null
+  }
+
+  let seconds = Number(trimmed)
+
+  if (!Number.isFinite(seconds) || (seconds <= 0)) {
+    return null
+  }
+
+  return Math.round(seconds * 100) / 100
+}
+
+// Seeks the media element to a pending URL timestamp once metadata is ready.
+App.apply_pending_video_time = () => {
+  if (App.pending_video_time === null) {
+    return
+  }
+
+  let video = App.get_video()
+
+  if (!video || (video.readyState < 1)) {
+    return
+  }
+
+  let target = App.pending_video_time
+  App.pending_video_time = null
+
+  if (Number.isFinite(video.duration) && (video.duration > 0)) {
+    target = Math.min(target, Math.max(0, video.duration - 0.1))
+  }
+
+  try {
+    video.currentTime = target
+  }
+  catch (e) {
+    App.print_error(`Could not seek to timestamp:`, e)
+  }
+}
+
 // Builds the current post URL with query parameters for all active media effects.
-App.get_effects_url = () => {
+App.get_effects_url = (include_time = false) => {
   let url = new URL(window.location.href)
 
   for (let key of App.EFFECT_PARAMS) {
@@ -1232,16 +1283,28 @@ App.get_effects_url = () => {
     url.searchParams.set(`treble`, `cut`)
   }
 
+  if (include_time && video) {
+    let current = App.pending_video_time !== null ? App.pending_video_time : video.currentTime
+    let seconds = Math.floor(current)
+
+    if (Number.isFinite(seconds) && (seconds > 0)) {
+      url.searchParams.set(`t`, String(seconds))
+    }
+  }
+
   return url.toString()
 }
 
-// Copies the post URL including active effect parameters to the clipboard.
-App.copy_effects_url = () => {
-  let url = App.get_effects_url()
+// Copies the post URL including active effect parameters (and optional timestamp) to the clipboard.
+App.copy_effects_url = (include_time = false) => {
+  let url = App.get_effects_url(include_time)
+  let parsed = new URL(url)
+  let t = parsed.searchParams.get(`t`)
+  let text = t ? `URL copied (${t}s)` : `URL copied`
 
   App.copy_to_clipboard(url).then(() => {
     App.corner_msg({
-      text: `URL copied`,
+      text,
       delay: App.copy_url_popup_delay,
       on_click: () => {
         App.close_corner_msg()
@@ -1266,6 +1329,7 @@ App.apply_url_effects = () => {
   let raw_reverb = url.searchParams.get(`reverb`)
   let raw_bass = url.searchParams.get(`bass`)
   let raw_treble = url.searchParams.get(`treble`)
+  let raw_time = url.searchParams.get(`t`)
 
   for (let key of App.EFFECT_PARAMS) {
     url.searchParams.delete(key)
@@ -1324,6 +1388,13 @@ App.apply_url_effects = () => {
       App.treble_boost_enabled = false
       App.treble_cut_enabled = true
     }
+  }
+
+  let time_seconds = App.parse_effect_time(raw_time)
+
+  if (time_seconds !== null) {
+    App.pending_video_time = time_seconds
+    App.apply_pending_video_time()
   }
 
   // Web Audio effects are deferred until AudioContext initializes on interaction or playback.

@@ -89,3 +89,7 @@ m = "another line"
 
 - Do **not** run `utils/check.sh` (or `ruff format` directly). `ruff format` can wrap single-line statements into multi-line ones (or collapse them), which can violate the vertical spacing rules above.
 - Run `utils/check2.sh` instead — it runs the same checks (`ruff check`, `mypy --strict app.py`, and `pyright`) without invoking `ruff format`.
+
+## Testing
+
+- Running `utils/test.sh` is not necessary unless explicitly requested — the user will run it personally from time to time.

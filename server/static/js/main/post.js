@@ -1593,11 +1593,13 @@ App.setup_video = () => {
       App.set_video_preserve_pitch(App.playback_rate_mode !== `pitch`)
     }
 
+    App.apply_pending_video_time()
     App.setup_audio_context(video)
   })
 
   DOM.ev(video, `playing`, () => {
     App.set_play_text(`Pause`)
+    App.apply_pending_video_time()
 
     if (App.audio_context || App.has_audio_effects()) {
       App.setup_audio_context(video)
@@ -1612,7 +1614,13 @@ App.setup_video = () => {
     App.set_play_text(`Play`)
   })
 
+  DOM.ev(video, `loadedmetadata`, () => {
+    App.apply_pending_video_time()
+  })
+
   DOM.ev(video, `loadeddata`, () => {
+    App.apply_pending_video_time()
+
     if (typeof App.current_pitch_step !== `undefined`) {
       App.current_pitch_step = 0
     }

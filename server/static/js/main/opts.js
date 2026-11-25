@@ -1285,7 +1285,7 @@ App.setup_video_commands_opts = (show = false, parent = ``) => {
       App.bind_button({
         what: `${name}_opts_copy_url`,
         func: () => {
-          App.copy_effects_url()
+          App.show_video_copy_url_menu()
         },
         icon: App.icon(`links`),
       })
@@ -1490,6 +1490,34 @@ App.setup_video_treble_opts = (show = false, parent = ``) => {
   })
 }
 
+App.setup_video_copy_url_opts = (show = false, parent = ``) => {
+  let name = `video_copy_url`
+
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Copy URL`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_normal`,
+        func: () => {
+          App.copy_effects_url(false)
+        },
+        icon: App.icon(`links`),
+      })
+
+      App.bind_button({
+        what: `${name}_opts_time`,
+        func: () => {
+          App.copy_effects_url(true)
+        },
+        icon: App.icon(`timestamp`),
+      })
+    },
+  })
+}
+
 App.setup_zip_file_opts = (show = false, parent = ``) => {
   let name = `zip_file`
 
@@ -1539,4 +1567,8 @@ App.show_video_bass_menu = () => {
 App.show_video_treble_menu = () => {
   App.setup_video_treble_opts(true, `video_commands`)
   App.sync_video_treble_menu()
+}
+
+App.show_video_copy_url_menu = () => {
+  App.setup_video_copy_url_opts(true, `video_commands`)
 }
