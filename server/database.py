@@ -29,10 +29,8 @@ schemas = {
         "file_hash": "text default 'none'",
         "privacy": "text default 'public'",
         "ip": "text default ''",
-
         # Foreign keys
         "user": "integer",
-
         # On Delete
         "foreign key(user)": "references users(id) on delete cascade",
     },
@@ -41,11 +39,9 @@ schemas = {
         "value": "text default ''",
         "date": "int default 0",
         "ip": "text default ''",
-
         # Foreign keys
         "post": "integer",
         "user": "integer",
-
         # On Delete
         "foreign key(post)": "references posts(id) on delete cascade",
         "foreign key(user)": "references users(id) on delete cascade",

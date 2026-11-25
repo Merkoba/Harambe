@@ -108,7 +108,6 @@ def get_video_sample(path: Path) -> None:
                 str(sample_path),
             ]
         ),
-
         # First frame without timestamp
         lambda: utils.run_cmd(
             [
@@ -128,7 +127,6 @@ def get_video_sample(path: Path) -> None:
                 str(sample_path),
             ]
         ),
-
         # Simplest approach - first frame with minimal options
         lambda: utils.run_cmd(
             [
@@ -145,7 +143,6 @@ def get_video_sample(path: Path) -> None:
                 str(sample_path),
             ]
         ),
-
         # More robust approach for problematic videos
         lambda: utils.run_cmd(
             [
@@ -164,7 +161,6 @@ def get_video_sample(path: Path) -> None:
                 str(sample_path),
             ]
         ),
-
         # Ultimate fallback - create a color image
         lambda: utils.run_cmd(
             [
