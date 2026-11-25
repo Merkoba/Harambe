@@ -49,3 +49,9 @@ something = 45
 m = "another line"
 ```
 
+## Comments
+
+- Add clear, helpful comments whenever logic is complex, non-obvious, or hard to follow, explaining the intent or why an approach is used.
+- When implementing new functions, include a brief comment or docstring describing what the function does.
+- Avoid redundant comments that just restate obvious code; focus on making non-trivial behavior easy to understand at a glance.
+
