@@ -726,7 +726,6 @@ def post(name: str) -> Any:
         max_description_preview=config.max_description_preview,
         max_description_preview_lines=config.max_description_preview_lines,
         dynamic_file_info=config.dynamic_file_info,
-        auto_video_feedback=config.auto_video_feedback,
         main_title=config.main_title,
         can_react=can_react,
         show_list=show_list,

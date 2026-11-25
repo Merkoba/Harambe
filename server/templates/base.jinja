@@ -55,7 +55,6 @@
             App.font_family = {{font_family | default(0) | tojson | safe}}
             App.icons = {{icons | default(0) | tojson | safe}}
             App.media_icons = {{media_icons | default(0) | tojson | safe}}
-            App.auto_video_feedback = {{auto_video_feedback | default(0) | tojson}}
             App.max_size_str = {{max_size_str | default(0) | tojson | safe}}
             App.show_overview = {{show_overview | default(0) | tojson | safe}}
 
@@ -560,7 +559,7 @@
                     <div id="video_commands_opts_bass" class="aero_button" title="Show the bass menu">Bass</div>
                     <div id="video_commands_opts_treble" class="aero_button" title="Show the treble menu">Treble</div>
                     <div id="video_commands_opts_fade" class="aero_button" title="Show the fade menu">Fade</div>
-                    <div id="video_commands_opts_auto" class="aero_button" title="Leave it to luck">運任せ</div>
+                    <div id="video_commands_opts_copy_url" class="aero_button" title="Copy the post URL with active effects">Copy URL</div>
                 </div>
             </div>
         </template>

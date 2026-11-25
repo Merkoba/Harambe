@@ -15,7 +15,7 @@ See more screenshots [here](docs/main.md).
 - **Browsing & Discovery**: Searchable/sortable post and reaction lists (`/list/posts`, `/list/reactions`), `/fresh`, `/random`, and `/next` navigation filterable by media type, plus sample previews and random overview rolls.
 - **Reactions**: Emoji/icon and text reactions on posts with live auto-refresh.
 - **Magic Conversions**: Optional server-side `ffmpeg` conversions (image to JPG, audio to MP3, video to MP4, audio album merging, image+audio to MP4, and multi-image GIF creation).
-- **Media Commands**: In-browser playback effects for audio/video (speed, pitch, reverb, bass/treble, fade, jump, rewind, auto-play) and rotation for images.
+- **Media Commands**: In-browser playback effects for audio/video (speed, pitch, reverb, bass/treble, fade, jump, rewind, copy URL with effects) and rotation for images.
 - **User System & Admin Panel**: Role-based permissions, self-registration with optional invite code and CAPTCHA, per-user upload limits and rate limits, and admin management for posts, users, and reactions.
 - **Privacy & Storage Controls**: Public/unlisted posts, SHA-256 deduplication, hotlink control, metadata stripping (`exiftool`), and automatic cleanup when post count or storage limits are reached.
 - **Hot-Reloadable Config & Themes**: Edit `server/config.toml` without restarting the server, and choose from 16 built-in themes.
@@ -335,7 +335,7 @@ Users with the `reacter` permission can add icon/emoji or text reactions to post
 
 ### Media Commands
 Posts with embedded media include a `Cmd` button at the top:
-- **Video & Audio**: Jump (random timestamp), Rewind, Speed, Pitch, Reverb, Bass boost/cut, Treble boost/cut, Fade in/out, and Auto-play.
+- **Video & Audio**: Jump (random timestamp), Rewind, Speed, Pitch, Reverb, Bass boost/cut, Treble boost/cut, Fade in/out, and Copy URL (with active effects).
 - **Images**: Rotate clockwise and counterclockwise.
 
 ---

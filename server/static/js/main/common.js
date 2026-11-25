@@ -215,7 +215,34 @@ App.shuffle_array = (array) => {
 }
 
 App.copy_to_clipboard = (text) => {
-  navigator.clipboard.writeText(text)
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    return navigator.clipboard.writeText(text)
+  }
+
+  return new Promise((resolve, reject) => {
+    let textarea = DOM.create(`textarea`)
+    textarea.value = text
+    textarea.style.position = `fixed`
+    textarea.style.opacity = `0`
+    document.body.appendChild(textarea)
+    textarea.select()
+
+    try {
+      let ok = document.execCommand(`copy`)
+      textarea.remove()
+
+      if (ok) {
+        resolve()
+      }
+      else {
+        reject(new Error(`Copy failed`))
+      }
+    }
+    catch (err) {
+      textarea.remove()
+      reject(err)
+    }
+  })
 }
 
 App.select_all = (el) => {

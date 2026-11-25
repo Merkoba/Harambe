@@ -1283,15 +1283,16 @@ App.setup_video_commands_opts = (show = false, parent = ``) => {
       })
 
       App.bind_button({
-        what: `${name}_opts_auto`,
+        what: `${name}_opts_copy_url`,
         func: () => {
-          App.toggle_auto_video()
+          App.copy_effects_url()
         },
-        close: false,
-        icon: App.icon(`random`),
+        icon: App.icon(`links`),
       })
     },
   })
+
+  App.sync_video_commands_menu()
 }
 
 App.setup_image_commands_opts = (show = false, parent = ``) => {

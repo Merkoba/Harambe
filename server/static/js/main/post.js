@@ -217,6 +217,7 @@ App.init = () => {
   App.setup_reactions()
   App.format_description()
   App.setup_video()
+  App.apply_url_effects()
   App.create_title_debouncer()
 }
 
@@ -1586,10 +1587,21 @@ App.setup_video = () => {
   }
 
   DOM.ev(video, `click`, () => App.init_audio_context(), {once: true})
-  DOM.ev(video, `play`, () => App.init_audio_context(), {once: true})
+
+  DOM.ev(video, `play`, () => {
+    if (App.playback_rate_mode) {
+      App.set_video_preserve_pitch(App.playback_rate_mode !== `pitch`)
+    }
+
+    App.setup_audio_context(video)
+  })
 
   DOM.ev(video, `playing`, () => {
     App.set_play_text(`Pause`)
+
+    if (App.audio_context || App.has_audio_effects()) {
+      App.setup_audio_context(video)
+    }
 
     if (App.video_jump_enabled) {
       App.video_jump_action()
@@ -1603,12 +1615,6 @@ App.setup_video = () => {
   DOM.ev(video, `loadeddata`, () => {
     if (typeof App.current_pitch_step !== `undefined`) {
       App.current_pitch_step = 0
-    }
-  })
-
-  DOM.ev(video, `ended`, () => {
-    if (!video.loop) {
-      App.stop_auto_video()
     }
   })
 }

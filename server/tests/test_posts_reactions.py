@@ -352,3 +352,26 @@ def test_reactions_lifecycle_ownership_and_limits(
     del_resp = client.post("/delete_reaction", json={"id": reaction_id})
     assert del_resp.status_code == 200
     assert react_procs.get_reaction(reaction_id) is None
+
+
+def test_post_commands_copy_url_template_and_effect_params(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Render the Copy URL command button without Leave it to luck and accept effect query params."""
+    alice = make_user("alice", "pass12345")
+    login_as(client, alice)
+    db_post = upload_sample_post(client, title="Effects Post")
+
+    resp = client.get(
+        f"/post/{db_post.name}?pitch=0.85&reverb=1&bass=boost&treble=cut",
+    )
+
+    assert resp.status_code == 200
+    html = resp.get_data(as_text=True)
+    assert 'id="video_commands_opts_copy_url"' in html
+    assert "Copy URL" in html
+    assert "video_commands_opts_auto" not in html
+    assert "Leave it to luck" not in html
+    assert "auto_video_feedback" not in html

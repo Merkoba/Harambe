@@ -26,9 +26,9 @@ App.playback_titles = {
 
 App.jump_popup_delay = 5000
 App.rotate_popup_delay = 5000
-App.automatic_popup_delay = 5000
-App.auto_video_on = false
+App.copy_url_popup_delay = 3000
 App.REVERB_DEFAULT_MIX = 0.55 // default wet mix when enabling reverb
+App.EFFECT_PARAMS = [`speed`, `pitch`, `reverb`, `bass`, `treble`]
 
 App.toggle_commands = () => {
   if (App.multimedia_embed()) {
@@ -280,6 +280,7 @@ App.set_video_playback = (value, mode) => {
   if (video) {
     let is_default = Math.abs(value - 1.0) < 0.001
     let final_value = is_default ? 1.0 : value
+    video.defaultPlaybackRate = final_value
     video.playbackRate = final_value
     App.playback_rate_mode = is_default ? `` : mode
 
@@ -371,6 +372,10 @@ App.create_limiter_node = () => {
 
 App.init_audio_context = () => {
   if (App.audio_context) {
+    if (App.audio_context.state === `suspended`) {
+      App.audio_context.resume()
+    }
+
     return true
   }
 
@@ -384,6 +389,7 @@ App.init_audio_context = () => {
     App.treble_node.output.connect(App.reverb_node.input)
     App.reverb_node.output.connect(App.limiter_node)
     App.limiter_node.connect(App.audio_context.destination)
+    App.sync_audio_effects()
     let video = App.get_video()
 
     if (video) {
@@ -819,9 +825,10 @@ App.video_reverb_off = () => {
   let video = App.get_video()
 
   if (video) {
+    App.button_highlight(`video_commands_opts_reverb`, false)
+    App.reverb_enabled = false
+
     if (App.reverb_node) {
-      App.button_highlight(`video_commands_opts_reverb`, false)
-      App.reverb_enabled = false
       App.set_reverb_mix(0.0)
     }
   }
@@ -870,11 +877,14 @@ App.video_bass_boost_off = () => {
   let video = App.get_video()
 
   if (video) {
+    App.bass_boost_enabled = false
+    App.button_highlight(`video_commands_opts_bass`, false)
+
     if (App.bass_node) {
-      App.bass_boost_enabled = false
       App.set_bass_gain(0)
-      App.sync_video_bass_menu()
     }
+
+    App.sync_video_bass_menu()
   }
 }
 
@@ -912,11 +922,14 @@ App.video_bass_cut_off = () => {
   let video = App.get_video()
 
   if (video) {
+    App.bass_cut_enabled = false
+    App.button_highlight(`video_commands_opts_bass`, false)
+
     if (App.bass_node) {
-      App.bass_cut_enabled = false
       App.set_bass_gain(0)
-      App.sync_video_bass_menu()
     }
+
+    App.sync_video_bass_menu()
   }
 }
 
@@ -959,11 +972,14 @@ App.video_treble_boost_off = () => {
   let video = App.get_video()
 
   if (video) {
+    App.treble_boost_enabled = false
+    App.button_highlight(`video_commands_opts_treble`, false)
+
     if (App.treble_node) {
-      App.treble_boost_enabled = false
       App.set_treble_gain(0)
-      App.sync_video_treble_menu()
     }
+
+    App.sync_video_treble_menu()
   }
 }
 
@@ -1001,11 +1017,14 @@ App.video_treble_cut_off = () => {
   let video = App.get_video()
 
   if (video) {
+    App.treble_cut_enabled = false
+    App.button_highlight(`video_commands_opts_treble`, false)
+
     if (App.treble_node) {
-      App.treble_cut_enabled = false
       App.set_treble_gain(0)
-      App.sync_video_treble_menu()
     }
+
+    App.sync_video_treble_menu()
   }
 }
 
@@ -1092,261 +1111,227 @@ App.reset_image_rotation = () => {
   image.style.transform = `rotate(0deg)`
 }
 
-App.start_auto_video = () => {
+// Returns true when any Web Audio effect is currently enabled.
+App.has_audio_effects = () => {
+  return App.reverb_enabled || App.bass_boost_enabled || App.bass_cut_enabled || App.treble_boost_enabled || App.treble_cut_enabled
+}
+
+// Applies the current Web Audio effect flags to the initialized audio nodes.
+App.sync_audio_effects = () => {
+  if (!App.audio_context) {
+    return
+  }
+
+  if (App.bass_boost_enabled) {
+    App.set_bass_gain(6)
+  }
+  else if (App.bass_cut_enabled) {
+    App.set_bass_gain(-8)
+  }
+  else if (App.bass_node && App.bass_node.is_active) {
+    App.set_bass_gain(0)
+  }
+
+  if (App.treble_boost_enabled) {
+    App.set_treble_gain(6)
+  }
+  else if (App.treble_cut_enabled) {
+    App.set_treble_gain(-8)
+  }
+  else if (App.treble_node && App.treble_node.is_active) {
+    App.set_treble_gain(0)
+  }
+
+  if (App.reverb_enabled) {
+    App.set_reverb_mix(App.REVERB_DEFAULT_MIX)
+    App.button_highlight(`video_commands_opts_reverb`)
+  }
+  else if (App.reverb_node && App.reverb_node.is_active) {
+    App.set_reverb_mix(0.0)
+    App.button_highlight(`video_commands_opts_reverb`, false)
+  }
+}
+
+// Syncs button highlight states in the video commands menu with active effects.
+App.sync_video_commands_menu = () => {
+  App.button_highlight(`video_commands_opts_speed`, App.playback_rate_mode === `speed`)
+  App.button_highlight(`video_commands_opts_pitch`, App.playback_rate_mode === `pitch`)
+  App.button_highlight(`video_commands_opts_reverb`, App.reverb_enabled)
+  App.button_highlight(`video_commands_opts_bass`, App.bass_boost_enabled || App.bass_cut_enabled)
+  App.button_highlight(`video_commands_opts_treble`, App.treble_boost_enabled || App.treble_cut_enabled)
+}
+
+// Parses and clamps a speed or pitch query parameter, returning null if invalid or default.
+App.parse_effect_rate = (raw) => {
+  if (raw === null) {
+    return null
+  }
+
+  let trimmed = raw.trim()
+
+  if (!trimmed) {
+    return null
+  }
+
+  let rate = Number(trimmed)
+
+  if (!Number.isFinite(rate)) {
+    return null
+  }
+
+  rate = Math.max(0.1, Math.min(10, rate))
+  rate = Math.round(rate * 100) / 100
+
+  if (Math.abs(rate - 1.0) < 0.001) {
+    return null
+  }
+
+  return rate
+}
+
+// Builds the current post URL with query parameters for all active media effects.
+App.get_effects_url = () => {
+  let url = new URL(window.location.href)
+
+  for (let key of App.EFFECT_PARAMS) {
+    url.searchParams.delete(key)
+  }
+
+  let video = App.get_video()
+
+  if (video) {
+    let rate = Math.round(video.playbackRate * 100) / 100
+
+    if (Math.abs(rate - 1.0) >= 0.001) {
+      let formatted = App.format_playback_rate(rate)
+
+      if (App.playback_rate_mode === `speed`) {
+        url.searchParams.set(`speed`, formatted)
+      }
+      else if (App.playback_rate_mode === `pitch`) {
+        url.searchParams.set(`pitch`, formatted)
+      }
+    }
+  }
+
+  if (App.reverb_enabled) {
+    url.searchParams.set(`reverb`, `1`)
+  }
+
+  if (App.bass_boost_enabled) {
+    url.searchParams.set(`bass`, `boost`)
+  }
+  else if (App.bass_cut_enabled) {
+    url.searchParams.set(`bass`, `cut`)
+  }
+
+  if (App.treble_boost_enabled) {
+    url.searchParams.set(`treble`, `boost`)
+  }
+  else if (App.treble_cut_enabled) {
+    url.searchParams.set(`treble`, `cut`)
+  }
+
+  return url.toString()
+}
+
+// Copies the post URL including active effect parameters to the clipboard.
+App.copy_effects_url = () => {
+  let url = App.get_effects_url()
+
+  App.copy_to_clipboard(url).then(() => {
+    App.corner_msg({
+      text: `URL copied`,
+      delay: App.copy_url_popup_delay,
+      on_click: () => {
+        App.close_corner_msg()
+      },
+    })
+  }).catch(() => {
+    App.msgbox(url)
+  })
+}
+
+// Reads effect parameters from the URL, cleans them from the address bar, and applies them.
+App.apply_url_effects = () => {
+  let url = new URL(window.location.href)
+  let has_effect_param = App.EFFECT_PARAMS.some(key => url.searchParams.has(key))
+
+  if (!has_effect_param) {
+    return
+  }
+
+  let raw_speed = url.searchParams.get(`speed`)
+  let raw_pitch = url.searchParams.get(`pitch`)
+  let raw_reverb = url.searchParams.get(`reverb`)
+  let raw_bass = url.searchParams.get(`bass`)
+  let raw_treble = url.searchParams.get(`treble`)
+
+  for (let key of App.EFFECT_PARAMS) {
+    url.searchParams.delete(key)
+  }
+
+  window.history.replaceState({}, document.title, url.toString())
   let video = App.get_video()
 
   if (!video) {
     return
   }
 
-  App.auto_video_on = true
+  let pitch_rate = App.parse_effect_rate(raw_pitch)
+  let speed_rate = App.parse_effect_rate(raw_speed)
 
-  if (!video.paused) {
-    App.auto_video_action()
+  if (pitch_rate !== null) {
+    App.set_video_preserve_pitch(false)
+    App.set_video_playback(pitch_rate, `pitch`)
+    App.update_playback_title(`pitch`)
   }
-  else {
-    App.start_auto_video_timeout()
-  }
-
-  App.button_highlight(`video_commands_opts_auto`)
-}
-
-App.stop_auto_video = () => {
-  App.auto_video_on = false
-  clearTimeout(App.auto_video_timeout)
-  App.auto_video_timeout = null
-  App.button_highlight(`video_commands_opts_auto`, false)
-}
-
-App.toggle_auto_video = () => {
-  if (App.auto_video_on) {
-    App.stop_auto_video()
-  }
-  else {
-    App.start_auto_video()
-  }
-}
-
-App.start_auto_video_timeout = () => {
-  clearTimeout(App.auto_video_timeout)
-  let delay_type = App.random_int({min: 1, max: 3})
-  let delay
-
-  if (delay_type === 1) {
-    delay = App.random_int({min: App.SECOND * 5, max: App.SECOND * 10})
-  }
-  else if (delay_type === 2) {
-    delay = App.random_int({min: App.SECOND * 15, max: App.SECOND * 30})
-  }
-  else {
-    delay = App.random_int({min: App.SECOND * 45, max: App.SECOND * 60})
+  else if (speed_rate !== null) {
+    App.set_video_preserve_pitch(true)
+    App.set_video_playback(speed_rate, `speed`)
+    App.update_playback_title(`speed`)
   }
 
-  App.auto_video_timeout = setTimeout(() => {
-    App.auto_video_action()
-  }, delay)
-}
+  if (raw_reverb !== null) {
+    let reverb_val = raw_reverb.trim().toLowerCase()
 
-App.auto_video_action = () => {
-  if (App.auto_video_on) {
-    let video = App.get_video()
-
-    if (!video || video.paused) {
-      App.start_auto_video_timeout()
-      return
+    if ([`1`, `true`, `on`].includes(reverb_val)) {
+      App.reverb_enabled = true
     }
-
-    // Ensure audio context is ready before tweaking effects
-    if (!App.setup_audio_context(video)) {
-      App.start_auto_video_timeout()
-      return
-    }
-
-    let action_performed = false
-    let msg = ``
-
-    // Loop until a valid, non-redundant action is performed
-    while (!action_performed) {
-      let effects = [`bass`, `treble`, `pitch`, `speed`, `reverb`]
-      let chosen_effect = effects[App.random_int({min: 0, max: effects.length - 1})]
-
-      switch (chosen_effect) {
-      case `bass`: {
-        let possible_actions = []
-
-        if (!App.bass_boost_enabled) {
-          possible_actions.push(`boost`)
-        }
-
-        if (!App.bass_cut_enabled) {
-          possible_actions.push(`cut`)
-        }
-
-        if (App.bass_boost_enabled || App.bass_cut_enabled) {
-          possible_actions.push(`off`)
-        }
-
-        if (possible_actions.length > 0) {
-          let action = App.get_cmd_action(possible_actions)
-
-          if (action === `boost`) {
-            App.video_bass_boost_on()
-            msg = `Bass Boost`
-          }
-
-          if (action === `cut`) {
-            App.video_bass_cut_on()
-            msg = `Bass Cut`
-          }
-
-          if (action === `off`) {
-            App.video_bass_boost_off()
-            App.video_bass_cut_off()
-            msg = `Bass Off`
-          }
-
-          action_performed = true
-        }
-
-        break
-      }
-
-      case `treble`: {
-        let possible_actions = []
-
-        if (!App.treble_boost_enabled) {
-          possible_actions.push(`boost`)
-        }
-
-        if (!App.treble_cut_enabled) {
-          possible_actions.push(`cut`)
-        }
-
-        if (App.treble_boost_enabled || App.treble_cut_enabled) {
-          possible_actions.push(`off`)
-        }
-
-        if (possible_actions.length > 0) {
-          let action = App.get_cmd_action(possible_actions)
-
-          if (action === `boost`) {
-            App.video_treble_boost_on()
-            msg = `Treble Boost`
-          }
-
-          if (action === `cut`) {
-            App.video_treble_cut_on()
-            msg = `Treble Cut`
-          }
-
-          if (action === `off`) {
-            App.video_treble_boost_off()
-            App.video_treble_cut_off()
-            msg = `Treble Off`
-          }
-
-          action_performed = true
-        }
-
-        break
-      }
-
-      case `pitch`: {
-        let possible_actions = [`random`]
-
-        if (App.playback_rate_mode === `pitch`) {
-          if (Math.abs(video.playbackRate - 1.0) > 0.001) {
-            possible_actions.push(`reset`)
-          }
-        }
-
-        let action = App.get_cmd_action(possible_actions)
-
-        if (action === `reset`) {
-          App.video_pitch_reset()
-          msg = `Pitch Reset`
-        }
-        else {
-          App.set_video_preserve_pitch(false)
-          let min = 0.8
-          let max = 1.3
-          let new_rate = Math.round(((Math.random() * (max - min)) + min) * 100) / 100
-          App.set_video_playback(new_rate, `pitch`)
-          App.update_playback_title(`pitch`)
-          msg = `Pitch: ${App.format_playback_rate(new_rate)}x`
-        }
-
-        action_performed = true
-        break
-      }
-
-      case `speed`: {
-        let possible_actions = [`random`]
-
-        if (App.playback_rate_mode === `speed`) {
-          if (Math.abs(video.playbackRate - 1.0) > 0.001) {
-            possible_actions.push(`reset`)
-          }
-        }
-
-        let action = App.get_cmd_action(possible_actions)
-
-        if (action === `reset`) {
-          App.video_speed_reset()
-          msg = `Speed Reset`
-        }
-        else {
-          App.set_video_preserve_pitch(true)
-          let min = 0.75
-          let max = 1.5
-          let new_rate = Math.round(((Math.random() * (max - min)) + min) * 100) / 100
-          App.set_video_playback(new_rate, `speed`)
-          App.update_playback_title(`speed`)
-          msg = `Speed: ${App.format_playback_rate(new_rate)}x`
-        }
-
-        action_performed = true
-        break
-      }
-
-      case `reverb`: {
-        let possible_actions = []
-
-        if (App.reverb_enabled) {
-          possible_actions.push(`off`)
-        }
-        else {
-          possible_actions.push(`on`)
-        }
-
-        let action = App.get_cmd_action(possible_actions)
-
-        if (action === `off`) {
-          App.video_reverb_off()
-          msg = `Reverb Off`
-        }
-        else {
-          App.video_reverb_on()
-          msg = `Reverb On`
-        }
-
-        action_performed = true
-        break
-      }
-      }
-    }
-
-    if (msg && App.auto_video_feedback) {
-      App.corner_msg({
-        text: msg,
-        delay: App.automatic_popup_delay,
-      })
-    }
-
-    App.start_auto_video_timeout()
   }
-}
 
-App.get_cmd_action = (actions) => {
-  return actions[App.random_int({min: 0, max: actions.length - 1})]
+  if (raw_bass !== null) {
+    let bass_val = raw_bass.trim().toLowerCase()
+
+    if (bass_val === `boost`) {
+      App.bass_boost_enabled = true
+      App.bass_cut_enabled = false
+    }
+    else if (bass_val === `cut`) {
+      App.bass_boost_enabled = false
+      App.bass_cut_enabled = true
+    }
+  }
+
+  if (raw_treble !== null) {
+    let treble_val = raw_treble.trim().toLowerCase()
+
+    if (treble_val === `boost`) {
+      App.treble_boost_enabled = true
+      App.treble_cut_enabled = false
+    }
+    else if (treble_val === `cut`) {
+      App.treble_boost_enabled = false
+      App.treble_cut_enabled = true
+    }
+  }
+
+  // Web Audio effects are deferred until AudioContext initializes on interaction or playback.
+  if (App.audio_context) {
+    App.sync_audio_effects()
+  }
+
+  App.sync_video_commands_menu()
+  App.sync_video_bass_menu()
+  App.sync_video_treble_menu()
 }
