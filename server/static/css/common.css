@@ -695,15 +695,29 @@ select option {
     .aero_button,
     .aero_button_2 {
         min-width: 0;
+        max-width: 100%;
         min-height: 2.5rem;
         padding: 0.45em 0.75em;
         box-sizing: border-box;
         gap: 0.6rem;
     }
 
+    .aero_button {
+        min-width: min(13em, calc(100vw - 28px - 2.4rem));
+    }
+
     .smaller_button {
-        min-width: 0;
+        min-width: min(8em, 45vw);
         flex: 1 1 auto;
+    }
+
+    .button_fit {
+        min-width: 0;
+    }
+
+    .dialog_row .aero_button {
+        min-width: min(7.5em, calc(100vw - 28px - 2.4rem));
+        flex: 1 1 7.5em;
     }
 
     .dual_button {
@@ -714,7 +728,17 @@ select option {
         flex: 0 0 auto;
     }
 
+    .aero_text {
+        min-width: 0;
+    }
+
     .button_text_number {
+        display: none;
+    }
+
+    /* Keep page picker numbers visible since each item is labeled "Go To Page". */
+    [id^="page_opts_"] .button_text_number {
+        display: block;
         padding-right: 0.35rem;
     }
 
@@ -774,7 +798,7 @@ select option {
 
     #confirmbox_buttons .aero_button {
         flex: 1;
-        min-width: 0;
+        min-width: 5.5em;
         justify-content: center;
     }
 
