@@ -1011,12 +1011,22 @@ App.login_feedback = () => {
   App.pophtml(`You need to <a href="/login">login</a> or <a href="/register">register</a>`)
 }
 
-App.to_top = () => {
-  window.scrollTo(0, 0)
+App.to_top = (smooth = false) => {
+  window.scrollTo({
+    top: 0,
+    left: 0,
+    behavior: smooth ? `smooth` : `auto`,
+  })
 }
 
-App.to_bottom = () => {
-  window.scrollTo(0, document.body.scrollHeight)
+App.to_bottom = (smooth = false) => {
+  let height = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)
+
+  window.scrollTo({
+    top: height,
+    left: 0,
+    behavior: smooth ? `smooth` : `auto`,
+  })
 }
 
 App.msgbox = (value, mode = `text`) => {

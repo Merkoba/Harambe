@@ -231,7 +231,7 @@
     <hr>
 
     <div id="react_buttons" class="nowrap">
-        <div id="react_btn" class="icon_btn">
+        <div id="react_btn" class="icon_btn" title="Add a reaction to this post">
             <div>{{icons.reactions}}</div>
             <div class="icon_btn_text">React</div>
         </div>
@@ -243,7 +243,7 @@
         {% endif %}
             <div class="sep">|</div>
 
-            <div id="reverse_btn" class="icon_btn">
+            <div id="reverse_btn" class="icon_btn" title="Reverse the order of reactions">
                 <div>🔃</div>
                 <div class="icon_btn_text">Reverse</div>
             </div>
@@ -257,7 +257,7 @@
             {% if is_user %}
             <div class="sep">|</div>
             {% endif %}
-            <div id="lobottomy" class="icon_btn">
+            <div id="lobottomy" class="icon_btn" title="Scroll to the bottom of the page">
                 <div>⬇️</div>
                 <div class="icon_btn_text">Bottom</div>
             </div>
@@ -271,9 +271,9 @@
     {% endif %}
 
     {% if post.reactions | length < 3 %}
-    <div id="totopia" class="icon_btn hidden">
+    <div id="totopia" class="icon_btn hidden" title="Scroll to the top of the page">
     {% else %}
-    <div id="totopia" class="icon_btn">
+    <div id="totopia" class="icon_btn" title="Scroll to the top of the page">
     {% endif %}
         <div>⬆️</div>
         <div class="icon_btn_text">Top</div>

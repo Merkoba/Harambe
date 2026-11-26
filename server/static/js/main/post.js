@@ -1034,7 +1034,7 @@ App.setup_scrollers = () => {
 
   if (r_bottom) {
     DOM.ev(r_bottom, `click`, () => {
-      App.to_bottom()
+      App.to_bottom(true)
     })
   }
 
@@ -1042,7 +1042,7 @@ App.setup_scrollers = () => {
 
   if (r_top) {
     DOM.ev(r_top, `click`, () => {
-      App.to_top()
+      App.to_top(true)
     })
   }
 }
