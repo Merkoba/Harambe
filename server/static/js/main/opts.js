@@ -1252,9 +1252,8 @@ App.setup_video_commands_opts = (show = false, parent = ``) => {
       App.bind_button({
         what: `${name}_opts_reverb`,
         func: () => {
-          App.video_reverb_toggle()
+          App.show_video_reverb_menu()
         },
-        close: false,
         icon: App.icon(`reverb`),
       })
 
@@ -1283,11 +1282,11 @@ App.setup_video_commands_opts = (show = false, parent = ``) => {
       })
 
       App.bind_button({
-        what: `${name}_opts_copy_url`,
+        what: `${name}_opts_more`,
         func: () => {
-          App.show_video_copy_url_menu()
+          App.show_video_more_menu()
         },
-        icon: App.icon(`links`),
+        icon: App.icon(`more`),
       })
     },
   })
@@ -1430,6 +1429,45 @@ App.setup_video_fade_opts = (show = false, parent = ``) => {
   })
 }
 
+App.setup_video_reverb_opts = (show = false, parent = ``) => {
+  let name = `video_reverb`
+
+  App.make_opts({
+    name,
+    show,
+    parent,
+    title: `Reverb`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_low`,
+        func: () => {
+          App.video_reverb_toggle(`low`)
+        },
+        close: false,
+        icon: App.icon(`reverb_low`),
+      })
+
+      App.bind_button({
+        what: `${name}_opts_mid`,
+        func: () => {
+          App.video_reverb_toggle(`mid`)
+        },
+        close: false,
+        icon: App.icon(`reverb_mid`),
+      })
+
+      App.bind_button({
+        what: `${name}_opts_high`,
+        func: () => {
+          App.video_reverb_toggle(`high`)
+        },
+        close: false,
+        icon: App.icon(`reverb_high`),
+      })
+    },
+  })
+}
+
 App.setup_video_bass_opts = (show = false, parent = ``) => {
   let name = `video_bass`
 
@@ -1490,17 +1528,17 @@ App.setup_video_treble_opts = (show = false, parent = ``) => {
   })
 }
 
-App.setup_video_copy_url_opts = (show = false, parent = ``) => {
-  let name = `video_copy_url`
+App.setup_video_more_opts = (show = false, parent = ``) => {
+  let name = `video_more`
 
   App.make_opts({
     name,
     show,
     parent,
-    title: `Copy URL`,
+    title: `More`,
     setup: () => {
       App.bind_button({
-        what: `${name}_opts_normal`,
+        what: `${name}_opts_copy_url`,
         func: () => {
           App.copy_effects_url(false)
         },
@@ -1513,6 +1551,14 @@ App.setup_video_copy_url_opts = (show = false, parent = ``) => {
           App.copy_effects_url(true)
         },
         icon: App.icon(`timestamp`),
+      })
+
+      App.bind_button({
+        what: `${name}_opts_reset_all`,
+        func: () => {
+          App.video_reset_effects()
+        },
+        icon: App.icon(`reset`),
       })
     },
   })
@@ -1559,6 +1605,11 @@ App.show_video_fade_menu = () => {
   App.setup_video_fade_opts(true, `video_commands`)
 }
 
+App.show_video_reverb_menu = () => {
+  App.setup_video_reverb_opts(true, `video_commands`)
+  App.sync_video_reverb_menu()
+}
+
 App.show_video_bass_menu = () => {
   App.setup_video_bass_opts(true, `video_commands`)
   App.sync_video_bass_menu()
@@ -1569,6 +1620,6 @@ App.show_video_treble_menu = () => {
   App.sync_video_treble_menu()
 }
 
-App.show_video_copy_url_menu = () => {
-  App.setup_video_copy_url_opts(true, `video_commands`)
+App.show_video_more_menu = () => {
+  App.setup_video_more_opts(true, `video_commands`)
 }

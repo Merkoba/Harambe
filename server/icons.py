@@ -152,6 +152,15 @@ def fill_icons(config: Config) -> None:
     # Icon for reverb
     config.icons["reverb"] = "🌊"
 
+    # Icon for low reverb
+    config.icons["reverb_low"] = "💧"
+
+    # Icon for mid reverb
+    config.icons["reverb_mid"] = "🌊"
+
+    # Icon for high reverb
+    config.icons["reverb_high"] = "🌀"
+
     # Icon for bass
     config.icons["bass"] = "🎸"
 
@@ -196,6 +205,9 @@ def fill_icons(config: Config) -> None:
 
     # Icon for timestamp
     config.icons["timestamp"] = "⏱️"
+
+    # Icon for more
+    config.icons["more"] = "🪆"
 
 
 def fill_media_icons(config: Config) -> None:

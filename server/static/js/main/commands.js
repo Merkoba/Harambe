@@ -7,7 +7,7 @@ App.fade_saved_volume = null
 App.audio_context = null
 App.limiter_node = null
 App.reverb_node = null
-App.reverb_enabled = false
+App.reverb_level = ``
 App.bass_node = null
 App.treble_node = null
 App.bass_boost_enabled = false
@@ -27,7 +27,33 @@ App.playback_titles = {
 App.jump_popup_delay = 5000
 App.rotate_popup_delay = 5000
 App.copy_url_popup_delay = 3000
-App.REVERB_DEFAULT_MIX = 0.55 // default wet mix when enabling reverb
+
+// Preset parameters for each reverb level.
+App.REVERB_LEVELS = {
+  low: {
+    mix: 0.2,
+    seconds: 1.6,
+    decay: 4.5,
+    pre_delay: 0.015,
+    lowpass: 8500,
+  },
+  mid: {
+    mix: 0.55,
+    seconds: 3.0,
+    decay: 3.5,
+    pre_delay: 0.03,
+    lowpass: 7000,
+  },
+  high: {
+    mix: 0.8,
+    seconds: 4.8,
+    decay: 2.4,
+    pre_delay: 0.045,
+    lowpass: 5500,
+  },
+}
+
+App.LIVE_EFFECT_PARAMS = [`speed`, `pitch`, `reverb`, `bass`, `treble`]
 App.EFFECT_PARAMS = [`speed`, `pitch`, `reverb`, `bass`, `treble`, `t`]
 App.pending_video_time = null
 
@@ -277,7 +303,7 @@ App.video_speed_reset = () => {
   }
 }
 
-App.set_video_playback = (value, mode) => {
+App.set_video_playback = (value, mode, sync_url = true) => {
   let video = App.get_video()
 
   if (video) {
@@ -298,6 +324,10 @@ App.set_video_playback = (value, mode) => {
     else if (mode === `pitch`) {
       App.button_highlight(`video_commands_opts_speed`, false)
       App.button_highlight(`video_commands_opts_pitch`, true)
+    }
+
+    if (sync_url) {
+      App.sync_effects_url()
     }
   }
 }
@@ -514,7 +544,6 @@ App.create_reverb_node = () => {
     comp.attack.value = 0.008
     comp.release.value = 0.25
     convolver.normalize = true
-    App.create_impulse_response(convolver)
     dry_gain.gain.value = 1.0
     wet_gain.gain.value = 0.0
     output_gain.gain.value = 1.0
@@ -528,6 +557,8 @@ App.create_reverb_node = () => {
       wet: wet_gain,
       comp,
       output: output_gain,
+      buffers: {},
+      current_level: ``,
       last_mix: 0,
       is_active: false,
       wet_connected: false,
@@ -591,11 +622,12 @@ App.create_reverb_node = () => {
   }
 }
 
-App.create_impulse_response = (convolver) => {
+// Generates a stereo impulse response buffer for the given reverb preset.
+App.create_impulse_response = (preset = App.REVERB_LEVELS.mid) => {
   try {
     let ac = App.audio_context
     let sample_rate = ac.sampleRate
-    let seconds = 3.0
+    let seconds = preset.seconds
     let length = Math.floor(sample_rate * seconds)
     let impulse = ac.createBuffer(2, length, sample_rate)
     let early_times = [0.007, 0.013, 0.021, 0.033]
@@ -623,7 +655,7 @@ App.create_impulse_response = (convolver) => {
         }
       }
 
-      let decay = 3.5
+      let decay = preset.decay
 
       for (let i = 0; i < length; i++) {
         let t = i / length
@@ -639,11 +671,32 @@ App.create_impulse_response = (convolver) => {
       }
     }
 
-    convolver.buffer = impulse
+    return impulse
   }
   catch (e) {
     App.print_error(`Could not create impulse response:`, e)
+    return null
   }
+}
+
+// Returns true when the given string is a supported reverb preset key.
+App.is_reverb_level = (level) => {
+  return Object.prototype.hasOwnProperty.call(App.REVERB_LEVELS, level)
+}
+
+// Returns a cached impulse response buffer for the given reverb level.
+App.get_reverb_buffer = (level) => {
+  if (!App.reverb_node || !App.is_reverb_level(level)) {
+    return null
+  }
+
+  let buffers = App.reverb_node.buffers
+
+  if (!buffers[level]) {
+    buffers[level] = App.create_impulse_response(App.REVERB_LEVELS[level])
+  }
+
+  return buffers[level]
 }
 
 App.create_bass_node = () => {
@@ -808,7 +861,42 @@ App.set_reverb_mix = (mix) => {
   node.last_mix = clamped
 }
 
-App.video_reverb_on = () => {
+// Configures the reverb convolver, filter, pre-delay, and mix for the given level.
+App.apply_reverb_level = (level) => {
+  if (!App.reverb_node || !App.audio_context) {
+    return
+  }
+
+  if (!App.is_reverb_level(level)) {
+    App.set_reverb_mix(0.0)
+    return
+  }
+
+  let preset = App.REVERB_LEVELS[level]
+  let node = App.reverb_node
+
+  if (node.current_level !== level) {
+    let buffer = App.get_reverb_buffer(level)
+
+    if (!buffer) {
+      return
+    }
+
+    let now = App.audio_context.currentTime
+    node.convolver.buffer = buffer
+    App.ramp_audio_param(node.pre_delay.delayTime, preset.pre_delay, now, 0.03)
+    App.ramp_audio_param(node.lowpass.frequency, preset.lowpass, now, 0.03)
+    node.current_level = level
+  }
+
+  App.set_reverb_mix(preset.mix)
+}
+
+App.video_reverb_on = (level = `mid`) => {
+  if (!App.is_reverb_level(level)) {
+    return
+  }
+
   let video = App.get_video()
 
   if (video) {
@@ -817,33 +905,53 @@ App.video_reverb_on = () => {
     }
 
     if (App.reverb_node) {
+      App.reverb_level = level
       App.button_highlight(`video_commands_opts_reverb`)
-      App.reverb_enabled = true
-      App.set_reverb_mix(App.REVERB_DEFAULT_MIX)
+      App.apply_reverb_level(level)
+      App.sync_video_reverb_menu()
+      App.sync_effects_url()
     }
   }
 }
 
 App.video_reverb_off = () => {
+  if (!App.reverb_level) {
+    return
+  }
+
   let video = App.get_video()
 
   if (video) {
+    App.reverb_level = ``
     App.button_highlight(`video_commands_opts_reverb`, false)
-    App.reverb_enabled = false
 
     if (App.reverb_node) {
       App.set_reverb_mix(0.0)
     }
+
+    App.sync_video_reverb_menu()
+    App.sync_effects_url()
   }
 }
 
-App.video_reverb_toggle = () => {
-  if (App.reverb_enabled) {
+App.video_reverb_toggle = (level = `mid`) => {
+  if (!App.is_reverb_level(level)) {
+    return
+  }
+
+  if (App.reverb_level === level) {
     App.video_reverb_off()
   }
   else {
-    App.video_reverb_on()
+    App.video_reverb_on(level)
   }
+}
+
+// Syncs button highlight states in the reverb submenu with the active level.
+App.sync_video_reverb_menu = () => {
+  App.button_highlight(`video_reverb_opts_low`, App.reverb_level === `low`)
+  App.button_highlight(`video_reverb_opts_mid`, App.reverb_level === `mid`)
+  App.button_highlight(`video_reverb_opts_high`, App.reverb_level === `high`)
 }
 
 App.video_bass_boost_toggle = () => {
@@ -868,6 +976,7 @@ App.video_bass_boost_on = () => {
       App.bass_boost_enabled = true
       App.set_bass_gain(6)
       App.sync_video_bass_menu()
+      App.sync_effects_url()
     }
   }
 }
@@ -888,6 +997,7 @@ App.video_bass_boost_off = () => {
     }
 
     App.sync_video_bass_menu()
+    App.sync_effects_url()
   }
 }
 
@@ -913,6 +1023,7 @@ App.video_bass_cut_on = () => {
       App.bass_cut_enabled = true
       App.set_bass_gain(-8)
       App.sync_video_bass_menu()
+      App.sync_effects_url()
     }
   }
 }
@@ -933,6 +1044,7 @@ App.video_bass_cut_off = () => {
     }
 
     App.sync_video_bass_menu()
+    App.sync_effects_url()
   }
 }
 
@@ -963,6 +1075,7 @@ App.video_treble_boost_on = () => {
       App.treble_boost_enabled = true
       App.set_treble_gain(6)
       App.sync_video_treble_menu()
+      App.sync_effects_url()
     }
   }
 }
@@ -983,6 +1096,7 @@ App.video_treble_boost_off = () => {
     }
 
     App.sync_video_treble_menu()
+    App.sync_effects_url()
   }
 }
 
@@ -1008,6 +1122,7 @@ App.video_treble_cut_on = () => {
       App.treble_cut_enabled = true
       App.set_treble_gain(-8)
       App.sync_video_treble_menu()
+      App.sync_effects_url()
     }
   }
 }
@@ -1028,6 +1143,7 @@ App.video_treble_cut_off = () => {
     }
 
     App.sync_video_treble_menu()
+    App.sync_effects_url()
   }
 }
 
@@ -1116,7 +1232,7 @@ App.reset_image_rotation = () => {
 
 // Returns true when any Web Audio effect is currently enabled.
 App.has_audio_effects = () => {
-  return App.reverb_enabled || App.bass_boost_enabled || App.bass_cut_enabled || App.treble_boost_enabled || App.treble_cut_enabled
+  return Boolean(App.reverb_level) || App.bass_boost_enabled || App.bass_cut_enabled || App.treble_boost_enabled || App.treble_cut_enabled
 }
 
 // Applies the current Web Audio effect flags to the initialized audio nodes.
@@ -1145,8 +1261,8 @@ App.sync_audio_effects = () => {
     App.set_treble_gain(0)
   }
 
-  if (App.reverb_enabled) {
-    App.set_reverb_mix(App.REVERB_DEFAULT_MIX)
+  if (App.reverb_level) {
+    App.apply_reverb_level(App.reverb_level)
     App.button_highlight(`video_commands_opts_reverb`)
   }
   else if (App.reverb_node && App.reverb_node.is_active) {
@@ -1159,9 +1275,56 @@ App.sync_audio_effects = () => {
 App.sync_video_commands_menu = () => {
   App.button_highlight(`video_commands_opts_speed`, App.playback_rate_mode === `speed`)
   App.button_highlight(`video_commands_opts_pitch`, App.playback_rate_mode === `pitch`)
-  App.button_highlight(`video_commands_opts_reverb`, App.reverb_enabled)
+  App.button_highlight(`video_commands_opts_reverb`, Boolean(App.reverb_level))
   App.button_highlight(`video_commands_opts_bass`, App.bass_boost_enabled || App.bass_cut_enabled)
   App.button_highlight(`video_commands_opts_treble`, App.treble_boost_enabled || App.treble_cut_enabled)
+}
+
+// Resets all playback and audio effects back to their default state.
+App.video_reset_effects = () => {
+  let video = App.get_video()
+
+  if (video) {
+    App.set_video_preserve_pitch(true)
+    App.set_video_playback(1.0, ``, false)
+  }
+  else {
+    App.playback_rate_mode = ``
+  }
+
+  App.playback_titles.speed = `Speed`
+  App.playback_titles.pitch = `Pitch`
+  App.sync_playback_titles()
+  App.reverb_level = ``
+  App.bass_boost_enabled = false
+  App.bass_cut_enabled = false
+  App.treble_boost_enabled = false
+  App.treble_cut_enabled = false
+  App.sync_audio_effects()
+  App.sync_video_commands_menu()
+  App.sync_video_reverb_menu()
+  App.sync_video_bass_menu()
+  App.sync_video_treble_menu()
+  App.sync_effects_url()
+}
+
+// Parses a reverb query parameter, returning a valid level or empty string.
+App.parse_effect_reverb = (raw) => {
+  if (raw === null) {
+    return ``
+  }
+
+  let reverb_val = raw.trim().toLowerCase()
+
+  if (App.is_reverb_level(reverb_val)) {
+    return reverb_val
+  }
+
+  if ([`1`, `true`, `on`, `medium`].includes(reverb_val)) {
+    return `mid`
+  }
+
+  return ``
 }
 
 // Parses and clamps a speed or pitch query parameter, returning null if invalid or default.
@@ -1240,11 +1403,9 @@ App.apply_pending_video_time = () => {
   }
 }
 
-// Builds the current post URL with query parameters for all active media effects.
-App.get_effects_url = (include_time = false) => {
-  let url = new URL(window.location.href)
-
-  for (let key of App.EFFECT_PARAMS) {
+// Writes active non-default media effect parameters onto a URL object.
+App.write_effect_params = (url) => {
+  for (let key of App.LIVE_EFFECT_PARAMS) {
     url.searchParams.delete(key)
   }
 
@@ -1265,8 +1426,8 @@ App.get_effects_url = (include_time = false) => {
     }
   }
 
-  if (App.reverb_enabled) {
-    url.searchParams.set(`reverb`, `1`)
+  if (App.reverb_level) {
+    url.searchParams.set(`reverb`, App.reverb_level)
   }
 
   if (App.bass_boost_enabled) {
@@ -1282,6 +1443,25 @@ App.get_effects_url = (include_time = false) => {
   else if (App.treble_cut_enabled) {
     url.searchParams.set(`treble`, `cut`)
   }
+}
+
+// Updates the address bar so query parameters always reflect active media effects.
+App.sync_effects_url = () => {
+  let url = new URL(window.location.href)
+  App.write_effect_params(url)
+  let next_url = url.toString()
+
+  if (next_url !== window.location.href) {
+    window.history.replaceState({}, document.title, next_url)
+  }
+}
+
+// Builds the current post URL with query parameters for all active media effects.
+App.get_effects_url = (include_time = false) => {
+  let url = new URL(window.location.href)
+  App.write_effect_params(url)
+  url.searchParams.delete(`t`)
+  let video = App.get_video()
 
   if (include_time && video) {
     let current = App.pending_video_time !== null ? App.pending_video_time : video.currentTime
@@ -1315,7 +1495,7 @@ App.copy_effects_url = (include_time = false) => {
   })
 }
 
-// Reads effect parameters from the URL, cleans them from the address bar, and applies them.
+// Reads effect parameters from the URL, applies them, and keeps valid params in the address bar.
 App.apply_url_effects = () => {
   let url = new URL(window.location.href)
   let has_effect_param = App.EFFECT_PARAMS.some(key => url.searchParams.has(key))
@@ -1330,12 +1510,6 @@ App.apply_url_effects = () => {
   let raw_bass = url.searchParams.get(`bass`)
   let raw_treble = url.searchParams.get(`treble`)
   let raw_time = url.searchParams.get(`t`)
-
-  for (let key of App.EFFECT_PARAMS) {
-    url.searchParams.delete(key)
-  }
-
-  window.history.replaceState({}, document.title, url.toString())
   let video = App.get_video()
 
   if (!video) {
@@ -1347,21 +1521,19 @@ App.apply_url_effects = () => {
 
   if (pitch_rate !== null) {
     App.set_video_preserve_pitch(false)
-    App.set_video_playback(pitch_rate, `pitch`)
+    App.set_video_playback(pitch_rate, `pitch`, false)
     App.update_playback_title(`pitch`)
   }
   else if (speed_rate !== null) {
     App.set_video_preserve_pitch(true)
-    App.set_video_playback(speed_rate, `speed`)
+    App.set_video_playback(speed_rate, `speed`, false)
     App.update_playback_title(`speed`)
   }
 
-  if (raw_reverb !== null) {
-    let reverb_val = raw_reverb.trim().toLowerCase()
+  let reverb_level = App.parse_effect_reverb(raw_reverb)
 
-    if ([`1`, `true`, `on`].includes(reverb_val)) {
-      App.reverb_enabled = true
-    }
+  if (reverb_level) {
+    App.reverb_level = reverb_level
   }
 
   if (raw_bass !== null) {
@@ -1397,12 +1569,29 @@ App.apply_url_effects = () => {
     App.apply_pending_video_time()
   }
 
+  // Keep valid active effect parameters in the address bar and drop invalid or default ones.
+  App.write_effect_params(url)
+
+  if (time_seconds !== null) {
+    url.searchParams.set(`t`, String(time_seconds))
+  }
+  else {
+    url.searchParams.delete(`t`)
+  }
+
+  let next_url = url.toString()
+
+  if (next_url !== window.location.href) {
+    window.history.replaceState({}, document.title, next_url)
+  }
+
   // Web Audio effects are deferred until AudioContext initializes on interaction or playback.
   if (App.audio_context) {
     App.sync_audio_effects()
   }
 
   App.sync_video_commands_menu()
+  App.sync_video_reverb_menu()
   App.sync_video_bass_menu()
   App.sync_video_treble_menu()
 }
