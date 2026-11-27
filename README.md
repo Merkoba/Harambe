@@ -396,7 +396,7 @@ Install `exiftool` on your system (`perl-image-exiftool` on Arch/Fedora, `libima
 
 ## CAPTCHAs
 
-Harambe uses self-hosted math-sum image CAPTCHAs backed by Redis (DB 1) to protect four web forms: **Login** (`/login`), **Registration** (`/register`), **Contact** (`/contact`), and **Web Uploads** (`/`). API/CLI uploads (e.g., via `upload.rb`) are not gated by a CAPTCHA.
+Harambe uses self-hosted math-sum image CAPTCHAs backed by Redis (DB 1) to protect four web forms: **Login** (`/login`), **Registration** (`/register`), **Contact** (`/contact`), and **Web Uploads** (`/`). API/CLI uploads (e.g., via `upload.sh`) are not gated by a CAPTCHA.
 
 ### How They Work
 
