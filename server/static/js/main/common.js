@@ -1963,6 +1963,11 @@ App.show_main_menu = () => {
 }
 
 App.toggle_main_menu = () => {
+  // Blur focused elements (such as the video player) so modal shortcuts work
+  if (document.activeElement && (document.activeElement !== document.body)) {
+    document.activeElement.blur()
+  }
+
   App.msg_menu.toggle()
 }
 

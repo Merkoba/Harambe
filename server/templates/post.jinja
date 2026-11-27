@@ -13,6 +13,10 @@
 <meta property="article:author" content="{{post.uploader}}">
 <meta property="article:published_time" content="{{post.date}}">
 
+{% if post.video_embed or post.audio_embed %}
+<link rel="stylesheet" href="/static/css/perfect_player.css">
+<script src="/static/js/libs/perfect_player.js"></script>
+{% endif %}
 <link rel="stylesheet" href="/static/css/post.css">
 <script src="/static/js/main/post.js"></script>
 <script src="/static/js/main/reactions.js"></script>
@@ -210,7 +214,7 @@
 
         {% if post.video_embed or post.audio_embed %}
         <div class="embed">
-            <video id="video" src="/{{file_path}}/{{post.name}}/{{post.original_full}}" controls playsinline preload="metadata"
+            <video id="video" src="/{{file_path}}/{{post.name}}/{{post.original_full}}" data-perfect-player controls playsinline preload="metadata"
             {% if post.video_embed %}
             poster="/sample/{{post.name}}">
             {% else %}
