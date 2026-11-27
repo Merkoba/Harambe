@@ -178,14 +178,6 @@ App.setup_keyboard = () => {
         }
       }
     }
-    else if (e.key === ` `) {
-      if (App.multimedia_embed() && !App.input_focused()) {
-        if (!App.any_modal_open(`higher`)) {
-          App.toggle_play()
-          e.preventDefault()
-        }
-      }
-    }
   })
 }
 
