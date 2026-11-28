@@ -560,10 +560,4 @@ select {
         flex: 1 1 auto;
         justify-content: center;
     }
-
-    #show_reaction {
-        max-width: 100%;
-        overflow-wrap: anywhere;
-        word-break: break-word;
-    }
 }

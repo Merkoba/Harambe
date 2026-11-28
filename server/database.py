@@ -326,56 +326,6 @@ def fetch_reaction_counts_by_posts(
     return counts
 
 
-def fetch_last_reactions_by_posts(
-    post_ids: list[int],
-    oconn: Connection,
-    known_users: dict[int, User] | None = None,
-) -> dict[int, Reaction]:
-    if not post_ids:
-        return {}
-
-    _, c = oconn.tuple()
-    last_map: dict[int, Reaction] = {}
-
-    for chunk in chunked(post_ids):
-        placeholders = ", ".join("?" for _ in chunk)
-
-        c.execute(
-            f"""
-            select id, post, user, value, date, ip
-            from (
-                select *,
-                       row_number() over (partition by post order by date desc, id desc) as rn
-                from reactions
-                where post in ({placeholders})
-            )
-            where rn = 1
-            """,
-            chunk,
-        )
-
-        for row in c.fetchall():
-            reaction = make_reaction(dict(row))
-            last_map[reaction.post] = reaction
-
-    if not last_map:
-        return last_map
-
-    users_map: dict[int, User] = dict(known_users) if known_users else {}
-
-    missing_user_ids = {
-        r.user for r in last_map.values() if r.user and (r.user not in users_map)
-    }
-
-    if missing_user_ids:
-        users_map.update(fetch_users_by_ids(missing_user_ids, oconn))
-
-    for reaction in last_map.values():
-        reaction.author = users_map.get(reaction.user)
-
-    return last_map
-
-
 def fetch_reactions_by_posts(
     posts: list[Post],
     oconn: Connection,
@@ -541,7 +491,6 @@ def get_posts(
     only_public: bool = False,
     only_listed: bool = False,
     include_reactions: bool = True,
-    include_last_reaction: bool = True,
     include_pending_views: bool = True,
     pending_out: dict[int, int] | None = None,
     oconn: Connection | None = None,
@@ -652,18 +601,8 @@ def get_posts(
                 post_ids = [post.id for post in posts]
                 counts = fetch_reaction_counts_by_posts(post_ids, connection)
 
-                last_reactions = (
-                    fetch_last_reactions_by_posts(
-                        post_ids, connection, known_users=authors
-                    )
-                    if include_last_reaction
-                    else {}
-                )
-
                 for post in posts:
                     post.num_reactions = counts.get(post.id, 0)
-                    last_reaction = last_reactions.get(post.id)
-                    post.reactions = [last_reaction] if last_reaction else []
 
         recorded_pending: dict[int, int] = {}
 
@@ -721,7 +660,6 @@ def hydrate_posts_metadata(
     posts: list[Post],
     *,
     include_counts: bool = True,
-    include_last: bool = True,
     include_pending: bool = True,
 ) -> None:
     if not posts:
@@ -729,28 +667,14 @@ def hydrate_posts_metadata(
 
     post_ids = [post.id for post in posts]
 
-    known_users: dict[int, User] = {
-        post.author.id: post.author for post in posts if post.author
-    }
-
-    if include_counts or include_last:
+    if include_counts:
         connection = get_conn()
 
         try:
-            if include_counts:
-                counts = fetch_reaction_counts_by_posts(post_ids, connection)
+            counts = fetch_reaction_counts_by_posts(post_ids, connection)
 
-                for post in posts:
-                    post.num_reactions = counts.get(post.id, 0)
-
-            if include_last:
-                last_reactions = fetch_last_reactions_by_posts(
-                    post_ids, connection, known_users=known_users
-                )
-
-                for post in posts:
-                    last_reaction = last_reactions.get(post.id)
-                    post.reactions = [last_reaction] if last_reaction else []
+            for post in posts:
+                post.num_reactions = counts.get(post.id, 0)
         finally:
             connection.conn.close()
 
@@ -887,14 +811,8 @@ def get_posts_page(
             post_ids = [post.id for post in posts]
             counts = fetch_reaction_counts_by_posts(post_ids, connection)
 
-            last_reactions = fetch_last_reactions_by_posts(
-                post_ids, connection, known_users=authors
-            )
-
             for post in posts:
                 post.num_reactions = counts.get(post.id, 0)
-                last_reaction = last_reactions.get(post.id)
-                post.reactions = [last_reaction] if last_reaction else []
 
             pending = utils.get_pending_views_many(post_ids)
 
@@ -1878,40 +1796,6 @@ def get_reaction_count(
     finally:
         if not oconn:
             conn.close()
-
-
-def get_last_reaction(post_id: int, oconn: Connection | None = None) -> Reaction | None:
-    connection = get_conn(oconn)
-    conn, c = connection.tuple()
-
-    try:
-        c.execute(
-            "select * from reactions where post = ? order by date desc limit 1",
-            (post_id,),
-        )
-
-        row = c.fetchone()
-        reaction = None
-
-        if row:
-            reaction = make_reaction(dict(row))
-            fill_reaction_author(reaction, oconn=connection)
-
-        return reaction
-    finally:
-        if not oconn:
-            conn.close()
-
-
-def fill_reaction_author(reaction: Reaction, oconn: Connection) -> None:
-    connection = get_conn(oconn)
-    rusers = get_users(user_id=reaction.user, oconn=connection)
-    ruser = rusers[0] if rusers else None
-
-    if ruser:
-        reaction.author = ruser
-    else:
-        reaction.author = None
 
 
 def get_post_count(user_id: int | None = None, oconn: Connection | None = None) -> int:

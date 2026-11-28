@@ -193,8 +193,6 @@ class Post:
     iframe_embed: bool
     markdown_embed: bool
     zip_embed: bool
-    last_reaction: str
-    last_reaction_uploader: str
     file_hash: str
     text: str
     privacy: str
@@ -287,18 +285,6 @@ def make_post(
         description = utils.striplimit(post.description, 280)
 
     value = post.value
-
-    if post.reactions:
-        lrp = post.reactions[-1]
-        last_reaction = lrp.value
-
-        if lrp.author:
-            last_reaction_uploader = lrp.author.name
-        else:
-            last_reaction_uploader = ""
-    else:
-        last_reaction = ""
-        last_reaction_uploader = ""
 
     if all_data:
         reactions = [react_procs.make_reaction(r, now) for r in post.reactions]
@@ -425,8 +411,6 @@ def make_post(
         iframe_embed,
         markdown_embed,
         zip_embed,
-        last_reaction,
-        last_reaction_uploader,
         file_hash,
         text,
         privacy,
@@ -463,7 +447,6 @@ def get_postlist(
     only_listed: bool = False,
     include_ip: bool = False,
     include_reactions: bool = True,
-    include_last_reaction: bool = True,
     include_pending_views: bool = True,
 ) -> list[Post]:
     now = utils.now()
@@ -474,7 +457,6 @@ def get_postlist(
         only_public=only_public,
         only_listed=only_listed,
         include_reactions=include_reactions,
-        include_last_reaction=include_last_reaction,
         include_pending_views=include_pending_views,
     )
 
@@ -538,8 +520,8 @@ def get_posts(
         return page_posts, total_str, has_next_page
 
     # Fallback path for search queries, random order, or Python-computed sorts.
-    # Avoid fetching last_reactions (and reaction counts / pending views unless sorted on)
-    # for the entire table; hydrate them only for the final page slice.
+    # Avoid fetching reaction counts and pending views for the entire table unless
+    # sorted on; hydrate them only for the final page slice.
     need_counts_all = (not random) and (sort_key == "num_reactions")
     need_pending_all = (not random) and (sort_key == "views")
     now = utils.now()
@@ -548,7 +530,6 @@ def get_posts(
         user_id=user_id,
         only_listed=only_listed,
         include_reactions=need_counts_all,
-        include_last_reaction=False,
         include_pending_views=need_pending_all,
     )
 
@@ -620,7 +601,6 @@ def get_posts(
         database.hydrate_posts_metadata(
             page_db_posts,
             include_counts=not need_counts_all,
-            include_last=True,
             include_pending=not need_pending_all,
         )
 

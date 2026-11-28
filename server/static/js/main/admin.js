@@ -143,11 +143,6 @@ App.init = () => {
     el.innerHTML = App.text_html(v, false)
   }
 
-  for (let el of DOM.els(`.last_reaction`)) {
-    let v = el.innerText
-    el.innerHTML = App.text_html(v, false)
-  }
-
   App.setup_sample()
 }
 
@@ -1538,9 +1533,6 @@ App.doc_click = (e, mode) => {
   else if (e.target.closest(`.sample`)) {
     App.show_sample(item)
   }
-  else if (e.target.closest(`.reactions`)) {
-    App.show_reaction(item)
-  }
   else if (e.target.closest(`.inbox_open`)) {
     App.show_inbox_message(item)
   }
@@ -1603,24 +1595,6 @@ App.do_random_page = (media_type, new_tab = false) => {
 
 App.page_picker = () => {
   App.setup_page_opts(true)
-}
-
-App.show_reaction = (item) => {
-  let value = item.dataset.last_reaction
-
-  if (!value) {
-    return
-  }
-
-  let t = DOM.el(`#template_show_reaction`)
-
-  if (!App.show_reaction_msg) {
-    App.show_reaction_msg = Msg.factory()
-  }
-
-  App.show_reaction_msg.set(t.innerHTML)
-  DOM.el(`#show_reaction`).textContent = value
-  App.show_reaction_msg.show()
 }
 
 App.delete_messages = () => {
