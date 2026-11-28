@@ -699,7 +699,7 @@ App.setup_next_buttons = () => {
   }
 }
 
-App.setup_random_opts = (show = false, parent = ``, name = `explore`, title = ``) => {
+App.setup_random_opts = (show = false, parent = ``, name = `explore`, title = ``, title_tooltip = ``) => {
   function make(type) {
     let cls = ``
 
@@ -737,6 +737,7 @@ App.setup_random_opts = (show = false, parent = ``, name = `explore`, title = ``
     show,
     parent,
     title: menu_title,
+    title_tooltip,
     setup: () => {
       make(`any`)
 

@@ -1665,17 +1665,28 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id, fo
   }
 }
 
-App.show_explore = (what = `menu`, back_button = false, user_id = 0, parent = `menu`) => {
+App.show_explore = (what = `menu`, back_button = false, user_id = 0, parent = `menu`, user_name = ``) => {
   App.random_mode = what
   App.explore_user_id = user_id || 0
-  let title = App.explore_user_id ? `Personal Explore` : `Explore`
-  App.setup_random_opts(false, parent, `explore`, title)
+  let title = `Explore`
+  let title_tooltip = ``
+
+  if (App.explore_user_id) {
+    let [short_name, full_name] = App.format_user_menu_name(user_name || App.user_name)
+    title = `Explore: ${short_name}`
+
+    if (short_name !== full_name) {
+      title_tooltip = `Explore: ${full_name}`
+    }
+  }
+
+  App.setup_random_opts(false, parent, `explore`, title, title_tooltip)
 
   if (App.msg_explore) {
     App.msg_explore.hb_parent = parent
   }
 
-  App.msg_show(`explore`, back_button, title)
+  App.msg_show(`explore`, back_button, title, title_tooltip)
 
   if (App.is_mobile()) {
     if ((App.overview_user_id !== undefined) && (App.overview_user_id !== App.explore_user_id)) {
