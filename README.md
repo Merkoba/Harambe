@@ -335,7 +335,7 @@ Users with the `reacter` permission can add icon/emoji or text reactions to post
 
 ### Media Commands
 Posts with embedded media include a `Cmd` button at the top:
-- **Video & Audio**: Jump (random timestamp), Rewind, Speed, Pitch, Reverb (low/mid/high), Bass boost/cut, Treble boost/cut, Fade in/out, and More (Copy URL, Current Time, Reset All).
+- **Video & Audio**: Jump (random timestamp), Rewind, Speed, Pitch, Reverb (low/mid/high), Bass boost/cut, Treble boost/cut, Fade in/out, and More (Copy URL, Current Time, Download rendered audio, Reset All).
 - **Images**: Rotate clockwise and counterclockwise.
 
 ---

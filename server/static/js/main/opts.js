@@ -1564,6 +1564,14 @@ App.setup_video_more_opts = (show = false, parent = ``) => {
       })
 
       App.bind_button({
+        what: `${name}_opts_download`,
+        func: () => {
+          App.download_effects_audio()
+        },
+        icon: App.icon(`download`),
+      })
+
+      App.bind_button({
         what: `${name}_opts_reset_all`,
         func: () => {
           App.video_reset_effects()

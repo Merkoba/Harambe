@@ -56,6 +56,11 @@ App.REVERB_LEVELS = {
 App.LIVE_EFFECT_PARAMS = [`speed`, `pitch`, `reverb`, `bass`, `treble`]
 App.EFFECT_PARAMS = [`speed`, `pitch`, `reverb`, `bass`, `treble`, `t`]
 App.pending_video_time = null
+App.audio_downloading = false
+App.BASS_BOOST_DB = 6
+App.BASS_CUT_DB = -8
+App.TREBLE_BOOST_DB = 6
+App.TREBLE_CUT_DB = -8
 
 App.toggle_commands = () => {
   if (App.multimedia_embed()) {
@@ -389,18 +394,23 @@ App.video_fade_out_fast = (callback) => {
   App.video_fade_out(callback, App.fade_delay_fast, false)
 }
 
-App.create_limiter_node = () => {
-  if (!App.audio_context) {
-    return
-  }
-
-  let comp = App.audio_context.createDynamicsCompressor()
+// Creates the output limiter compressor node for the given audio context.
+App.create_limiter_for_context = (ac) => {
+  let comp = ac.createDynamicsCompressor()
   comp.threshold.value = -1.5
   comp.knee.value = 6
   comp.ratio.value = 12
   comp.attack.value = 0.003
   comp.release.value = 0.1
-  App.limiter_node = comp
+  return comp
+}
+
+App.create_limiter_node = () => {
+  if (!App.audio_context) {
+    return
+  }
+
+  App.limiter_node = App.create_limiter_for_context(App.audio_context)
 }
 
 App.init_audio_context = () => {
@@ -622,10 +632,13 @@ App.create_reverb_node = () => {
   }
 }
 
-// Generates a stereo impulse response buffer for the given reverb preset.
-App.create_impulse_response = (preset = App.REVERB_LEVELS.mid) => {
+// Generates a stereo impulse response buffer for the given reverb preset and audio context.
+App.create_impulse_response = (preset = App.REVERB_LEVELS.mid, ac = App.audio_context) => {
   try {
-    let ac = App.audio_context
+    if (!ac) {
+      return null
+    }
+
     let sample_rate = ac.sampleRate
     let seconds = preset.seconds
     let length = Math.floor(sample_rate * seconds)
@@ -824,6 +837,19 @@ App.ramp_audio_param = (param, value, now, ramp_time) => {
   }
 }
 
+// Computes equal-power dry and wet gain levels for a normalized reverb mix value.
+App.get_reverb_mix_gains = (mix) => {
+  let clamped = Math.max(0, Math.min(1, mix))
+
+  if (clamped === 0) {
+    return [1.0, 0.0]
+  }
+
+  let percept = Math.pow(clamped, 0.6)
+  let t = percept * Math.PI / 2
+  return [Math.cos(t), Math.sin(t)]
+}
+
 App.set_reverb_mix = (mix) => {
   if (!App.reverb_node || !App.audio_context) {
     return
@@ -850,10 +876,7 @@ App.set_reverb_mix = (mix) => {
     node.connect_wet()
 
     // Equal-power wet/dry crossfade (convolver.normalize = true already normalizes IR energy)
-    let percept = Math.pow(clamped, 0.6)
-    let t = percept * Math.PI / 2
-    let dry_level = Math.cos(t)
-    let wet_level = Math.sin(t)
+    let [dry_level, wet_level] = App.get_reverb_mix_gains(clamped)
     App.ramp_audio_param(node.dry.gain, dry_level, now, ramp_time)
     App.ramp_audio_param(node.wet.gain, wet_level, now, ramp_time)
   }
@@ -1594,4 +1617,571 @@ App.apply_url_effects = () => {
   App.sync_video_reverb_menu()
   App.sync_video_bass_menu()
   App.sync_video_treble_menu()
+}
+
+// Yields back to the browser event loop so status UI updates can paint.
+App.yield_frame = () => {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0)
+  })
+}
+
+// Updates the active flash modal text when one is currently displayed.
+App.update_flash = (text) => {
+  if (App.msg_flash) {
+    App.msg_flash.set(text)
+  }
+}
+
+// Captures a snapshot of all currently active media audio effects.
+App.get_active_audio_effects = () => {
+  let video = App.get_video()
+  let rate = 1.0
+  let rate_mode = ``
+
+  if (video && App.playback_rate_mode) {
+    let current = Math.round(video.playbackRate * 100) / 100
+
+    if (Number.isFinite(current) && (Math.abs(current - 1.0) >= 0.001)) {
+      rate = current
+      rate_mode = App.playback_rate_mode
+    }
+  }
+
+  let bass_db = 0
+
+  if (App.bass_boost_enabled) {
+    bass_db = App.BASS_BOOST_DB
+  }
+  else if (App.bass_cut_enabled) {
+    bass_db = App.BASS_CUT_DB
+  }
+
+  let treble_db = 0
+
+  if (App.treble_boost_enabled) {
+    treble_db = App.TREBLE_BOOST_DB
+  }
+  else if (App.treble_cut_enabled) {
+    treble_db = App.TREBLE_CUT_DB
+  }
+
+  return {
+    rate,
+    rate_mode,
+    reverb: App.is_reverb_level(App.reverb_level) ? App.reverb_level : ``,
+    bass_db,
+    treble_db,
+  }
+}
+
+// Builds a sanitized .wav download filename reflecting the post name and active effects.
+App.get_effects_download_filename = (effects) => {
+  let raw_base = (App.post && (App.post.original || App.post.name)) || `audio`
+  let cleaned = ``
+
+  for (let ch of raw_base) {
+    let code = ch.charCodeAt(0)
+
+    if ((code < 32) || `<>:"/\\|?*`.includes(ch)) {
+      cleaned += `_`
+    }
+    else {
+      cleaned += ch
+    }
+  }
+
+  let base = cleaned.trim()
+
+  if (!base) {
+    base = `audio`
+  }
+
+  let tags = []
+
+  if (effects.rate_mode === `speed`) {
+    tags.push(`speed-${App.format_playback_rate(effects.rate)}x`)
+  }
+  else if (effects.rate_mode === `pitch`) {
+    tags.push(`pitch-${App.format_playback_rate(effects.rate)}x`)
+  }
+
+  if (effects.reverb) {
+    tags.push(`reverb-${effects.reverb}`)
+  }
+
+  if (effects.bass_db > 0) {
+    tags.push(`bass-boost`)
+  }
+  else if (effects.bass_db < 0) {
+    tags.push(`bass-cut`)
+  }
+
+  if (effects.treble_db > 0) {
+    tags.push(`treble-boost`)
+  }
+  else if (effects.treble_db < 0) {
+    tags.push(`treble-cut`)
+  }
+
+  if (tags.length > 0) {
+    return `${base}_${tags.join(`_`)}.wav`
+  }
+
+  return `${base}.wav`
+}
+
+// Decodes an encoded audio or video ArrayBuffer into an AudioBuffer.
+App.decode_audio_buffer = (ctx, array_buffer) => {
+  return new Promise((resolve, reject) => {
+    try {
+      let result = ctx.decodeAudioData(array_buffer, resolve, reject)
+
+      if (result && (typeof result.then === `function`)) {
+        result.then(resolve, reject)
+      }
+    }
+    catch (err) {
+      reject(err)
+    }
+  })
+}
+
+// Starts rendering an OfflineAudioContext, supporting both Promise and callback APIs.
+App.render_offline_context = (offline_ctx) => {
+  return new Promise((resolve, reject) => {
+    offline_ctx.oncomplete = (e) => {
+      resolve(e.renderedBuffer)
+    }
+
+    try {
+      let result = offline_ctx.startRendering()
+
+      if (result && (typeof result.then === `function`)) {
+        result.then(resolve, reject)
+      }
+    }
+    catch (err) {
+      reject(err)
+    }
+  })
+}
+
+// Time-stretches an AudioBuffer without changing pitch using WSOLA overlap-add.
+App.time_stretch_audio_buffer = async (ctx, audio_buffer, rate) => {
+  let input_len = audio_buffer.length
+
+  if (!rate || (Math.abs(rate - 1.0) < 0.001) || (input_len === 0)) {
+    return audio_buffer
+  }
+
+  let num_channels = audio_buffer.numberOfChannels
+  let sample_rate = audio_buffer.sampleRate
+  let output_len = Math.max(1, Math.round(input_len / rate))
+  let window_size = Math.max(256, 2 * Math.round(sample_rate * 0.02))
+  let half_win = window_size / 2
+  let input_channels = []
+
+  for (let ch = 0; ch < num_channels; ch++) {
+    input_channels.push(audio_buffer.getChannelData(ch))
+  }
+
+  // Very short buffers cannot form a full WSOLA window; fall back to linear sampling.
+  if (input_len <= window_size) {
+    let short_buf = ctx.createBuffer(num_channels, output_len, sample_rate)
+
+    for (let ch = 0; ch < num_channels; ch++) {
+      let src = input_channels[ch]
+      let dst = short_buf.getChannelData(ch)
+
+      for (let i = 0; i < output_len; i++) {
+        let pos = i * rate
+        let idx = Math.floor(pos)
+        let frac = pos - idx
+        let s0 = idx < input_len ? src[idx] : 0
+        let s1 = (idx + 1) < input_len ? src[idx + 1] : s0
+        dst[i] = s0 + (s1 - s0) * frac
+      }
+    }
+
+    return short_buf
+  }
+
+  // Mix down to mono for cross-correlation so all channels stay phase-locked.
+  let mono = new Float32Array(input_len)
+
+  if (num_channels === 1) {
+    mono.set(input_channels[0])
+  }
+  else {
+    let inv_ch = 1 / num_channels
+
+    for (let i = 0; i < input_len; i++) {
+      let sum = 0
+
+      for (let ch = 0; ch < num_channels; ch++) {
+        sum += input_channels[ch][i]
+      }
+
+      mono[i] = sum * inv_ch
+    }
+  }
+
+  // Periodic Hann window guarantees exact constant-overlap-add at 50% hop.
+  let hann = new Float32Array(window_size)
+
+  for (let i = 0; i < window_size; i++) {
+    hann[i] = 0.5 * (1 - Math.cos(2 * Math.PI * i / window_size))
+  }
+
+  let out_channels = []
+
+  for (let ch = 0; ch < num_channels; ch++) {
+    let out_ch = new Float32Array(output_len)
+    let in_ch = input_channels[ch]
+
+    for (let i = 0; (i < half_win) && (i < output_len); i++) {
+      out_ch[i] = in_ch[i]
+    }
+
+    for (let i = half_win; (i < window_size) && (i < output_len); i++) {
+      out_ch[i] = in_ch[i] * hann[i]
+    }
+
+    out_channels.push(out_ch)
+  }
+
+  let search_radius = Math.max(64, Math.round(sample_rate * 0.015))
+  let corr_step = Math.max(1, Math.floor(sample_rate / 6000))
+  let fine_corr_step = Math.max(1, Math.floor(corr_step / 2))
+  let coarse_lag_step = Math.max(1, Math.floor(sample_rate / 6000))
+  let max_start = input_len - window_size
+  let prev_in_pos = 0
+  let frame_count = 0
+
+  function score_candidate(cand, ref_start, step) {
+    let dot = 0
+    let energy = 0
+
+    for (let i = 0; i < half_win; i += step) {
+      let a = mono[ref_start + i]
+      let b = mono[cand + i]
+      dot += a * b
+      energy += b * b
+    }
+
+    if (energy <= 1e-12) {
+      return -Infinity
+    }
+
+    return dot / Math.sqrt(energy)
+  }
+
+  for (let out_pos = half_win; out_pos < output_len; out_pos += half_win) {
+    let target_in = Math.round(out_pos * rate)
+    let clamped_target = Math.max(0, Math.min(max_start, target_in))
+    let ref_start = Math.max(0, Math.min(input_len - half_win, prev_in_pos + half_win))
+    let best_in = clamped_target
+    let ref_energy = 0
+
+    for (let i = 0; i < half_win; i += corr_step) {
+      let sample = mono[ref_start + i]
+      ref_energy += sample * sample
+    }
+
+    if (ref_energy > 1e-12) {
+      let min_in = Math.max(0, clamped_target - search_radius)
+      let max_in = Math.min(max_start, clamped_target + search_radius)
+      let coarse_best = clamped_target
+      let coarse_score = -Infinity
+
+      for (let cand = min_in; cand <= max_in; cand += coarse_lag_step) {
+        let score = score_candidate(cand, ref_start, corr_step)
+
+        if (score > coarse_score) {
+          coarse_score = score
+          coarse_best = cand
+        }
+      }
+
+      let fine_min = Math.max(min_in, coarse_best - coarse_lag_step)
+      let fine_max = Math.min(max_in, coarse_best + coarse_lag_step)
+      let fine_score = -Infinity
+
+      for (let cand = fine_min; cand <= fine_max; cand++) {
+        let score = score_candidate(cand, ref_start, fine_corr_step)
+
+        if (score > fine_score) {
+          fine_score = score
+          best_in = cand
+        }
+      }
+    }
+
+    let limit = Math.min(window_size, output_len - out_pos, input_len - best_in)
+
+    for (let ch = 0; ch < num_channels; ch++) {
+      let in_ch = input_channels[ch]
+      let out_ch = out_channels[ch]
+
+      for (let i = 0; i < limit; i++) {
+        out_ch[out_pos + i] += in_ch[best_in + i] * hann[i]
+      }
+    }
+
+    prev_in_pos = best_in
+    frame_count += 1
+
+    if ((frame_count % 1000) === 0) {
+      await App.yield_frame()
+    }
+  }
+
+  let output_buffer = ctx.createBuffer(num_channels, output_len, sample_rate)
+
+  for (let ch = 0; ch < num_channels; ch++) {
+    output_buffer.getChannelData(ch).set(out_channels[ch])
+  }
+
+  return output_buffer
+}
+
+// Wires the live EQ, reverb, and limiter effect graph inside an OfflineAudioContext.
+App.build_offline_effects_chain = (offline_ctx, source, effects) => {
+  let bass_filter = offline_ctx.createBiquadFilter()
+  bass_filter.type = `lowshelf`
+  bass_filter.frequency.value = 320
+  bass_filter.gain.value = effects.bass_db
+  let treble_filter = offline_ctx.createBiquadFilter()
+  treble_filter.type = `highshelf`
+  treble_filter.frequency.value = 3200
+  treble_filter.gain.value = effects.treble_db
+  let limiter = App.create_limiter_for_context(offline_ctx)
+  source.connect(bass_filter)
+  bass_filter.connect(treble_filter)
+
+  if (effects.reverb) {
+    let preset = App.REVERB_LEVELS[effects.reverb]
+    let impulse = App.create_impulse_response(preset, offline_ctx)
+
+    if (!impulse) {
+      throw new Error(`Could not generate reverb impulse response`)
+    }
+
+    let reverb_input = offline_ctx.createGain()
+    let dry_gain = offline_ctx.createGain()
+    let wet_gain = offline_ctx.createGain()
+    let reverb_output = offline_ctx.createGain()
+    let pre_delay = offline_ctx.createDelay(1.0)
+    pre_delay.delayTime.value = preset.pre_delay
+    let convolver = offline_ctx.createConvolver()
+    convolver.normalize = true
+    convolver.buffer = impulse
+    let lowpass = offline_ctx.createBiquadFilter()
+    lowpass.type = `lowpass`
+    lowpass.frequency.value = preset.lowpass
+    lowpass.Q.value = 0.7
+    let wet_comp = offline_ctx.createDynamicsCompressor()
+    wet_comp.threshold.value = -18
+    wet_comp.knee.value = 20
+    wet_comp.ratio.value = 2
+    wet_comp.attack.value = 0.008
+    wet_comp.release.value = 0.25
+    let [dry_level, wet_level] = App.get_reverb_mix_gains(preset.mix)
+    dry_gain.gain.value = dry_level
+    wet_gain.gain.value = wet_level
+    treble_filter.connect(reverb_input)
+    reverb_input.connect(dry_gain)
+    dry_gain.connect(reverb_output)
+    reverb_input.connect(pre_delay)
+    pre_delay.connect(convolver)
+    convolver.connect(lowpass)
+    lowpass.connect(wet_gain)
+    wet_gain.connect(wet_comp)
+    wet_comp.connect(reverb_output)
+    reverb_output.connect(limiter)
+  }
+  else {
+    treble_filter.connect(limiter)
+  }
+
+  limiter.connect(offline_ctx.destination)
+}
+
+// Renders a decoded AudioBuffer with all active effects using OfflineAudioContext.
+App.render_audio_with_effects = async (decoded_buffer, effects, OfflineCtx, decode_ctx) => {
+  let source_buffer = decoded_buffer
+  let playback_rate = 1.0
+
+  if (effects.rate_mode === `speed`) {
+    App.update_flash(`Adjusting speed...`)
+    await App.yield_frame()
+    source_buffer = await App.time_stretch_audio_buffer(decode_ctx, decoded_buffer, effects.rate)
+  }
+  else if (effects.rate_mode === `pitch`) {
+    playback_rate = effects.rate
+  }
+
+  let sample_rate = source_buffer.sampleRate
+  let num_channels = effects.reverb ? Math.max(2, source_buffer.numberOfChannels) : source_buffer.numberOfChannels
+  let play_duration = source_buffer.duration / playback_rate
+  let tail_seconds = 0
+
+  if (effects.reverb) {
+    let preset = App.REVERB_LEVELS[effects.reverb]
+    tail_seconds = preset.seconds + preset.pre_delay
+  }
+
+  let total_frames = Math.max(1, Math.ceil((play_duration + tail_seconds) * sample_rate))
+  let offline_ctx = new OfflineCtx(num_channels, total_frames, sample_rate)
+  let source = offline_ctx.createBufferSource()
+  source.buffer = source_buffer
+  source.playbackRate.value = playback_rate
+  App.build_offline_effects_chain(offline_ctx, source, effects)
+  source.start(0)
+  App.update_flash(`Rendering audio...`)
+  await App.yield_frame()
+  return await App.render_offline_context(offline_ctx)
+}
+
+// Encodes an AudioBuffer as an uncompressed 16-bit PCM WAV Blob.
+App.encode_audio_buffer_to_wav = (audio_buffer) => {
+  let num_channels = audio_buffer.numberOfChannels
+  let sample_rate = audio_buffer.sampleRate
+  let num_frames = audio_buffer.length
+  let bytes_per_sample = 2
+  let block_align = num_channels * bytes_per_sample
+  let data_size = num_frames * block_align
+  let buffer = new ArrayBuffer(44 + data_size)
+  let view = new DataView(buffer)
+
+  function write_string(offset, text) {
+    for (let i = 0; i < text.length; i++) {
+      view.setUint8(offset + i, text.charCodeAt(i))
+    }
+  }
+
+  write_string(0, `RIFF`)
+  view.setUint32(4, 36 + data_size, true)
+  write_string(8, `WAVE`)
+  write_string(12, `fmt `)
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true)
+  view.setUint16(22, num_channels, true)
+  view.setUint32(24, sample_rate, true)
+  view.setUint32(28, sample_rate * block_align, true)
+  view.setUint16(32, block_align, true)
+  view.setUint16(34, 16, true)
+  write_string(36, `data`)
+  view.setUint32(40, data_size, true)
+  let channels = []
+
+  for (let ch = 0; ch < num_channels; ch++) {
+    channels.push(audio_buffer.getChannelData(ch))
+  }
+
+  let offset = 44
+
+  for (let i = 0; i < num_frames; i++) {
+    for (let ch = 0; ch < num_channels; ch++) {
+      let sample = Math.max(-1, Math.min(1, channels[ch][i]))
+      let int_sample = sample < 0 ? Math.round(sample * 0x8000) : Math.round(sample * 0x7FFF)
+      view.setInt16(offset, int_sample, true)
+      offset += 2
+    }
+  }
+
+  return new Blob([buffer], {type: `audio/wav`})
+}
+
+// Triggers a browser download for a Blob under the given filename.
+App.trigger_blob_download = (blob, filename) => {
+  let blob_url = URL.createObjectURL(blob)
+  let link = document.createElement(`a`)
+  link.href = blob_url
+  link.download = filename
+  link.style.display = `none`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+
+  setTimeout(() => {
+    URL.revokeObjectURL(blob_url)
+  }, 10000)
+}
+
+// Fetches the post's audio/video file, renders its audio track with active effects, and downloads a WAV copy.
+App.download_effects_audio = async () => {
+  if (App.audio_downloading) {
+    return
+  }
+
+  let OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext
+
+  if (!OfflineCtx) {
+    App.popmsg(`Offline audio rendering is not supported in this browser`)
+    return
+  }
+
+  let video = App.get_video()
+  let file_btn = DOM.el(`#file_button`)
+  let url = (file_btn && file_btn.dataset.href) || (video && (video.currentSrc || video.getAttribute(`src`)))
+
+  if (!url) {
+    App.popmsg(`Could not find media file to download`)
+    return
+  }
+
+  let effects = App.get_active_audio_effects()
+  let filename = App.get_effects_download_filename(effects)
+  let error_msg = ``
+  App.audio_downloading = true
+  App.flash(`Loading audio...`)
+
+  try {
+    let response = await fetch(url)
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch media file (${response.status})`)
+    }
+
+    let array_buffer = await response.arrayBuffer()
+    App.update_flash(`Decoding audio...`)
+    await App.yield_frame()
+    let sample_rate = (App.audio_context && App.audio_context.sampleRate) || 44100
+    let decode_ctx = new OfflineCtx(1, 1, sample_rate)
+    let decoded_buffer
+
+    try {
+      decoded_buffer = await App.decode_audio_buffer(decode_ctx, array_buffer)
+    }
+    catch (decode_err) {
+      App.print_error(`Could not decode audio track: ${decode_err}`)
+      error_msg = `Could not decode an audio track from this file`
+      return
+    }
+
+    if (!decoded_buffer || (decoded_buffer.length === 0) || (decoded_buffer.numberOfChannels === 0)) {
+      error_msg = `This file does not contain an audio track`
+      return
+    }
+
+    let rendered_buffer = await App.render_audio_with_effects(decoded_buffer, effects, OfflineCtx, decode_ctx)
+    App.update_flash(`Encoding WAV...`)
+    await App.yield_frame()
+    let wav_blob = App.encode_audio_buffer_to_wav(rendered_buffer)
+    App.trigger_blob_download(wav_blob, filename)
+  }
+  catch (err) {
+    App.print_error(`Could not render audio download: ${err}`)
+    error_msg = `Could not render audio download`
+  }
+  finally {
+    App.audio_downloading = false
+    App.close_flash()
+
+    if (error_msg) {
+      App.popmsg(error_msg)
+    }
+  }
 }

@@ -359,7 +359,7 @@ def test_post_commands_more_template_and_effect_params(
     make_user: Callable[..., user_procs.User],
     login_as: Callable[[FlaskClient, user_procs.User], None],
 ) -> None:
-    """Render the More command menu with Copy URL, Current Time, and Reset All."""
+    """Render the More command menu with Copy URL, Current Time, Download, and Reset All."""
     alice = make_user("alice", "pass12345")
     login_as(client, alice)
     db_post = upload_sample_post(client, title="Effects Post")
@@ -381,6 +381,8 @@ def test_post_commands_more_template_and_effect_params(
     assert ">Copy URL<" in html
     assert 'id="video_more_opts_time"' in html
     assert "Current Time" in html
+    assert 'id="video_more_opts_download"' in html
+    assert ">Download<" in html
     assert 'id="video_more_opts_reset_all"' in html
     assert "Reset All" in html
     assert 'id="video_commands_opts_copy_url"' not in html
