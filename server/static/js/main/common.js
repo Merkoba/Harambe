@@ -1582,18 +1582,47 @@ App.scroll_explore_overview = () => {
   })
 }
 
+// Check whether a media type is valid for Explore overview rolling.
+App.is_explore_roll_type = (media_type) => {
+  return (media_type === `any`) || App.media_types.includes(media_type)
+}
+
+// Return the last rolled Explore type from storage, falling back to images.
+App.get_explore_roll_type = () => {
+  App.get_storage()
+  let saved = App.storage_value(`explore_roll_type`, ``)
+
+  if (App.is_explore_roll_type(saved)) {
+    return saved
+  }
+
+  return `image`
+}
+
+// Persist the last rolled Explore type in localStorage.
+App.save_explore_roll_type = (media_type) => {
+  if (!App.is_explore_roll_type(media_type)) {
+    return
+  }
+
+  App.get_storage()
+  App.storage.explore_roll_type = media_type
+  App.save_storage()
+}
+
 App.load_explore_overview = async (media_type, user_id = App.explore_user_id, force = false, scroll = false) => {
   if (!App.show_overview) {
     return
   }
 
-  if (!media_type) {
-    if (App.post) {
-      media_type = App.post.media_type
-    }
-    else {
-      media_type = `image`
-    }
+  if (media_type) {
+    App.save_explore_roll_type(media_type)
+  }
+  else if (App.post && App.is_explore_roll_type(App.post.media_type)) {
+    media_type = App.post.media_type
+  }
+  else {
+    media_type = App.get_explore_roll_type()
   }
 
   let container = DOM.el(`#explore_overview`)
