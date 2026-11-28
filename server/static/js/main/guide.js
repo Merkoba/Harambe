@@ -27,8 +27,6 @@ App.menu_guides = {
       menu_opts_admin: `Moderate posts, users & inbox`,
       menu_opts_you: `Your posts, themes & settings`,
       menu_opts_links: `Quick shortcuts & extra links`,
-      menu_opts_login: `Sign in to your account`,
-      menu_opts_register: `Create a new account`,
     },
   },
   you: {
@@ -118,8 +116,12 @@ App.on_menu_opts_close = (name) => {
   }
 }
 
-// Show the guide automatically on first visit to a supported menu.
+// Show the guide automatically on first visit to a supported menu for logged-in users.
 App.maybe_show_menu_guide = (name) => {
+  if (!App.is_user) {
+    return
+  }
+
   if (!App.menu_guides[name]) {
     return
   }
@@ -756,6 +758,10 @@ App.layout_menu_guide = (state, animate = false) => {
 
 // Show the annotated welcome guide over an open menu modal.
 App.show_menu_guide = (name) => {
+  if (!App.is_user) {
+    return
+  }
+
   let guide = App.menu_guides[name]
   let msg = App[`msg_${name}`]
 
