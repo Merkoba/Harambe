@@ -668,11 +668,13 @@ App.render_menu_guide_compact_layout = (state, targets, animate) => {
 
   sheet.appendChild(list)
 
-  // Keep the menu unobstructed on mobile when there is comfortable space below it.
+  // Allow the sheet to expand beyond its default height when extra room exists below the menu,
+  // without ever shrinking shorter menus below the consistent mobile sheet height.
+  let default_max_h = Math.floor(vh * 0.42)
   let available_below = Math.floor(vh - win_rect.bottom - 22)
 
-  if (available_below >= 150) {
-    sheet.style.maxHeight = `${available_below}px`
+  if (available_below > default_max_h) {
+    sheet.style.maxHeight = `${Math.min(available_below, Math.floor(vh * 0.55))}px`
   }
 
   layer.appendChild(sheet)

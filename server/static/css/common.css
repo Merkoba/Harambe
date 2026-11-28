@@ -1104,7 +1104,8 @@ select option {
     bottom: calc(0.65rem + env(safe-area-inset-bottom));
     transform: translateX(-50%);
     width: min(94vw, 25rem);
-    max-height: 36vh;
+    max-height: 42vh;
+    max-height: 42dvh;
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
