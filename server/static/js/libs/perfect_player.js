@@ -43,7 +43,7 @@ class PerfectPlayer {
     // Hide controls this many ms after the cursor leaves the player
     hide_delay_leave: 1000,
     // Hide controls this many ms after the cursor stops moving over empty video
-    hide_delay_idle: 2000,
+    hide_delay_idle: 3000,
     // Ignore pointer movement for this many ms after entering fullscreen
     fullscreen_hide_block: 800,
     // Single click on empty video space toggles play/pause
