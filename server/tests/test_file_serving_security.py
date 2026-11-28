@@ -92,7 +92,7 @@ def test_jinja_autoescape_prevents_stored_xss(
     assert "&lt;script&gt;window.__xss=1&lt;/script&gt;" in body
 
 
-def test_public_posts_false_gates_post_file_sample_refresh_and_data(
+def test_public_posts_false_gates_post_file_sample_and_data(
     client: FlaskClient,
     make_user: Callable[..., user_procs.User],
     login_as: Callable[[FlaskClient, user_procs.User], None],
@@ -102,31 +102,19 @@ def test_public_posts_false_gates_post_file_sample_refresh_and_data(
     user = make_user("owner", "pass12345")
     login_as(client, user)
     post_name = create_uploaded_post(client, b"secret content", "doc.txt", title="Doc")
-    post_id = database.get_posts(name=post_name)[0].id
     (utils.samples_dir() / f"{post_name}.txt").write_text("preview", encoding="utf-8")
     config.public_posts = False
     anon = app_module.app.test_client()
     assert b"secret content" not in anon.get(f"{file_route_prefix}/{post_name}").data
     assert b"preview" not in anon.get(f"/sample/{post_name}").data
     assert b"Doc" not in anon.get(f"/post/{post_name}").data
-
-    assert (
-        anon.post("/refresh", json={"post_id": post_id, "name": post_name}).status_code
-        == 400
-    )
-
+    assert anon.post("/get_sample", json={"name": post_name}).status_code == 400
     assert b"Doc" not in anon.get(f"/data/{post_name}").data
 
     # Logged-in user can still access everything.
     assert client.get(f"{file_route_prefix}/{post_name}").data == b"secret content"
     assert client.get(f"/sample/{post_name}").data == b"preview"
-
-    assert (
-        client.post(
-            "/refresh", json={"post_id": post_id, "name": post_name}
-        ).status_code
-        == 200
-    )
+    assert client.post("/get_sample", json={"name": post_name}).status_code == 200
 
 
 def test_hotlink_protection_blocks_external_and_missing_referrers(

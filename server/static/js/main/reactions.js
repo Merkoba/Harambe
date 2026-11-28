@@ -415,9 +415,6 @@ App.send_reaction = async (text) => {
         App.to_bottom()
       }
     }
-    else {
-      await App.refresh(true)
-    }
 
     App.close_flash()
   }

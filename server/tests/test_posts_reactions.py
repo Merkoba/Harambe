@@ -143,38 +143,21 @@ def test_post_deletion_cleans_up_file_sample_and_cascades_reactions(
     assert not sample_path.exists()
 
 
-def test_cache_invalidation_and_refresh_name_guard(
+def test_post_cache_invalidation(
     client: FlaskClient,
     make_user: Callable[..., user_procs.User],
     login_as: Callable[[FlaskClient, user_procs.User], None],
 ) -> None:
-    """Refresh requires matching slug, and edits/reactions invalidate cached post & refresh data."""
+    """Edits and reactions invalidate cached post page data."""
     alice = make_user("alice", "pass12345")
     login_as(client, alice)
     db_post = upload_sample_post(client, title="Initial Title")
 
-    # Populate both post page cache and refresh cache.
+    # Populate post page cache.
     page_1 = client.get(f"/post/{db_post.name}")
     assert b"Initial Title" in page_1.data
 
-    ref_1 = client.post(
-        "/refresh",
-        json={"post_id": db_post.id, "name": db_post.name},
-    )
-
-    assert ref_1.status_code == 200
-    assert ref_1.get_json()["update"]["title"] == "Initial Title"
-    assert ref_1.get_json()["update"]["reactions"] == []
-
-    # Wrong name for a valid post_id must be rejected (anti-enumeration guard).
-    wrong_name = client.post(
-        "/refresh",
-        json={"post_id": db_post.id, "name": "wrongslug"},
-    )
-
-    assert wrong_name.status_code == 400
-
-    # Edit title and add a reaction; both cached views must immediately reflect updates.
+    # Edit title and add a reaction; cached post view must immediately reflect updates.
     assert (
         client.post(
             "/edit_title",
@@ -191,17 +174,6 @@ def test_cache_invalidation_and_refresh_name_guard(
     page_2 = client.get(f"/post/{db_post.name}")
     assert b"Fresh Title" in page_2.data
     assert b"cool" in page_2.data
-
-    ref_2 = client.post(
-        "/refresh",
-        json={"post_id": db_post.id, "name": db_post.name},
-    )
-
-    assert ref_2.status_code == 200
-    update = ref_2.get_json()["update"]
-    assert update["title"] == "Fresh Title"
-    assert len(update["reactions"]) == 1
-    assert update["reactions"][0]["value"] == "cool"
 
 
 def test_ip_address_never_leaks_to_public_serialization_or_non_admin_sort(
@@ -236,16 +208,12 @@ def test_ip_address_never_leaks_to_public_serialization_or_non_admin_sort(
     assert "ip" not in react_json["reaction"]
     assert "198.51.100.42" not in react_resp.get_data(as_text=True)
 
-    # Refresh and /data JSON must not contain any IP fields or values.
-    ref_resp = client.post(
-        "/refresh",
-        json={"post_id": db_post.id, "name": post_name},
-    )
-
-    assert ref_resp.status_code == 200
-    ref_body = ref_resp.get_data(as_text=True)
-    assert "203.0.113.77" not in ref_body
-    assert "198.51.100.42" not in ref_body
+    # /data JSON must not contain any IP fields or values.
+    data_resp = client.get(f"/data/{post_name}")
+    assert data_resp.status_code == 200
+    data_body = data_resp.get_data(as_text=True)
+    assert "203.0.113.77" not in data_body
+    assert "198.51.100.42" not in data_body
 
     # Dataclass asdict() must not include `ip` even when include_ip=True.
     made_post = post_procs.make_post(db_post, utils.now(), include_ip=True)

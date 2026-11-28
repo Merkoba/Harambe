@@ -168,9 +168,9 @@ def test_payload_check_returns_413_for_large_post_and_414_for_long_get(
 ) -> None:
     """Enforce payload_check max_post (413) and max_get (414) route limits."""
 
-    # /refresh uses @payload_check() with default max_post=2048.
+    # /get_sample uses @payload_check() with default max_post=2048.
     oversized_post = client.post(
-        "/refresh",
+        "/get_sample",
         data=b"x" * 3000,
         content_type="application/json",
     )

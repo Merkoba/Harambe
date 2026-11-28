@@ -13,7 +13,7 @@ See more screenshots [here](docs/main.md).
 - **Rich Media Embeds**: Images, video, audio, syntax-highlighted text/code (Ace), Markdown, PDFs, Flash (Ruffle), archives (`.zip`, `.tar.*`, `.7z`, `.rar`, etc.), and YouTube videos.
 - **Multiple Post Modes**: Single files, multi-file zip bundles, Pastebin (multiple text files), URL/bookmark posts (with automatic metadata & YouTube thumbnail fetching), and text-only Talk posts.
 - **Browsing & Discovery**: Searchable/sortable post and reaction lists (`/list/posts`, `/list/reactions`), `/fresh`, `/random`, and `/next` navigation filterable by media type, plus sample previews and random overview rolls.
-- **Reactions**: Emoji/icon and text reactions on posts with live auto-refresh.
+- **Reactions**: Emoji/icon and text reactions on posts.
 - **Magic Conversions**: Optional server-side `ffmpeg` conversions (image to JPG, audio to MP3, video to MP4, audio album merging, image+audio to MP4, and multi-image GIF creation).
 - **Media Commands**: In-browser playback effects for audio/video (speed, pitch, reverb, bass/treble, fade, jump, rewind, copy URL with effects) and rotation for images.
 - **User System & Admin Panel**: Role-based permissions, self-registration with optional invite code and CAPTCHA, per-user upload limits and rate limits, and admin management for posts, users, and reactions.
@@ -331,7 +331,7 @@ Additional users can be created by admins in the admin panel, or self-registered
 - **Overview Rolls** (`/get_overview`) — displays a grid of random post samples by media type when `show_overview = true`.
 
 ### Reactions
-Users with the `reacter` permission can add icon/emoji or text reactions to posts. Post pages periodically refresh to show new reactions (`post_refresh_interval`, `post_refresh_times`), and users/admins can edit or delete reactions.
+Users with the `reacter` permission can add icon/emoji or text reactions to posts, and users/admins can edit or delete reactions.
 
 ### Media Commands
 Posts with embedded media include a `Cmd` button at the top:

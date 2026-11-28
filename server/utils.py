@@ -54,7 +54,6 @@ VIEW_DELAY_PREFIX = "post_views:delay:"
 VIEW_FLUSH_LOCK_KEY = "post_views:flush_lock"
 CACHE_EPOCH_KEY = "app_cache:epoch"
 POST_CACHE_PREFIX = "post_cache:"
-REFRESH_CACHE_PREFIX = "refresh_cache:"
 FILE_CACHE_PREFIX = "file_cache:"
 SAMPLE_CACHE_PREFIX = "sample_cache:"
 

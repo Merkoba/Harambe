@@ -1,6 +1,5 @@
 App.init = () => {
   App.date_ms = App.post.date * 1000
-  App.refresh_count = 0
   App.image_expanded = false
   App.modal_image_container_id = `#Msg-content-container-modal_image`
   App.modal_image_scroll_step = 80
@@ -46,7 +45,7 @@ App.init = () => {
   })
 
   App.setup_scrollers()
-  App.setup_refresh()
+  App.setup_date()
 
   DOM.ev(window, `resize`, () => {
     if (App.max_on) {
@@ -424,7 +423,6 @@ App.do_delete_post = async () => {
   if (response.ok) {
     let icon = App.icon(`deleted`)
     DOM.el(`#title`).textContent = `DELETED ${icon}`
-    clearInterval(App.refresh_interval)
   }
   else {
     App.feedback(response)
@@ -449,67 +447,6 @@ App.start_flash = async () => {
   let container = DOM.el(`#flash_container`)
   container.appendChild(player)
   player.ruffle().load(`/${App.file_path}/${App.post.name}`)
-}
-
-App.refresh = async (to_bottom = false) => {
-  if (App.refreshing) {
-    return
-  }
-
-  App.refreshing = true
-  App.print_info(`Refreshing post...`)
-  let post_id = App.post.id
-
-  try {
-    let response = await fetch(`/refresh`, {
-      method: `POST`,
-      headers: {
-        "Content-Type": `application/json`,
-      },
-      body: JSON.stringify({post_id, name: App.post.name}),
-    })
-
-    if (response.ok) {
-      let json = await App.json(response)
-      App.apply_update(json.update)
-
-      if (to_bottom && !App.reversed()) {
-        App.to_bottom()
-      }
-    }
-    else {
-      if ((response.status === 400) || (response.status === 404)) {
-        clearInterval(App.refresh_interval)
-      }
-
-      App.feedback(response)
-    }
-  }
-  finally {
-    App.refreshing = false
-  }
-}
-
-App.apply_update = (update) => {
-  if (update.reactions && update.reactions.length) {
-    App.post.reactions = update.reactions
-    App.fill_reactions()
-  }
-
-  App.post.title = update.title
-  document.title = update.post_title
-  let title_el = DOM.el(`#title`)
-
-  if (title_el) {
-    let new_title = update.title || App.post.original
-    title_el.textContent = new_title
-
-    if (!title_el.classList.contains(`expanded`)) {
-      title_el.title = new_title
-    }
-  }
-
-  DOM.el(`#views`).textContent = `${update.views} ${update.views === 1 ? `view` : `views`}`
 }
 
 App.ensure_modal_image = () => {
@@ -895,7 +832,8 @@ App.start_embed = () => {
   }
 }
 
-App.setup_refresh = () => {
+// Periodically update the relative post age label locally without network requests.
+App.setup_date = () => {
   let delay = 30
 
   setInterval(function() {
@@ -903,21 +841,6 @@ App.setup_refresh = () => {
   }, 1000 * delay)
 
   App.update_date()
-
-  if (App.post_refresh_times > 0) {
-    App.refresh_interval = setInterval(() => {
-      if (document.hidden) {
-        return
-      }
-
-      App.refresh()
-      App.refresh_count += 1
-
-      if (App.refresh_count >= App.post_refresh_times) {
-        clearInterval(App.refresh_interval)
-      }
-    }, App.post_refresh_interval * 1000)
-  }
 }
 
 App.sanitize_markdown_fragment = (html) => {

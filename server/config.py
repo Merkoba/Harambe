@@ -246,12 +246,6 @@ class Config:
         # Max reactions allowed on a post
         self.post_reaction_limit: int = 250
 
-        # Seconds interval to refresh post pages
-        self.post_refresh_interval: int = 30
-
-        # The number of times to refresh posts before stopping
-        self.post_refresh_times: int = 30
-
         # Allow users to edit their name
         self.allow_name_edit: bool = True
 

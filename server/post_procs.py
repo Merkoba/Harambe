@@ -233,8 +233,6 @@ def get_original_name(original: str, dbpost: DbPost) -> str:
 SAMPLE_EXTS = ("jpg", "mp3", "txt", "png", "webp", "gif")
 POST_CACHE_TTL = 120
 POST_MISS_TTL = 30
-REFRESH_CACHE_TTL = 60
-REFRESH_MISS_TTL = 15
 FILE_CACHE_TTL = 300
 FILE_MISS_TTL = 30
 SAMPLE_CACHE_TTL = 300
@@ -651,11 +649,6 @@ def post_cache_key(name: str, epoch: str | None = None) -> str:
     return f"{utils.POST_CACHE_PREFIX}{ep}:{name}"
 
 
-def refresh_cache_key(post_id: int, epoch: str | None = None) -> str:
-    ep = utils.get_cache_epoch() if epoch is None else epoch
-    return f"{utils.REFRESH_CACHE_PREFIX}{ep}:{post_id}"
-
-
 def file_cache_key(name: str, epoch: str | None = None) -> str:
     ep = utils.get_cache_epoch() if epoch is None else epoch
     return f"{utils.FILE_CACHE_PREFIX}{ep}:{name}"
@@ -677,9 +670,6 @@ def invalidate_post_cache(post_id: int | None = None, name: str | None = None) -
         keys.append(post_cache_key(name, epoch))
         keys.append(file_cache_key(name, epoch))
         keys.append(sample_cache_key(name, epoch))
-
-    if post_id:
-        keys.append(refresh_cache_key(post_id, epoch))
 
     if keys:
         utils.cache_delete(*keys)
@@ -1336,100 +1326,6 @@ def get_latest_post(
         )
 
     return None
-
-
-def get_post_update(post_id: int, name: str = "") -> tuple[bool, dict[str, Any]]:
-    if isinstance(post_id, bool):
-        return False, {}
-
-    try:
-        pid = int(post_id)
-    except (TypeError, ValueError):
-        return False, {}
-
-    if (pid <= 0) or (not isinstance(name, str)):
-        return False, {}
-
-    clean_name = name.strip()
-
-    if not clean_name:
-        return False, {}
-
-    cache_key = refresh_cache_key(pid)
-    cached = utils.cache_get_json(cache_key)
-
-    if isinstance(cached, dict):
-        if cached.get("missing"):
-            return False, {}
-
-        # SECURITY: Require the caller to supply the post's unguessable name so
-        # sequential post_id probing cannot enumerate private posts or leak slugs.
-        cached_name = cached.get("name")
-
-        if (not isinstance(cached_name, str)) or (cached_name != clean_name):
-            return False, {}
-
-        raw_update = cached.get("update")
-
-        if isinstance(raw_update, dict):
-            update = dict(raw_update)
-            cached_pending = int(cached.get("cached_pending", 0))
-            cur_pending = utils.get_pending_views(pid)
-
-            if cur_pending > cached_pending:
-                update["views"] = int(update.get("views", 0)) + (
-                    cur_pending - cached_pending
-                )
-
-            now = utils.now()
-            raw_reactions = update.get("reactions")
-
-            if isinstance(raw_reactions, list):
-                refreshed: list[dict[str, Any]] = []
-
-                for item in raw_reactions:
-                    if isinstance(item, dict):
-                        r_copy = dict(item)
-                        r_copy["ago"] = utils.time_ago(int(r_copy.get("date", 0)), now)
-                        refreshed.append(r_copy)
-
-                update["reactions"] = refreshed
-
-            return True, update
-
-    pending_map: dict[int, int] = {}
-
-    post = get_post(
-        name=clean_name,
-        full=True,
-        increase=False,
-        full_reactions=True,
-        load_text=False,
-        pending_out=pending_map,
-    )
-
-    if post and (post.id == pid):
-        update_payload: dict[str, Any] = {
-            "title": post.title,
-            "post_title": post.post_title,
-            "uploader": post.uploader,
-            "reactions": [r.to_dict() for r in post.reactions],
-            "views": post.views,
-        }
-
-        utils.cache_set_json(
-            cache_key,
-            {
-                "name": post.name,
-                "update": update_payload,
-                "cached_pending": pending_map.get(pid, 0),
-            },
-            REFRESH_CACHE_TTL,
-        )
-
-        return True, update_payload
-
-    return False, {}
 
 
 def get_sample(name: str) -> Path | None:

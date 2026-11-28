@@ -14,7 +14,7 @@ from user_procs import User
 
 
 # SECURITY: `Reaction` is serialized with `asdict()` / `tojson` in templates,
-# `/refresh`, `/react`, and `/edit_reaction`, and sorted via `?sort=...`.
+# `/react`, and `/edit_reaction`, and sorted via `?sort=...`.
 # `ip` is stored via an `InitVar` (not a dataclass field) and only populated
 # when `admin=True` on `@admin_required` routes, so it can never leak via
 # serialization or non-admin search/sort.

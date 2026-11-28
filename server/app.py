@@ -718,8 +718,6 @@ def post(name: str) -> Any:
         description=config.description_post,
         reactions_enabled=config.reactions_enabled,
         max_reaction_length=config.max_reaction_length,
-        post_refresh_interval=config.post_refresh_interval,
-        post_refresh_times=config.post_refresh_times,
         max_post_name_length=config.max_post_name_length,
         max_reaction_name_length=config.max_reaction_name_length,
         max_description_length=config.max_description_length,
@@ -731,25 +729,6 @@ def post(name: str) -> Any:
         show_list=show_list,
         **common_configs(user),
     )
-
-
-@app.route("/refresh", methods=["POST"])
-@payload_check()
-@post_access_required(json_error=True)
-def refresh() -> Any:
-    data = request.get_json(silent=True) or {}
-    post_id = data.get("post_id", None)
-    name = data.get("name", "")
-
-    if (not post_id) or (not isinstance(name, str)) or (not name.strip()):
-        return error_json
-
-    ok, update = post_procs.get_post_update(post_id, name=name.strip())
-
-    if not ok:
-        return error_json
-
-    return {"update": update}, 200
 
 
 def should_count_file_view(post_name: str) -> bool:
