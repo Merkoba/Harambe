@@ -32,6 +32,15 @@ App.make_opts = (args = {}) => {
       let selection = window.getSelection()
       selection.removeAllRanges()
       App.current_msg = msg_name
+
+      if (App.on_menu_opts_show) {
+        App.on_menu_opts_show(name)
+      }
+    },
+    after_close: () => {
+      if (App.on_menu_opts_close) {
+        App.on_menu_opts_close(name)
+      }
     },
   })
 

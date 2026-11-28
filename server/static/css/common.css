@@ -860,3 +860,332 @@ select option {
         flex: 1;
     }
 }
+
+/* First-time menu guide overlay with hand-drawn arrows and sketchbook annotations */
+.menu_guide_layer {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    user-select: none;
+    --guide_font: "Segoe Print", "Bradley Hand", "Chalkboard SE", "Noteworthy", "Comic Neue", cursive, var(--font_family), sans-serif;
+}
+
+.menu_guide_svg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.menu_guide_arrow_group {
+    transition: opacity 0.2s ease, filter 0.2s ease;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
+}
+
+.menu_guide_arrow_main,
+.menu_guide_arrow_head,
+.menu_guide_arrow_echo {
+    fill: none;
+    stroke: var(--guide_accent, #ffe8a3);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.menu_guide_arrow_main {
+    stroke-width: 2.35;
+}
+
+.menu_guide_arrow_head {
+    stroke-width: 2.35;
+}
+
+.menu_guide_arrow_echo {
+    stroke-width: 1.15;
+    opacity: 0.42;
+}
+
+.menu_guide_arrow_dot {
+    fill: var(--guide_accent, #ffe8a3);
+    opacity: 0.9;
+    transition: opacity 0.25s ease;
+}
+
+.menu_guide_layer.is_entering .menu_guide_arrow_main,
+.menu_guide_layer.is_entering .menu_guide_arrow_echo,
+.menu_guide_layer.is_entering .menu_guide_arrow_head {
+    transition: stroke-dashoffset 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: var(--guide_delay, 0ms);
+}
+
+.menu_guide_layer.is_entering:not(.is_drawn) .menu_guide_arrow_dot {
+    opacity: 0;
+}
+
+.menu_guide_layer.is_drawn .menu_guide_arrow_main,
+.menu_guide_layer.is_drawn .menu_guide_arrow_echo,
+.menu_guide_layer.is_drawn .menu_guide_arrow_head {
+    stroke-dashoffset: 0 !important;
+}
+
+.menu_guide_header {
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.2rem;
+    padding: 0.55rem 1rem 0.65rem;
+    border-radius: 16px 6px 18px 8px;
+    background: rgba(14, 15, 22, 0.78);
+    border: 1.5px dashed rgba(255, 238, 186, 0.48);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    color: #fffaf0;
+    max-width: min(92vw, 31rem);
+    box-sizing: border-box;
+    transform: rotate(-0.7deg);
+    transition: opacity 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu_guide_header.is_corner {
+    align-items: flex-start;
+    text-align: left;
+    transform: rotate(-1.2deg);
+}
+
+.menu_guide_layer.is_entering:not(.is_drawn) .menu_guide_header {
+    opacity: 0;
+    transform: translateY(-10px) rotate(-1.4deg) scale(0.96);
+}
+
+.menu_guide_title_wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+}
+
+.menu_guide_title {
+    font-family: var(--guide_font);
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: 0.015em;
+    color: #fff6d6;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+}
+
+.menu_guide_sparkle {
+    color: #ffd166;
+    font-size: 0.9rem;
+    opacity: 0.92;
+}
+
+.menu_guide_underline {
+    width: 11.5rem;
+    max-width: 85%;
+    height: 11px;
+    overflow: visible;
+}
+
+.menu_guide_underline path {
+    fill: none;
+    stroke: #ffd166;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+}
+
+.menu_guide_underline .menu_guide_underline_echo {
+    stroke-width: 1.1;
+    opacity: 0.45;
+}
+
+.menu_guide_subtitle {
+    font-family: var(--guide_font);
+    font-size: 0.84rem;
+    line-height: 1.3;
+    color: rgba(255, 250, 240, 0.88);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.menu_guide_dismiss {
+    pointer-events: auto;
+    margin-top: 0.25rem;
+    padding: 0.24rem 0.85rem;
+    font-family: var(--guide_font);
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #191922;
+    background: #ffe8a3;
+    border: 1.5px solid #fff6d6;
+    border-radius: 12px 5px 14px 6px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.menu_guide_dismiss:hover {
+    background: #fff3c7;
+    transform: translateY(-1px) rotate(1deg);
+}
+
+.menu_guide_dismiss:active {
+    transform: translateY(0) scale(0.97);
+}
+
+.menu_guide_card {
+    position: fixed;
+    box-sizing: border-box;
+    padding: 0.36rem 0.7rem;
+    border-radius: 13px 5px 15px 6px;
+    background: rgba(14, 15, 22, 0.78);
+    border: 1.5px dashed var(--guide_accent, #ffe8a3);
+    box-shadow: 0 5px 18px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transform: rotate(var(--guide_tilt, 0deg));
+    transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+.menu_guide_card_left {
+    text-align: right;
+    border-radius: 6px 14px 7px 15px;
+}
+
+.menu_guide_card_right {
+    text-align: left;
+}
+
+.menu_guide_card_text {
+    font-family: var(--guide_font);
+    font-size: 0.86rem;
+    line-height: 1.28;
+    color: #fffdf7;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.menu_guide_layer.is_entering .menu_guide_card.is_animating {
+    transition-delay: var(--guide_delay, 0ms);
+}
+
+.menu_guide_layer.is_entering:not(.is_drawn) .menu_guide_card.is_animating {
+    opacity: 0;
+    transform: translateY(6px) scale(0.94) rotate(var(--guide_tilt, 0deg));
+}
+
+.menu_guide_layer.has_hover .menu_guide_card:not(.is_active),
+.menu_guide_layer.has_hover .menu_guide_arrow_group:not(.is_active) {
+    opacity: 0.42;
+}
+
+.menu_guide_card.is_active {
+    opacity: 1;
+    transform: scale(1.05) rotate(0deg);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16), 0 8px 22px rgba(0, 0, 0, 0.7);
+}
+
+.menu_guide_arrow_group.is_active {
+    opacity: 1;
+    filter: drop-shadow(0 0 6px var(--guide_accent, #ffe8a3)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
+}
+
+.menu_guide_arrow_group.is_active .menu_guide_arrow_main,
+.menu_guide_arrow_group.is_active .menu_guide_arrow_head {
+    stroke-width: 3;
+}
+
+/* Compact sketchbook sheet for narrow/mobile viewports */
+.menu_guide_sheet {
+    position: fixed;
+    left: 50%;
+    bottom: calc(0.65rem + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: min(94vw, 25rem);
+    max-height: 36vh;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.65rem 0.8rem;
+    box-sizing: border-box;
+    border-radius: 16px 7px 16px 8px;
+    background: rgba(14, 15, 22, 0.9);
+    border: 1.5px dashed rgba(255, 238, 186, 0.55);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    pointer-events: auto;
+    overflow-y: auto;
+    transition: opacity 0.28s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.menu_guide_layer.is_entering:not(.is_drawn) .menu_guide_sheet {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+}
+
+.menu_guide_header.is_sheet_header {
+    position: static;
+    padding: 0;
+    background: none;
+    border: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transform: none;
+    max-width: 100%;
+}
+
+.menu_guide_sheet_list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    padding-top: 0.15rem;
+}
+
+.menu_guide_sheet_item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    font-family: var(--guide_font);
+    font-size: 0.82rem;
+    line-height: 1.28;
+    color: #fffdf7;
+}
+
+.menu_guide_sheet_dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--guide_accent, #ffe8a3);
+    flex-shrink: 0;
+    transform: translateY(-1px);
+}
+
+.menu_guide_sheet_name {
+    font-weight: 700;
+    color: var(--guide_accent, #ffe8a3);
+    white-space: nowrap;
+}
+
+.menu_guide_sheet_sep {
+    opacity: 0.65;
+    flex-shrink: 0;
+}
+
+.menu_guide_sheet_desc {
+    color: rgba(255, 253, 247, 0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menu_guide_arrow_main,
+    .menu_guide_arrow_echo,
+    .menu_guide_arrow_head,
+    .menu_guide_card,
+    .menu_guide_header,
+    .menu_guide_sheet {
+        transition: none !important;
+    }
+}
