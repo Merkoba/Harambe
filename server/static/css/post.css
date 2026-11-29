@@ -382,6 +382,8 @@ a.link:hover,
     width: 50rem;
     max-width: 50rem;
     font-size: 1rem;
+    border: 1px solid var(--frame_color);
+    box-sizing: border-box;
 }
 
 #editor.max {
@@ -504,14 +506,17 @@ a.link:hover,
 
 .snippet {
   white-space: pre;
-  background-color: #6b6b6b;
-  color: white;
-  padding: 5px;       /* Control exact padding here */
-  margin: 0;          /* Remove default margins */
-  line-height: 1.3;   /* Prevent inherited line-height (e.g. 1.6) from creating vertical gaps */
+  background-color: var(--contrast_background);
+  color: var(--text_color);
+  border: 1px solid var(--frame_color);
+  border-radius: 0.25rem;
+  padding: 0.45rem 0.6rem;
+  margin: 0;
+  line-height: 1.3;
   font-family: monospace;
   margin-top: 1rem;
   margin-bottom: 1rem;
+  overflow-x: auto;
 }
 
 #description hr {

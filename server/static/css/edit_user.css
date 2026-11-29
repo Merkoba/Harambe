@@ -1,12 +1,11 @@
 body, html {
-    font-family: sans-serif;
     display: flex;
     justify-content: center;
     align-items: center;
     margin-top: 0.5rem;
     margin-bottom: 2rem;
-    background-color: rgb(206 255 206);
-    color: rgb(53 108 86);
+    background-color: var(--background_color);
+    color: var(--text_color);
 }
 
 #form {
@@ -21,18 +20,42 @@ input[type="text"],
 input[type="password"],
 input[type="submit"]
 {
-    padding: 0.25rem;
+    font-family: inherit;
+    padding: 0.3rem 0.45rem;
     font-size: 1rem;
+    box-sizing: border-box;
+}
+
+input[type="text"],
+input[type="password"] {
+    background-color: var(--contrast_background);
+    color: var(--text_color);
+    border: 1px solid var(--frame_color);
+    outline: none;
+}
+
+input[type="text"]:focus,
+input[type="password"]:focus {
+    border-color: var(--accent_color);
 }
 
 input[type="submit"] {
+    background-color: var(--accent_color);
+    color: var(--accent_color_text);
+    border: 1px solid var(--button_border);
+    font-weight: bold;
     cursor: pointer;
+}
+
+input[type="submit"]:hover {
+    filter: brightness(1.06);
 }
 
 input[type="checkbox"] {
     width: 1rem;
     height: 1rem;
     cursor: pointer;
+    accent-color: var(--accent_color);
 }
 
 #links {
@@ -46,7 +69,7 @@ input[type="checkbox"] {
 }
 
 a:link, a:visited {
-    color: rgb(53 108 86);
+    color: var(--link_color);
     text-decoration: none;
 }
 
@@ -55,7 +78,7 @@ a:hover {
 }
 
 .link {
-    color: rgb(53 108 86);
+    color: var(--link_color);
     text-decoration: none;
 }
 
@@ -82,16 +105,16 @@ a:hover {
 }
 
 .checkbox:hover {
-    background-color: rgb(183 232 183);
+    background-color: var(--contrast_background);
 }
 
 #title {
-    border-bottom: 1px solid rgb(29 91 29);
+    border-bottom: 1px solid var(--frame_color);
     display: inline-block;
 }
 
 .button {
-    color: rgb(53 108 86);
+    color: var(--link_color);
     text-decoration: none;
 }
 

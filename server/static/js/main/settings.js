@@ -368,6 +368,48 @@ App.theme_css_vars = [
   `contrast_background`,
 ]
 
+// Return true when an "R, G, B" string represents a dark color (matches server is_dark_rgb).
+App.is_dark_rgb = (rgb_str) => {
+  if (!rgb_str) {
+    return true
+  }
+
+  let parts = String(rgb_str).split(`,`).map(p => parseInt(p.trim(), 10))
+
+  if ((parts.length !== 3) || parts.some(Number.isNaN)) {
+    return true
+  }
+
+  let luminance = (0.299 * parts[0]) + (0.587 * parts[1]) + (0.114 * parts[2])
+  return luminance < 140
+}
+
+// Return the active theme's color map, falling back to the server default.
+App.get_theme_colors = (key = null) => {
+  if (!App.theme_colors) {
+    return null
+  }
+
+  let theme_key = key || App.get_cookie(`theme`) || App.theme
+  return App.theme_colors[theme_key] || App.theme_colors[App.theme] || null
+}
+
+// Return the Ace editor theme path matching the given (or active) theme tone.
+App.get_ace_theme = (colors = null) => {
+  let active_colors = colors || App.get_theme_colors()
+  let dark = App.is_dark_rgb(active_colors && active_colors.background_color)
+  return dark ? `ace/theme/tomorrow_night_eighties` : `ace/theme/github_light_default`
+}
+
+// Sync the open Ace editor instance, if any, with the given (or active) theme colors.
+App.sync_ace_theme = (colors = null) => {
+  if (!App.editor) {
+    return
+  }
+
+  App.editor.setTheme(App.get_ace_theme(colors))
+}
+
 App.apply_theme_colors = (colors) => {
   if (!colors) {
     return
@@ -388,6 +430,7 @@ App.apply_theme_colors = (colors) => {
   App.set_css_var(`highlight_color`, `rgba(${colors.text_color}, 0.2)`)
   App.set_css_var(`modal_background`, `rgba(${colors.background_color}, 0.8)`)
   App.set_css_var(`contrast_background`, `rgba(${colors.text_color}, 0.1)`)
+  App.sync_ace_theme(colors)
 }
 
 App.themes_demo = async (args = {}) => {
@@ -602,6 +645,7 @@ App.themes_demo = async (args = {}) => {
       }
     }
 
+    App.sync_ace_theme()
     App.themes_demo_running = false
   }
 

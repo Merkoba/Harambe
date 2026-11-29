@@ -741,10 +741,13 @@ App.start_editor = async () => {
     return
   }
 
+  let ace_theme = App.get_ace_theme()
+  let ace_theme_name = ace_theme.split(`/`).pop()
+
   let scripts = [
     `/static/ace/ace.js`,
     `/static/ace/ext-modelist.js`,
-    `/static/ace/theme-tomorrow_night_eighties.js`,
+    `/static/ace/theme-${ace_theme_name}.js`,
   ]
 
   for (let src of scripts) {
@@ -753,7 +756,7 @@ App.start_editor = async () => {
 
   ace.config.set(`basePath`, `/static/ace`)
   App.editor = ace.edit(`editor`)
-  App.editor.setTheme(`ace/theme/tomorrow_night_eighties`)
+  App.editor.setTheme(ace_theme)
   let mode = App.guess_mode(App.post.text)
   App.editor.session.setMode(mode)
   App.editor.session.setValue(App.post.text, -1)

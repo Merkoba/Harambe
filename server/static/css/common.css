@@ -161,7 +161,7 @@ a.linkbutton:hover {
 }
 
 .explore_overview_item:hover .explore_overview_thumb {
-    outline: 5px solid rgb(133, 159, 238);
+    outline: 5px solid var(--button_background_color_1);
 }
 
 .explore_overview_title {
@@ -234,8 +234,9 @@ textarea#prompt_input {
     user-select: none;
     outline: none;
     box-sizing: border-box;
-    color: white;
-    background-color: rgb(127 104 164);
+    color: var(--button_text_color);
+    background-color: var(--button_background_color_1);
+    border: 1px solid var(--button_background_color_2);
     cursor: pointer;
 }
 
@@ -245,12 +246,15 @@ textarea#prompt_input {
 }
 
 .prompt_button:hover {
-    background-color: rgb(133 116 161);
-    filter: brightness(1.1);
+    background-color: var(--button_background_color_3);
+}
+
+.prompt_button:active {
+    background-color: var(--button_background_color_2);
 }
 
 .prompt_button_2 {
-    background-color: rgb(74 153 162);
+    background-color: var(--button_background_color_2);
     flex-grow: 0;
     flex-shrink: 1;
     padding-left: 1rem;
@@ -258,7 +262,11 @@ textarea#prompt_input {
 }
 
 .prompt_button_2:hover {
-    background-color: rgb(80 169 179);
+    background-color: var(--button_background_color_3);
+}
+
+.prompt_button_2:active {
+    background-color: var(--button_background_color_1);
 }
 
 .Msg-content, .Msg-titlebar {
@@ -356,7 +364,7 @@ textarea#prompt_input {
 }
 
 .popmsg_content a:link, .popmsg_content a:visited {
-    color: rgb(91, 94, 255) !important;
+    color: rgb(24, 88, 198) !important;
     font-weight: bold;
 }
 
@@ -373,7 +381,7 @@ textarea#prompt_input {
     opacity: 0.7;
 }
 
-.ace_marker-layer .ace_selection {
+.ace_dark .ace_marker-layer .ace_selection {
     background: rgb(59 84 91) !important;
 }
 
