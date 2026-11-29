@@ -293,6 +293,12 @@
         <template id="template_settings">
             <div id="settings_container">
                 <div class="settings_item">
+                    <div class="settings_label">Account</div>
+                    <div class="settings_button settings_sub_button" id="settings_edit_name" title="Change your public name">Change Name</div>
+                    <div class="settings_button settings_sub_button" id="settings_edit_password" title="Change your password">Change Password</div>
+                </div>
+
+                <div class="settings_item">
                     <div class="settings_label">Theme</div>
                     <select class="settings_widget" id="settings_theme"></select>
                     <div class="settings_button settings_sub_button" id="settings_theme_picker" title="Open the visual theme gallery">Theme Gallery</div>
@@ -306,15 +312,6 @@
                 <div class="settings_item">
                     <div class="settings_label" id="settings_label_font_family"><span class="icon_button" id="settings_font_family_prev">&lt;</span>Font Family<span class="icon_button" id="settings_font_family_next">&gt;</span></div>
                     <input class="settings_widget" type="text" placeholder="Enter value" id="settings_font_family">
-                </div>
-
-                <div class="settings_item settings_section">
-                    <div class="settings_label">Account</div>
-
-                    <div class="settings_row">
-                        <div class="settings_button" id="settings_edit_name" title="Change your public name">Name</div>
-                        <div class="settings_button" id="settings_edit_password" title="Change your password">Password</div>
-                    </div>
                 </div>
             </div>
         </template>

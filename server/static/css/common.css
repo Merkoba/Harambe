@@ -480,28 +480,6 @@ select.settings_widget {
     background-color: var(--button_background_color_2);
 }
 
-.settings_section {
-    width: 12rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid var(--button_border);
-}
-
-.settings_row {
-    display: flex;
-    flex-direction: row;
-    gap: 0.5rem;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-}
-
-.settings_row .settings_button {
-    flex: 1;
-    text-align: center;
-    font-size: 0.88rem;
-    padding: 0.22rem 0.5rem;
-}
-
 .icon_button {
     cursor: pointer;
     user-select: none;
@@ -856,11 +834,6 @@ select option {
         box-sizing: border-box;
     }
 
-    .settings_section {
-        width: 100%;
-        max-width: 16rem;
-    }
-
     .settings_button {
         min-height: 2.4rem;
         padding: 0.35rem 0.85rem;
@@ -868,12 +841,6 @@ select option {
         align-items: center;
         justify-content: center;
         box-sizing: border-box;
-    }
-
-    .settings_row .settings_button {
-        flex: 1;
-        font-size: 1rem;
-        padding: 0.35rem 0.85rem;
     }
 }
 
