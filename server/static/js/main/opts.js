@@ -483,9 +483,11 @@ App.format_user_menu_name = (name) => {
   return [raw, raw]
 }
 
-App.update_user_opts_title = (name) => {
+App.update_user_opts_title = (name, prefix = ``) => {
   let [short_name, full_name] = App.format_user_menu_name(App.user_opts_name)
-  App.set_msg_title(name, short_name, full_name)
+  let title = prefix ? `${prefix}: ${short_name}` : short_name
+  let tooltip = prefix ? `${prefix}: ${full_name}` : full_name
+  App.set_msg_title(name, title, tooltip)
 }
 
 App.show_user_opts = (user_id, name = ``) => {
@@ -502,7 +504,9 @@ App.setup_user_admin_opts = (show = false, parent = ``) => {
   }
 
   let name = `user_admin`
-  let [title, title_tooltip] = App.format_user_menu_name(App.user_opts_name)
+  let [short_name, full_name] = App.format_user_menu_name(App.user_opts_name)
+  let title = `Admin: ${short_name}`
+  let title_tooltip = `Admin: ${full_name}`
 
   App.make_opts({
     name,
@@ -582,7 +586,7 @@ App.setup_user_admin_opts = (show = false, parent = ``) => {
     },
   })
 
-  App.update_user_opts_title(name)
+  App.update_user_opts_title(name, `Admin`)
 
   if (show) {
     App.msg_user_admin.show()
