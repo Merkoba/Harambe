@@ -97,3 +97,14 @@ m = "another line"
 ## Testing
 
 - Running `utils/test.sh` is not necessary unless explicitly requested — the user will run it personally from time to time.
+
+## Sanity Checks & Pushback
+
+- If a request seems excessive, questionable, or would require a large refactor, heavy new dependencies, breaking changes, or anything otherwise drastic, **stop and warn the user first** instead of going straight ahead with it. Explain the tradeoffs, propose simpler alternatives if applicable, or ask clarifying questions to confirm before proceeding.
+
+## End-of-Task Summary
+
+At the end of a task, after summarizing what was done:
+
+- **Vibe check**: Add a short, honest note on how the changes felt — e.g. whether they came out clean, proper, useful, and well-fitted to the codebase, or if anything felt awkward, hacky, fragile, or odd.
+- **Suggested follow-ups**: If something obvious was left out of the request, or an adjacent, useful piece can be done right away to round out the work, briefly suggest it at the end so nothing important gets missed.
