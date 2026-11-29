@@ -381,7 +381,7 @@ def isolated_env(
     memory_limiter = FixedWindowRateLimiter(MemoryStorage())
     monkeypatch.setattr(utils, "redis_client", fake_redis)
     monkeypatch.setattr(user_procs, "get_auth_limiter", lambda: memory_limiter)
-    monkeypatch.setattr(user_procs, "_decr_limit", memory_decr_limit)
+    monkeypatch.setattr(user_procs, "decr_limit", memory_decr_limit)
     monkeypatch.setitem(app_module.app.config, "USE_X_SENDFILE", False)
     app_module.limiter.enabled = False
     app_module.info_page_cache.clear()
