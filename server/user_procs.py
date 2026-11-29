@@ -650,7 +650,7 @@ def auth_limits(username: str) -> list[tuple[RateLimitItemPerMinute, str]]:
     ]
 
 
-def _decr_limit(
+def decr_limit(
     limiter: FixedWindowRateLimiter, item: RateLimitItemPerMinute, key: str
 ) -> None:
     storage: Any = limiter.storage
@@ -688,7 +688,7 @@ def consume_auth_attempt(username: str) -> bool:
             return False
 
         if not limiter.hit(ip_item, ip_key):
-            _decr_limit(limiter, user_item, user_key)
+            decr_limit(limiter, user_item, user_key)
             return False
 
         return True
@@ -707,7 +707,7 @@ def refund_auth_attempt(username: str) -> None:
         user_item, user_key = user_limit
         ip_item, ip_key = ip_limit
         limiter.clear(user_item, user_key)
-        _decr_limit(limiter, ip_item, ip_key)
+        decr_limit(limiter, ip_item, ip_key)
     except Exception as e:
         utils.error(e)
 
