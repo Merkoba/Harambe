@@ -484,6 +484,106 @@ select.settings_widget {
     background-color: var(--button_background_color_2);
 }
 
+#otp_container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.7rem;
+    width: 24em;
+    max-width: 85vw;
+    padding: 0.25em;
+    box-sizing: border-box;
+    text-align: center;
+}
+
+.otp_section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+}
+
+.otp_note {
+    font-size: 0.85rem;
+    line-height: 1.35;
+    opacity: 0.9;
+}
+
+.otp_status {
+    font-weight: bold;
+    font-size: 0.95rem;
+}
+
+#otp_qr_wrap {
+    background-color: #ffffff;
+    padding: 0.45rem;
+    border: 1px solid var(--button_border);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#otp_qr {
+    display: block;
+    width: 190px;
+    height: 190px;
+    max-width: 65vw;
+    max-height: 65vw;
+    image-rendering: pixelated;
+}
+
+#otp_secret_row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    width: 100%;
+}
+
+#otp_secret_text {
+    font-size: 0.84rem;
+    padding: 0.2rem 0.4rem;
+    background-color: var(--contrast_background);
+    border: 1px solid var(--button_border);
+    word-break: break-all;
+    user-select: all;
+}
+
+#otp_backup_list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.35rem 0.65rem;
+    width: 100%;
+    padding: 0.5rem;
+    box-sizing: border-box;
+    background-color: var(--contrast_background);
+    border: 1px solid var(--button_border);
+    user-select: all;
+}
+
+.otp_backup_code {
+    font-size: 0.92rem;
+    letter-spacing: 0.04em;
+    padding: 0.12rem 0.2rem;
+}
+
+.otp_actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
+.otp_small_btn {
+    font-size: 0.85rem;
+    padding: 0.2rem 0.65rem;
+}
+
 .icon_button {
     cursor: pointer;
     user-select: none;

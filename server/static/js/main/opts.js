@@ -1085,6 +1085,13 @@ App.setup_user_edit_opts = (show = false) => {
           App.user_mod_input(`password`, ``, `password`)
         },
       })
+
+      App.bind_button({
+        what: `${name}_opts_otp_no`,
+        func: () => {
+          App.mod_user(`otp`, 0, `bool`)
+        },
+      })
     },
   })
 }

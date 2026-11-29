@@ -51,6 +51,18 @@ body, html {
     line-height: 1.3;
 }
 
+#message.message_ok {
+    color: #165e32;
+    border-left-color: #2f9e44;
+}
+
+.login_note {
+    font-size: 0.85rem;
+    text-align: center;
+    color: rgba(255, 255, 255, 0.92);
+    line-height: 1.3;
+}
+
 #form {
     display: flex;
     flex-direction: column;

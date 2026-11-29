@@ -42,6 +42,7 @@ upload_procs.py           Upload pipeline: single/multi-file, zip bundling, past
 magic_procs.py            Server-side `ffmpeg` conversions (image->JPG, audio->MP3, video->MP4, album merge, image+audio->MP4, multi-image->GIF) + `JobLimiter`.
 sample_procs.py           Preview/thumbnail/sample generation for video, image, gif, audio, text, zip, application files.
 user_procs.py             User CRUD, auth/password hashing, session tokens, per-user upload/RPM limits, permissions.
+otp_procs.py              TOTP setup/QR generation, one-time backup codes, step-2 login challenges, password recovery.
 react_procs.py            Post reactions (emoji/icon + text) CRUD, sorting, listing.
 contact_procs.py          Contact form submission, rate limiting, duplicate detection, inbox management.
 icons.py                  Loads reaction GIF icon catalog and media icons from `server/static/icons/`.
@@ -70,7 +71,7 @@ Post view:         `/post/<name>`, `/edit_title`, `/edit_description`, `/edit_fi
 Discovery/Lists:   `/list/<what>`, `/fresh`, `/fresh/<post_type>`, `/next`, `/next/<post_type>`, `/random`, `/random/<post_type>`, `/get_overview`
 Files & Samples:   `/<file_path>/<name>`, `/<file_path>/<name>/<original>`, `/sample/<name>`, `/get_sample`, `/data/<name>`
 Reactions:         `/get_icons`, `/react`, `/edit_reaction`, `/delete_reaction`, `/delete_reactions`, `/delete_all_reactions`
-Auth & Users:      `/login`, `/register`, `/welcome`, `/logout`, `/captcha`, `/edit_user`, `/edit_user/<user_id>`, `/mod_user`, `/delete_users`, `/delete_normal_users`
+Auth & Users:      `/login`, `/login/otp`, `/recover`, `/register`, `/welcome`, `/logout`, `/captcha`, `/otp/status`, `/otp/setup`, `/otp/confirm`, `/otp/backup_codes`, `/otp/disable`, `/edit_user`, `/edit_user/<user_id>`, `/mod_user`, `/delete_users`, `/delete_normal_users`
 Contact & Inbox:   `/contact`, `/inbox`, `/inbox/read`, `/delete_messages`, `/delete_all_messages`
 Admin:             `/admin/<what>` (`posts`, `users`, `reactions`, `inbox`)
 Info / Misc:       `/message`, `/terms`, `/privacy`, `/robots.txt`
@@ -87,6 +88,8 @@ admin_base.jinja          Shared admin layout (extends `base.jinja`; uses `admin
   admin_reactions.jinja   Reactions list/admin view.
   admin_inbox.jinja       Contact inbox admin view.
 login.jinja               Login page (`login.css`, `captcha.js`, `login.js`).
+login_otp.jinja           Two-step OTP verification page (`login.css`, `login.js`).
+recover.jinja             OTP password recovery page (`login.css`, `captcha.js`, `login.js`).
 register.jinja            Registration page (`login.css`, `captcha.js`, `login.js`).
 welcome.jinja             Post-registration welcome (`welcome.css`, `welcome.js`).
 edit_user.jinja           User profile/account editor (`edit_user.css`, `edit_user.js`).
@@ -163,6 +166,7 @@ test_captcha_contact_inbox.py     CAPTCHA, contact form, rate limits, inbox.
 test_file_serving_security.py     File serving headers, path traversal, hotlink/privacy checks.
 test_listings_navigation.py       `/list/*`, `/fresh`, `/next`, `/random`, sorting, pagination.
 test_magic_concurrency.py         Magic conversion job limits and concurrency.
+test_otp_recovery.py              OTP setup, backup codes, two-step login, password recovery, admin OTP controls.
 test_posts_reactions.py           Post editing/deletion and reaction CRUD.
 test_security_parsers.py          Input validation, URL/filename/sort parsers.
 test_uploads.py                   Upload modes, deduplication, limits, cleanup.

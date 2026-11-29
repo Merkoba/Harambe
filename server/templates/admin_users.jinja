@@ -89,6 +89,10 @@
             <div class="header_text" data-sort="apiuser">API</div>
         </div>
 
+        <div id="otp" class="table_cell small" title="Has two-factor authentication enabled">
+            <div class="header_text" data-sort="otp">OTP</div>
+        </div>
+
         <div id="num_posts" class="table_cell small" title="The number of posts this user has done">
             <div class="header_text" data-sort="num_posts">Posts</div>
         </div>
@@ -115,7 +119,7 @@
         data-max_size="{{item.max_size_fill}}" data-reader="{{item.reader_str}}"
         data-mark="{{item.mark}}" data-reg_date="{{item.register_date_str}}"
         data-last_date="{{item.last_date_str}}" data-admin="{{item.admin_str}}"
-        data-lister="{{item.lister_str}}" data-reacter="{{item.reacter_str}}" data-mage="{{item.mage_str}}" data-apiuser="{{item.apiuser_str}}"
+        data-lister="{{item.lister_str}}" data-reacter="{{item.reacter_str}}" data-mage="{{item.mage_str}}" data-apiuser="{{item.apiuser_str}}" data-otp="{{item.otp_str}}"
         data-num_posts="{{item.num_posts}}" data-num_reactions="{{item.num_reactions}}"
         data-regdate_ago="{{item.regdate_ago}}" data-lastdate_ago="{{item.lastdate_ago}}"
         data-poster="{{item.poster_str}}" data-register_date="{{item.register_date_str}}"
@@ -160,6 +164,9 @@
 
             <!-- API -->
             <div class="table_cell small user_apiuser_cell">{{item.apiuser_str}}</div>
+
+            <!-- OTP -->
+            <div class="table_cell small user_otp_cell">{{item.otp_str}}</div>
 
             <!-- Posts -->
             <div class="table_cell small">{{item.num_posts}}</div>

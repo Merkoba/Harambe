@@ -48,10 +48,14 @@ class User:
     reacter: bool
     mage: bool
     apiuser: bool
+    otp_secret: str
+    otp_backup_codes: str
+    otp_enabled: bool
     poster_str: str
     reacter_str: str
     mage_str: str
     apiuser_str: str
+    otp_str: str
     num_posts: int
     num_reactions: int
     regdate_ago: str
@@ -77,6 +81,7 @@ user_types = {
     "reacter": "bool",
     "mage": "bool",
     "apiuser": "bool",
+    "otp": "bool",
 }
 
 USER_SORT_FIELDS = {
@@ -94,6 +99,7 @@ USER_SORT_FIELDS = {
     "reader",
     "mage",
     "apiuser",
+    "otp",
     "mark",
     "num_posts",
     "num_reactions",
@@ -182,6 +188,8 @@ def make_user(user: DbUser, now: int) -> User:
     reacter_str = "Yes" if user.reacter else "No"
     mage_str = "Yes" if user.mage else "No"
     apiuser_str = "Yes" if user.apiuser else "No"
+    otp_enabled = bool(user.otp_secret)
+    otp_str = "Yes" if otp_enabled else "No"
     num_posts = user.num_posts if user.num_posts else 0
     num_reactions = user.num_reactions if user.num_reactions else 0
     regdate_ago = utils.time_ago(user.register_date, now)
@@ -212,10 +220,14 @@ def make_user(user: DbUser, now: int) -> User:
         user.reacter,
         user.mage,
         user.apiuser,
+        user.otp_secret,
+        user.otp_backup_codes,
+        otp_enabled,
         poster_str,
         reacter_str,
         mage_str,
         apiuser_str,
+        otp_str,
         num_posts,
         num_reactions,
         regdate_ago,
@@ -260,6 +272,7 @@ USER_SQL_SORT_COLS = {
     "reader": "case when cast(reader as integer) != 0 then 1 else 0 end",
     "mage": "case when cast(mage as integer) != 0 then 1 else 0 end",
     "apiuser": "case when cast(apiuser as integer) != 0 then 1 else 0 end",
+    "otp": "case when otp_secret is not null and otp_secret != '' then 1 else 0 end",
     "mark": "coalesce(mark, '') collate nocase",
     "register_date": "cast(register_date as integer)",
     "last_date": "cast(last_date as integer)",
@@ -268,6 +281,7 @@ USER_SQL_SORT_COLS = {
 USER_PY_SORT_MAP = {
     "rpm": "rpm_fill",
     "max_size": "max_size_fill",
+    "otp": "otp_enabled",
 }
 
 
@@ -336,6 +350,7 @@ def get_users(
             "rpm",
             "reader_str",
             "apiuser_str",
+            "otp_str",
             "num_posts",
             "num_reactions",
         ]
@@ -598,6 +613,15 @@ def edit_user(
     except sqlite3.IntegrityError:
         return error("Username already exists")
 
+    # Admins can disable OTP on an existing user by unchecking the OTP checkbox.
+    if (
+        (mode == "edit")
+        and user
+        and user.otp_enabled
+        and (request.form.get("otp") is None)
+    ):
+        database.clear_user_otp([user.id])
+
     utils.bump_cache_epoch()
     return True, "Ok", user_id
 
@@ -848,6 +872,28 @@ def mod_user(
         return utils.bad("Invalid user ids")
 
     expected_type = user_types.get(what)
+
+    if what == "otp":
+        if not user.admin:
+            return utils.bad("Forbidden")
+
+        ok_bool, parsed_bool = parse_bool(value)
+
+        if not ok_bool:
+            return utils.bad("Invalid value")
+
+        if parsed_bool:
+            return utils.bad("OTP can only be disabled here")
+
+        database.clear_user_otp(clean_ids)
+
+        if user.id in clean_ids:
+            user.otp_secret = ""
+            user.otp_backup_codes = ""
+            user.otp_enabled = False
+            user.otp_str = "No"
+
+        return utils.ok()
 
     if (not expected_type) or (what not in database.MOD_USER_COLUMNS):
         return utils.bad("Invalid field")

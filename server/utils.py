@@ -576,7 +576,7 @@ def random_string(n: int) -> str:
 
 
 def captcha_enabled(purpose: str) -> bool:
-    """Return whether captcha is enabled for the given form ('login', 'register', 'contact', or 'upload')."""
+    """Return whether captcha is enabled for the given form ('login', 'register', 'recover', 'contact', or 'upload')."""
 
     if not config.captcha_enabled:
         return False
@@ -586,6 +586,9 @@ def captcha_enabled(purpose: str) -> bool:
 
     if purpose == "register":
         return bool(config.register_captcha_enabled)
+
+    if purpose == "recover":
+        return bool(config.recover_captcha_enabled)
 
     if purpose == "contact":
         return bool(config.contact_captcha_enabled)
@@ -601,6 +604,8 @@ def captcha_items(purpose: str) -> int:
 
     if purpose == "login":
         raw = config.login_captcha_items
+    elif purpose == "recover":
+        raw = config.recover_captcha_items
     elif purpose == "contact":
         raw = config.contact_captcha_items
     elif purpose == "upload":
@@ -616,6 +621,8 @@ def captcha_digits(purpose: str) -> int:
 
     if purpose == "login":
         raw = config.login_captcha_digits
+    elif purpose == "recover":
+        raw = config.recover_captcha_digits
     elif purpose == "contact":
         raw = config.contact_captcha_digits
     elif purpose == "upload":

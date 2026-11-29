@@ -111,6 +111,13 @@
             {% endif %}
         </div>
 
+        {% if user and user.otp_enabled %}
+        <div class="checkbox">
+            <div>OTP Enabled</div>
+            <input id="otp" name="otp" type="checkbox" checked>
+        </div>
+        {% endif %}
+
         <input type="submit" value="Submit">
     </form>
 

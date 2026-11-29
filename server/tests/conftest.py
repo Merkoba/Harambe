@@ -308,9 +308,13 @@ def apply_test_config_defaults(files_dir: Path, samples_dir: Path) -> None:
     config.captcha_enabled = False
     config.login_captcha_enabled = False
     config.register_captcha_enabled = False
+    config.recover_captcha_enabled = False
     config.contact_captcha_enabled = False
     config.upload_captcha_enabled = False
+    config.recover_captcha_items = 4
+    config.recover_captcha_digits = 1
     config.login_enabled = True
+    config.otp_recover_enabled = True
     config.register_enabled = True
     config.register_code = ""
     config.web_upload_enabled = True

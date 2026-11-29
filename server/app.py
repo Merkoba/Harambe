@@ -28,6 +28,7 @@ import base64
 import upload_procs
 import post_procs
 import user_procs
+import otp_procs
 import react_procs
 import contact_procs
 import database
@@ -507,6 +508,7 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         "user_id": user.id if user else 0,
         "username": user.username if user else "",
         "user_name": user.name if user else "",
+        "otp_enabled": bool(user and user.otp_enabled),
         "font_family": font_family,
         "font_size": font_size,
         "min_font_size": config.min_font_size,
@@ -1163,7 +1165,7 @@ def edit_privacy() -> Any:
 # AUTH
 
 
-CAPTCHA_PURPOSES = ("login", "register", "contact", "upload")
+CAPTCHA_PURPOSES = ("login", "register", "recover", "contact", "upload")
 
 
 def make_captcha(purpose: str) -> tuple[str, str]:
@@ -1187,7 +1189,7 @@ def request_captcha() -> Any:
     if (not isinstance(purpose, str)) or (purpose not in CAPTCHA_PURPOSES):
         return error_json
 
-    if purpose in ("login", "register"):
+    if purpose in ("login", "register", "recover"):
         current_user = get_user()
         is_admin = bool(current_user and current_user.admin)
 
@@ -1195,6 +1197,12 @@ def request_captcha() -> Any:
             return error_json
 
         if (purpose == "register") and (not config.register_enabled) and (not is_admin):
+            return error_json
+
+        if (purpose == "recover") and (
+            (not config.otp_recover_enabled)
+            or ((not config.login_enabled) and (not is_admin))
+        ):
             return error_json
     elif purpose == "upload":
         current_user = get_user()
@@ -1243,26 +1251,268 @@ def login() -> Any:
         return over()
 
     message = ""
+    message_ok = False
     entered_username = ""
 
-    if request.method == "POST":
+    if request.method == "GET":
+        stale_token = session.pop("otp_login_token", None)
+
+        if stale_token:
+            otp_procs.clear_login_challenge(stale_token)
+
+        notice = session.pop("login_notice", "")
+        login_error = session.pop("login_error", "")
+        saved_username = session.pop("login_username", "")
+
+        if isinstance(saved_username, str) and saved_username:
+            entered_username = saved_username
+
+        if isinstance(notice, str) and notice:
+            message = notice
+            message_ok = True
+        elif isinstance(login_error, str) and login_error:
+            message = login_error
+    elif request.method == "POST":
         entered_username = request.form.get("username", "").strip()
         ok, message, user = user_procs.login(request)
 
         if ok and user:
-            fill_session(user)
-            return after_login_url()
+            if user.otp_enabled:
+                prev_token = session.pop("otp_login_token", None)
+
+                if prev_token:
+                    otp_procs.clear_login_challenge(prev_token)
+
+                token = otp_procs.create_login_challenge(user)
+
+                if token:
+                    session["otp_login_token"] = token
+                    return redirect(url_for("login_otp"))
+
+                message = "Could not start two-factor login, please try again"
+            else:
+                fill_session(user)
+                return after_login_url()
 
     return render_template(
         "login.jinja",
         mode="login",
         message=message,
+        message_ok=message_ok,
         entered_username=entered_username,
         main_title=config.main_title,
         register_enabled=bool(config.register_enabled or is_admin),
+        otp_recover_enabled=bool(config.otp_recover_enabled),
         captcha_enabled=utils.captcha_enabled("login"),
         **common_configs(),
     )
+
+
+@app.route("/login/otp", methods=["GET", "POST"])
+@limiter.limit(rate_limit(10))
+@payload_check()
+def login_otp() -> Any:
+    current_user = get_user()
+    is_admin = bool(current_user and current_user.admin)
+
+    if (not config.login_enabled) and (not is_admin):
+        return over()
+
+    token = session.get("otp_login_token", "")
+    challenge = otp_procs.get_login_challenge(token)
+
+    if not challenge:
+        session.pop("otp_login_token", None)
+
+        if token:
+            session["login_error"] = "Login session expired, please log in again"
+
+        return redirect(url_for("login"))
+
+    message = ""
+
+    if request.method == "POST":
+        otp_code = request.form.get("otp_code", "")
+
+        ok, message, user, challenge_ended = otp_procs.verify_login_challenge(
+            token, otp_code
+        )
+
+        if ok and user:
+            session.pop("otp_login_token", None)
+            fill_session(user)
+            return after_login_url()
+
+        if challenge_ended:
+            session.pop("otp_login_token", None)
+            session["login_error"] = message
+            return redirect(url_for("login"))
+
+    resp = make_response(
+        render_template(
+            "login_otp.jinja",
+            mode="login_otp",
+            message=message,
+            entered_username=str(challenge.get("username", "")),
+            main_title=config.main_title,
+            **common_configs(),
+        )
+    )
+
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/recover", methods=["GET", "POST"])
+@limiter.limit(rate_limit(6))
+@payload_check()
+def recover() -> Any:
+    current_user = get_user()
+    is_admin = bool(current_user and current_user.admin)
+
+    if (not config.otp_recover_enabled) or (
+        (not config.login_enabled) and (not is_admin)
+    ):
+        return over()
+
+    message = ""
+    entered_username = ""
+
+    if request.method == "POST":
+        entered_username = request.form.get("username", "").strip()
+        ok, message = otp_procs.recover_password(request)
+
+        if ok:
+            session["login_notice"] = message
+            session["login_username"] = entered_username
+            return redirect(url_for("login"))
+
+    return render_template(
+        "recover.jinja",
+        mode="recover",
+        message=message,
+        entered_username=entered_username,
+        min_password_length=config.min_user_password_length,
+        main_title=config.main_title,
+        login_enabled=bool(config.login_enabled or is_admin),
+        captcha_enabled=utils.captcha_enabled("recover"),
+        **common_configs(),
+    )
+
+
+def json_no_store(payload: dict[str, Any], status: int = 200) -> Any:
+    """Build a JSON response with Cache-Control: no-store for sensitive OTP payloads."""
+    resp = make_response(jsonify(payload), status)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/otp/status", methods=["GET"])
+@limiter.limit(rate_limit(30))
+@payload_check()
+@login_required
+def otp_status() -> Any:
+    user = get_user()
+
+    if not user:
+        return error_json
+
+    return json_no_store(
+        {
+            "status": "ok",
+            "enabled": bool(user.otp_enabled),
+            "backup_remaining": otp_procs.count_backup_codes(user),
+        }
+    )
+
+
+@app.route("/otp/setup", methods=["POST"])
+@limiter.limit(rate_limit(10))
+@payload_check()
+@login_required
+def otp_setup() -> Any:
+    user = get_user()
+
+    if not user:
+        return error_json
+
+    ok, msg, data = otp_procs.start_setup(user)
+
+    if not ok:
+        return utils.bad(msg)
+
+    return json_no_store({"status": "ok", **data})
+
+
+@app.route("/otp/confirm", methods=["POST"])
+@limiter.limit(rate_limit(10))
+@payload_check()
+@login_required
+def otp_confirm() -> Any:
+    user = get_user()
+
+    if not user:
+        return error_json
+
+    data = request.get_json(silent=True) or {}
+    raw_code = data.get("code", "")
+    code = raw_code if isinstance(raw_code, str) else ""
+    ok, msg, codes = otp_procs.confirm_setup(user, code)
+
+    if not ok:
+        return utils.bad(msg)
+
+    return json_no_store(
+        {
+            "status": "ok",
+            "message": msg,
+            "backup_codes": codes,
+            "backup_remaining": len(codes),
+        }
+    )
+
+
+@app.route("/otp/backup_codes", methods=["POST"])
+@limiter.limit(rate_limit(6))
+@payload_check()
+@login_required
+def otp_backup_codes() -> Any:
+    user = get_user()
+
+    if not user:
+        return error_json
+
+    ok, msg, codes = otp_procs.regenerate_backup_codes(user)
+
+    if not ok:
+        return utils.bad(msg)
+
+    return json_no_store(
+        {
+            "status": "ok",
+            "message": msg,
+            "backup_codes": codes,
+            "backup_remaining": len(codes),
+        }
+    )
+
+
+@app.route("/otp/disable", methods=["POST"])
+@limiter.limit(rate_limit(6))
+@payload_check()
+@login_required
+def otp_disable() -> Any:
+    user = get_user()
+
+    if not user:
+        return error_json
+
+    ok, msg = otp_procs.disable_otp(user)
+
+    if not ok:
+        return utils.bad(msg)
+
+    return json_no_store({"status": "ok", "message": msg})
 
 
 @app.route("/register", methods=["GET", "POST"])

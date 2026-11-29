@@ -22,6 +22,7 @@
             App.user_id = {{user_id | default(0)}}
             App.username = {{username | default(0) | tojson | safe}}
             App.user_name = {{user_name | default(0) | tojson | safe}}
+            App.otp_enabled = {{otp_enabled | default(0) | tojson}}
             App.links = {{links | default(0) | tojson}}
             App.page = {{page | default(0)}}
             App.page_size = {{page_size | default(0) | tojson | safe}}
@@ -296,6 +297,7 @@
                     <div class="settings_label">Account</div>
                     <div class="settings_button settings_sub_button" id="settings_edit_name" title="Change your public name">Change Name</div>
                     <div class="settings_button settings_sub_button" id="settings_edit_password" title="Change your password">Change Password</div>
+                    <div class="settings_button settings_sub_button" id="settings_edit_otp" title="Manage two-factor authentication">Two-Factor Auth</div>
                 </div>
 
                 <div class="settings_item">
@@ -315,6 +317,53 @@
 
                 <div class="settings_item settings_footer">
                     <div class="settings_button settings_sub_button" id="settings_theme_picker" title="Open the welcome screen">Welcome Screen</div>
+                </div>
+            </div>
+        </template>
+
+        <template id="template_otp">
+            <div id="otp_container">
+                <div id="otp_loading" class="otp_note">Loading...</div>
+
+                <div id="otp_setup_section" class="otp_section hidden">
+                    <div class="otp_note">Scan this QR code with your authenticator app, or enter the key manually:</div>
+                    <div id="otp_qr_wrap">
+                        <img id="otp_qr" alt="OTP QR code">
+                    </div>
+                    <div id="otp_secret_row">
+                        <code id="otp_secret_text" class="mono"></code>
+                        <div class="settings_button otp_small_btn" id="otp_copy_secret" title="Copy secret key">Copy</div>
+                    </div>
+                    <input
+                        class="settings_widget"
+                        type="text"
+                        id="otp_setup_code"
+                        placeholder="6-digit code"
+                        maxlength="12"
+                        inputmode="numeric"
+                        autocomplete="one-time-code"
+                        autocapitalize="none"
+                        autocorrect="off"
+                        spellcheck="false"
+                    >
+                    <div class="settings_button settings_sub_button" id="otp_confirm_btn">Enable OTP</div>
+                </div>
+
+                <div id="otp_manage_section" class="otp_section hidden">
+                    <div class="otp_status">Two-factor authentication is enabled.</div>
+                    <div id="otp_backup_status" class="otp_note"></div>
+                    <div class="settings_button settings_sub_button" id="otp_regen_btn" title="Generate new one-time backup codes">New Backup Codes</div>
+                    <div class="settings_button settings_sub_button" id="otp_disable_btn" title="Disable two-factor authentication">Disable OTP</div>
+                </div>
+
+                <div id="otp_backup_section" class="otp_section hidden">
+                    <div class="otp_note">Save these one-time backup codes somewhere safe. Each code can be used once for login or password recovery.</div>
+                    <div id="otp_backup_list" class="mono"></div>
+                    <div class="otp_actions">
+                        <div class="settings_button otp_small_btn" id="otp_copy_codes">Copy</div>
+                        <div class="settings_button otp_small_btn" id="otp_download_codes">Download</div>
+                        <div class="settings_button otp_small_btn" id="otp_backup_done">Done</div>
+                    </div>
                 </div>
             </div>
         </template>
@@ -540,6 +589,10 @@
                 <div class="dialog_row">
                     <div id="user_edit_opts_username" class="aero_button">Username</div>
                     <div id="user_edit_opts_password" class="aero_button">Password</div>
+                </div>
+
+                <div class="dialog_row">
+                    <div id="user_edit_opts_otp_no" class="aero_button">OTP: Disable</div>
                 </div>
             </div>
         </template>

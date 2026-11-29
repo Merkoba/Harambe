@@ -63,6 +63,8 @@ schemas = {
         "reacter": "integer default 1",
         "mage": "integer default 0",
         "apiuser": "integer default 0",
+        "otp_secret": "text default ''",
+        "otp_backup_codes": "text default ''",
     },
     "messages": {
         "id": "integer primary key autoincrement",
@@ -166,6 +168,8 @@ class User:
     reacter: bool
     mage: bool
     apiuser: bool
+    otp_secret: str = field(default="", repr=False)
+    otp_backup_codes: str = field(default="", repr=False)
     num_posts: int | None = None
     num_reactions: int | None = None
 
@@ -1176,6 +1180,8 @@ def make_user(row: dict[str, Any]) -> User:
         reacter=bool(row.get("reacter")),
         mage=bool(row.get("mage")),
         apiuser=bool(row.get("apiuser")),
+        otp_secret=row.get("otp_secret") or "",
+        otp_backup_codes=row.get("otp_backup_codes") or "",
     )
 
 
@@ -1328,8 +1334,65 @@ def delete_normal_users() -> None:
 
 
 MOD_USER_COLUMNS = {
-    col for col in schemas["users"] if col != "id" and not col.startswith("foreign")
+    col
+    for col in schemas["users"]
+    if (col not in ("id", "otp_secret", "otp_backup_codes"))
+    and (not col.startswith("foreign"))
 }
+
+
+def set_user_otp(user_id: int, otp_secret: str, otp_backup_codes: str) -> None:
+    """Save a user's Base32 OTP secret and hashed backup codes."""
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(
+            "update users set otp_secret = ?, otp_backup_codes = ? where id = ?",
+            (otp_secret, otp_backup_codes, user_id),
+        )
+
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def update_user_backup_codes(user_id: int, otp_backup_codes: str) -> None:
+    """Update a user's stored hashed backup codes JSON."""
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(
+            "update users set otp_backup_codes = ? where id = ?",
+            (otp_backup_codes, user_id),
+        )
+
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def clear_user_otp(ids: list[int]) -> None:
+    """Disable OTP and remove backup codes for the given user IDs."""
+
+    if not ids:
+        return
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        placeholders = ", ".join("?" for _ in ids)
+
+        c.execute(
+            f"update users set otp_secret = '', otp_backup_codes = '' where id in ({placeholders})",
+            ids,
+        )
+
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def mod_user(ids: list[int], what: str, value: Any) -> None:

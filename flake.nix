@@ -58,6 +58,8 @@ nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
             ps.requests
             ps.libarchive-c
             ps.captcha
+            ps.pyotp
+            ps.segno
             ps.ruff
             ps.mypy
             ps.pytest

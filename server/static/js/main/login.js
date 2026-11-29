@@ -2,6 +2,7 @@ App.init = () => {
   let form = DOM.el(`#form`)
   let message_el = DOM.el(`#message`)
   let code_input = DOM.el(`#code`)
+  let otp_code_input = DOM.el(`#otp_code`)
   let username_input = DOM.el(`#username`)
   let password_input = DOM.el(`#password`)
   let password_2_input = DOM.el(`#password_2`)
@@ -10,7 +11,8 @@ App.init = () => {
   let caps_hint = DOM.el(`#caps_hint`)
   let submit_btn = DOM.el(`.submit_btn`)
   let toggle_btns = DOM.els(`.toggle_pw`)
-  let is_register = Boolean(password_2_input)
+  let is_register = App.mode === `register`
+  let is_new_password = Boolean(password_2_input)
   let username_re = /^[A-Za-z0-9]+$/
 
   if (submit_btn && !submit_btn.dataset.label) {
@@ -19,6 +21,7 @@ App.init = () => {
 
   function show_error(text, focus_el = null) {
     if (message_el) {
+      message_el.classList.remove(`message_ok`)
       message_el.textContent = text
       DOM.show(message_el)
     }
@@ -31,6 +34,7 @@ App.init = () => {
 
   function clear_error() {
     if (message_el) {
+      message_el.classList.remove(`message_ok`)
       message_el.textContent = ``
       DOM.hide(message_el)
     }
@@ -235,6 +239,12 @@ App.init = () => {
         }
       }
 
+      if (otp_code_input && !otp_code_input.value.trim()) {
+        e.preventDefault()
+        show_error(`Missing authentication code`, otp_code_input)
+        return
+      }
+
       if (password_input) {
         let pw = password_input.value
         let min_len = parseInt(password_input.getAttribute(`minlength`) || `3`, 10)
@@ -245,7 +255,7 @@ App.init = () => {
           return
         }
 
-        if (is_register && (pw.length < min_len)) {
+        if (is_new_password && (pw.length < min_len)) {
           e.preventDefault()
           show_error(`Password must be at least ${min_len} characters`, password_input)
           return
@@ -298,6 +308,7 @@ App.init = () => {
     let focus_order = [
       code_input,
       username_input,
+      otp_code_input,
       password_input,
       password_2_input,
     ]

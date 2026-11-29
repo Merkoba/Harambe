@@ -1,0 +1,53 @@
+{% extends "base.jinja" %}
+
+{% block head %}
+<title>Two-Factor Login - {{main_title}}</title>
+<link rel="stylesheet" href="/static/css/login.css">
+<script src="/static/js/main/captcha.js"></script>
+<script src="/static/js/main/login.js"></script>
+{% endblock %}
+
+{% block body %}
+<div id="main">
+    <div id="box">
+        <div id="title">Two-Factor Login</div>
+
+        {% if entered_username %}
+        <div class="login_note">Verifying login for <strong>{{entered_username}}</strong></div>
+        {% endif %}
+
+        <div id="message" role="alert"{% if not message %} class="hidden"{% endif %}>{{message}}</div>
+
+        <form id="form" action="/login/otp" method="post">
+            <div class="field">
+                <div class="field_top">
+                    <label for="otp_code">Authentication Code</label>
+                    <span class="hint">6-digit or backup</span>
+                </div>
+                <input
+                    type="text"
+                    id="otp_code"
+                    name="otp_code"
+                    placeholder="123456 or XXXX-XXXX"
+                    maxlength="16"
+                    autocomplete="one-time-code"
+                    autocapitalize="characters"
+                    autocorrect="off"
+                    spellcheck="false"
+                    enterkeyhint="go"
+                    required
+                >
+            </div>
+
+            <button type="submit" id="verify_otp" class="submit_btn" data-busy="Verifying">Verify</button>
+        </form>
+
+        <div id="links">
+            <a href="/login">Back to Login</a>
+            <span class="sep">|</span>
+            <a href="/">Home</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

@@ -1,0 +1,133 @@
+{% extends "base.jinja" %}
+
+{% block head %}
+<title>Recover Password - {{main_title}}</title>
+<link rel="stylesheet" href="/static/css/login.css">
+<script src="/static/js/main/captcha.js"></script>
+<script src="/static/js/main/login.js"></script>
+{% endblock %}
+
+{% block body %}
+<div id="main">
+    <div id="box">
+        <div id="title">Recover Password</div>
+
+        <div id="message" role="alert"{% if not message %} class="hidden"{% endif %}>{{message}}</div>
+
+        <form id="form" action="/recover" method="post">
+            <div class="field">
+                <label for="username">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    name="username"
+                    value="{{entered_username}}"
+                    placeholder="Username"
+                    maxlength="{{max_username_length}}"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    spellcheck="false"
+                    enterkeyhint="next"
+                    required
+                >
+            </div>
+
+            <div class="field">
+                <div class="field_top">
+                    <label for="otp_code">Authentication Code</label>
+                    <span class="hint">OTP or backup</span>
+                </div>
+                <input
+                    type="text"
+                    id="otp_code"
+                    name="otp_code"
+                    placeholder="123456 or XXXX-XXXX"
+                    maxlength="16"
+                    autocomplete="one-time-code"
+                    autocapitalize="characters"
+                    autocorrect="off"
+                    spellcheck="false"
+                    enterkeyhint="next"
+                    required
+                >
+            </div>
+
+            <div class="field">
+                <div class="field_top">
+                    <label for="password">New Password</label>
+                    <span id="caps_hint" class="hint hidden">Caps Lock</span>
+                </div>
+                <div class="password_wrap">
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        placeholder="Min {{min_password_length}} characters"
+                        minlength="{{min_password_length}}"
+                        maxlength="{{max_password_length}}"
+                        autocomplete="new-password"
+                        enterkeyhint="next"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="toggle_pw"
+                        data-target="password"
+                        aria-label="Show password"
+                        aria-pressed="false"
+                    >Show</button>
+                </div>
+            </div>
+
+            <div class="field">
+                <div class="field_top">
+                    <label for="password_2">Repeat Password</label>
+                    <span id="password_hint" class="hint hidden"></span>
+                </div>
+                <div class="password_wrap">
+                    <input
+                        type="password"
+                        id="password_2"
+                        name="password_2"
+                        placeholder="Repeat new password"
+                        minlength="{{min_password_length}}"
+                        maxlength="{{max_password_length}}"
+                        autocomplete="new-password"
+                        enterkeyhint="go"
+                        required
+                    >
+                    <button
+                        type="button"
+                        class="toggle_pw"
+                        data-target="password_2"
+                        aria-label="Show repeated password"
+                        aria-pressed="false"
+                    >Show</button>
+                </div>
+            </div>
+
+            {% if captcha_enabled %}
+            <div class="field captcha_field hidden" id="captcha_field" data-captcha-purpose="recover">
+                <div class="field_top">
+                    <label for="solution">Captcha</label>
+                    <button type="button" id="captcha_refresh" class="captcha_refresh">New puzzle</button>
+                </div>
+                {% include "captcha.jinja" %}
+            </div>
+            {% endif %}
+
+            <button type="submit" id="recover" class="submit_btn" data-busy="Resetting">Reset Password</button>
+        </form>
+
+        <div id="links">
+            <a href="/">Home</a>
+            {% if login_enabled %}
+            <span class="sep">|</span>
+            <a href="/login">Login</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+

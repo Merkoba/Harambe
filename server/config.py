@@ -276,6 +276,9 @@ class Config:
         # Login page will be enabled
         self.login_enabled: bool = True
 
+        # Enable OTP-based password recovery on the login page (/recover)
+        self.otp_recover_enabled: bool = True
+
         # Register page will be enabled
         self.register_enabled: bool = True
 
@@ -453,7 +456,7 @@ class Config:
         # Max captcha time in seconds before a captcha expires
         self.max_captcha_time: int = 180
 
-        # Master toggle to enable or disable all captchas (login, registration, contact, and upload)
+        # Master toggle to enable or disable all captchas (login, registration, recover, contact, and upload)
         self.captcha_enabled: bool = True
 
         # Enable captcha for login (requires captcha_enabled = True)
@@ -461,6 +464,9 @@ class Config:
 
         # Enable captcha for registration (requires captcha_enabled = True)
         self.register_captcha_enabled: bool = True
+
+        # Enable captcha for OTP password recovery (requires captcha_enabled = True)
+        self.recover_captcha_enabled: bool = True
 
         # Enable captcha for the contact form (requires captcha_enabled = True)
         self.contact_captcha_enabled: bool = True
@@ -471,12 +477,14 @@ class Config:
         # Number of operands in the captcha (minimum 2, e.g. 4 -> "34+12+56+78")
         self.login_captcha_items: int = 2
         self.register_captcha_items: int = 4
+        self.recover_captcha_items: int = 4
         self.contact_captcha_items: int = 3
         self.upload_captcha_items: int = 2
 
         # Number of digits per operand in sum captchas (1 -> 1-9, 2 -> 10-99, etc.)
         self.login_captcha_digits: int = 1
         self.register_captcha_digits: int = 2
+        self.recover_captcha_digits: int = 1
         self.contact_captcha_digits: int = 1
         self.upload_captcha_digits: int = 1
 
