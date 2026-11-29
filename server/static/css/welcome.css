@@ -295,14 +295,15 @@ body, html {
 }
 
 .preview_btn_aero {
-    background: linear-gradient(to bottom, var(--p_btn1), var(--p_btn2));
+    background-color: var(--p_btn1);
+    background-image: linear-gradient(to bottom, var(--p_btn1), var(--p_btn2));
     color: var(--p_btn_text);
     border: 1px solid rgba(120, 120, 120, 0.55);
-    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
 }
 
 .theme_card:hover .preview_btn_aero {
-    background: linear-gradient(to bottom, var(--p_btn1), var(--p_btn3));
+    background-color: var(--p_btn3);
+    background-image: none;
 }
 
 /* Card metadata footer */

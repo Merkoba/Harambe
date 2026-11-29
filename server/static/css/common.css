@@ -295,13 +295,13 @@ textarea#prompt_input {
     white-space: nowrap;
     gap: 1rem;
 
-    background: linear-gradient(to bottom,
+    background-color: var(--button_background_color_1);
+    background-image: linear-gradient(to bottom,
     var(--button_background_color_1),
     var(--button_background_color_2));
 
     box-shadow: inset 0 1px 3px rgb(0 0 0 / 30%);
-    text-shadow: 0 1px 1px rgb(0 0 0 / 30%);
-    transition: all 0.2s ease-in-out;
+    transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     min-width: 11.5em;
     user-select: none;
 }
@@ -309,17 +309,20 @@ textarea#prompt_input {
 .aero_button:hover,
 .aero_button_2:hover
 {
-    background: linear-gradient(to bottom,
-    var(--button_background_color_1),
-    var(--button_background_color_3));
-
-    border-color: var(--button_background_color_3);
+    background-color: var(--button_background_color_3);
+    background-image: none;
+    border-color: rgb(0 0 0 / 60%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 2px 6px rgb(0 0 0 / 22%);
 }
 
-.aero_button:active {
-    background: linear-gradient(to bottom,
-    var(--button_background_color_3),
-    var(--button_background_color_2));
+.aero_button:active,
+.aero_button_2:active {
+    background-color: var(--button_background_color_2);
+    background-image: linear-gradient(to bottom,
+    var(--button_background_color_2),
+    var(--button_background_color_1));
+
+    box-shadow: inset 0 2px 4px rgb(0 0 0 / 35%);
 }
 
 .aero_text {
@@ -485,7 +488,7 @@ select.settings_widget {
 
 .settings_button:hover {
     background-color: var(--button_background_color_3);
-    border-color: var(--button_background_color_2);
+    border-color: rgb(0 0 0 / 55%);
 }
 
 .settings_button:active {

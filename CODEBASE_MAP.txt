@@ -59,7 +59,7 @@ Standalone CLI / maintenance scripts in `server/`:
 
 Config & themes in `server/`:
   config.toml             Local server config (gitignored, hot-reloaded on save).
-  themes/*.toml           17 built-in color themes (`arctic`, `blossom`, `cherry`, `contrast`, `crimson`, `forest`, `golden`, `light`, `midnight`, `mocha`, `neon`, `ocean`, `pastel`, `purple`, `sepia`, `sunset`, `teal`).
+  themes/*.toml           14 built-in color themes (`arctic`, `blossom`, `cherry`, `contrast`, `crimson`, `forest`, `midnight`, `mocha`, `neon`, `ocean`, `pastel`, `purple`, `sepia`, `teal`).
   requirements.txt        Python dependencies.
   ruff.toml               Ruff linter settings.
 
