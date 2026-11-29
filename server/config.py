@@ -66,7 +66,7 @@ class Config:
         self.media_icons: dict[str, str] = {}
         icons.fill(self)
 
-        # Check themes.py to see all the theme names
+        # Check server/themes/ to see all the theme names
         self.theme: str = "blossom"
 
         # Secret key for security
