@@ -844,8 +844,13 @@ App.modal_open = () => {
   return App.any_modal_open()
 }
 
+// Treat Settings as active only when it is the topmost modal so child prompts keep keyboard shortcuts.
 App.settings_open = () => {
-  return App.msg_settings && App.msg_settings.is_open()
+  if (!App.msg_settings || !App.msg_settings.is_open()) {
+    return false
+  }
+
+  return Boolean(Msg.msg && (Msg.msg.highest_instance() === App.msg_settings))
 }
 
 App.input_focused = () => {

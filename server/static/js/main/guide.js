@@ -36,9 +36,7 @@ App.menu_guides = {
     items: {
       you_opts_browse: `Browse lists of your posts & reactions`,
       you_opts_explore: `Explore random & next of your posts`,
-      you_opts_edit_settings: `Pick themes, font size & style`,
-      you_opts_edit_name: `Change your public display name`,
-      you_opts_edit_password: `Update your account password`,
+      you_opts_edit_settings: `Themes, fonts, name & password`,
       you_opts_logout: `Sign out of your session`,
       you_opts_back: `Head back to the main menu`,
     },

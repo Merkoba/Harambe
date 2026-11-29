@@ -1,3 +1,30 @@
+// Create a per-setting debouncer that tracks pending changes so closing Settings can flush them.
+App.create_setting_debouncer = (fn, delay = 800) => {
+  let pending = false
+
+  let debouncer = App.create_debouncer(() => {
+    pending = false
+    fn()
+  }, delay)
+
+  return {
+    call: () => {
+      pending = true
+      debouncer.call()
+    },
+    flush: () => {
+      if (pending) {
+        pending = false
+        debouncer.now()
+      }
+    },
+    now: () => {
+      pending = false
+      debouncer.now()
+    },
+  }
+}
+
 App.show_settings = () => {
   let created = App.msg_settings !== undefined
 
@@ -9,9 +36,19 @@ App.show_settings = () => {
 
   if (created) {
     let select = DOM.el(`#settings_theme`)
+    let font_size = DOM.el(`#settings_font_size`)
+    let font_family = DOM.el(`#settings_font_family`)
 
     if (select) {
       select.value = App.get_cookie(`theme`) || App.theme
+    }
+
+    if (font_size) {
+      font_size.value = App.sanitize_font_size(App.get_cookie(`font_size`) || App.font_size)
+    }
+
+    if (font_family) {
+      font_family.value = App.get_cookie(`font_family`) || App.font_family
     }
   }
 
@@ -36,14 +73,62 @@ App.show_settings = () => {
     }
 
     select.value = App.get_cookie(`theme`) || App.theme
+    let font_size = DOM.el(`#settings_font_size`)
+    font_size.value = App.sanitize_font_size(App.get_cookie(`font_size`) || App.font_size)
+    let font_family = DOM.el(`#settings_font_family`)
+    font_family.value = App.get_cookie(`font_family`) || App.font_family
+
+    function apply_theme() {
+      let value = select.value
+
+      if (!value) {
+        return
+      }
+
+      App.set_theme(value)
+
+      if (App.theme_colors && App.theme_colors[value]) {
+        App.apply_theme_colors(App.theme_colors[value])
+      }
+    }
+
+    function apply_font_size() {
+      let value = App.sanitize_font_size(font_size.value)
+      font_size.value = value
+      App.set_cookie(`font_size`, value)
+      App.set_css_var(`font_size`, `${value}px`)
+    }
+
+    function apply_font_family() {
+      let value = font_family.value.trim() || App.font_family || `sans-serif`
+      font_family.value = value
+      App.set_cookie(`font_family`, value)
+      App.set_css_var(`font_family`, value)
+    }
+
+    let theme_debouncer = App.create_setting_debouncer(apply_theme, 800)
+    let font_size_debouncer = App.create_setting_debouncer(apply_font_size, 800)
+    let font_family_debouncer = App.create_setting_debouncer(apply_font_family, 800)
+
+    function flush_settings() {
+      theme_debouncer.flush()
+      font_size_debouncer.flush()
+      font_family_debouncer.flush()
+    }
+
+    App.msg_settings.options.after_close = flush_settings
 
     DOM.ev(select, `change`, () => {
-      App.set_theme(select.value)
+      theme_debouncer.call()
     })
 
-    App.cycle_select(`theme`)
+    App.cycle_select(`theme`, () => {
+      theme_debouncer.call()
+    })
 
     DOM.ev(`#settings_theme_picker`, `click`, () => {
+      flush_settings()
+
       if (window.location.pathname === `/welcome`) {
         App.msg_settings.close()
         return
@@ -53,21 +138,17 @@ App.show_settings = () => {
       App.location(`/welcome?from=settings&next=${next}`)
     })
 
-    let font_size = DOM.el(`#settings_font_size`)
-    font_size.value = App.sanitize_font_size(App.get_cookie(`font_size`) || App.font_size)
-
-    function save_font_size() {
-      font_size.value = App.sanitize_font_size(font_size.value)
-      App.set_cookie(`font_size`, font_size.value)
-    }
+    DOM.ev(font_size, `input`, () => {
+      font_size_debouncer.call()
+    })
 
     DOM.ev(font_size, `blur`, () => {
-      save_font_size()
+      font_size_debouncer.flush()
     })
 
     DOM.ev(font_size, `keydown`, (e) => {
       if (e.key === `Enter`) {
-        save_font_size()
+        font_size_debouncer.now()
       }
     })
 
@@ -77,12 +158,22 @@ App.show_settings = () => {
       fs_cycles.push(String(i))
     }
 
-    App.register_cycle(fs_cycles, `font_size`, false)
-    let font_family = DOM.el(`#settings_font_family`)
-    font_family.value = App.get_cookie(`font_family`) || App.font_family
+    App.register_cycle(fs_cycles, `font_size`, false, () => {
+      font_size_debouncer.call()
+    })
+
+    DOM.ev(font_family, `input`, () => {
+      font_family_debouncer.call()
+    })
 
     DOM.ev(font_family, `blur`, () => {
-      App.set_cookie(`font_family`, font_family.value)
+      font_family_debouncer.flush()
+    })
+
+    DOM.ev(font_family, `keydown`, (e) => {
+      if (e.key === `Enter`) {
+        font_family_debouncer.now()
+      }
     })
 
     let ff_cycles = [
@@ -93,28 +184,29 @@ App.show_settings = () => {
       `fantasy`,
     ]
 
-    App.register_cycle(ff_cycles, `font_family`)
-
-    DOM.ev(`#settings_reset`, `click`, () => {
-      if (confirm(`Are you sure you want to reset the settings?`)) {
-        App.clear_cookie(`theme`)
-        App.clear_cookie(`font_size`)
-        App.clear_cookie(`font_family`)
-        App.reload()
-      }
+    App.register_cycle(ff_cycles, `font_family`, true, () => {
+      font_family_debouncer.call()
     })
 
-    DOM.ev(`#settings_apply`, `click`, () => {
-      save_font_size()
-      App.reload()
+    DOM.ev(`#settings_edit_name`, `click`, () => {
+      App.edit_name()
     })
 
-    App.register_default_setting(`font_size`, `18`)
-    App.register_default_setting(`font_family`, `sans-serif`)
+    DOM.ev(`#settings_edit_password`, `click`, () => {
+      App.edit_password()
+    })
+
+    App.register_default_setting(`font_size`, `18`, () => {
+      font_size_debouncer.call()
+    })
+
+    App.register_default_setting(`font_family`, `sans-serif`, () => {
+      font_family_debouncer.call()
+    })
   }
 }
 
-App.register_cycle = (cycles, name, wrap = true) => {
+App.register_cycle = (cycles, name, wrap = true, on_change = null) => {
   let prev = DOM.el(`#settings_${name}_prev`)
   let next = DOM.el(`#settings_${name}_next`)
   let el = DOM.el(`#settings_${name}`)
@@ -144,7 +236,13 @@ App.register_cycle = (cycles, name, wrap = true) => {
     }
 
     el.value = cycles[index]
-    App.set_cookie(name, el.value)
+
+    if (on_change) {
+      on_change(el.value)
+    }
+    else {
+      App.set_cookie(name, el.value)
+    }
   }
 
   DOM.ev(prev, `click`, () => {
@@ -161,7 +259,7 @@ App.register_cycle = (cycles, name, wrap = true) => {
   })
 }
 
-App.cycle_select = (name) => {
+App.cycle_select = (name, on_change = null) => {
   let select = DOM.el(`#settings_${name}`)
 
   DOM.ev(select, `wheel`, (e) => {
@@ -189,7 +287,14 @@ App.cycle_select = (name) => {
     }
 
     select.value = cycles[index]
-    App.set_theme(select.value)
+
+    if (on_change) {
+      on_change(select.value)
+    }
+    else {
+      App.set_theme(select.value)
+    }
+
     e.preventDefault()
   })
 }
@@ -220,10 +325,16 @@ App.sanitize_font_size = (value) => {
   return String(num)
 }
 
-App.register_default_setting = (name, value) => {
+App.register_default_setting = (name, value, on_change = null) => {
   DOM.ev(`#settings_label_${name}`, `middle_click`, (e) => {
     DOM.el(`#settings_${name}`).value = value
-    App.set_cookie(name, value)
+
+    if (on_change) {
+      on_change(value)
+    }
+    else {
+      App.set_cookie(name, value)
+    }
   })
 }
 

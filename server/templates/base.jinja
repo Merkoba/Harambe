@@ -286,8 +286,6 @@
                 <div id="you_opts_browse" class="aero_button">Browse</div>
                 <div id="you_opts_explore" class="aero_button">Explore</div>
                 <div id="you_opts_edit_settings" class="aero_button">Settings</div>
-                <div id="you_opts_edit_name" class="aero_button">Name</div>
-                <div id="you_opts_edit_password" class="aero_button">Password</div>
                 <div id="you_opts_logout" class="aero_button">Logout</div>
             </div>
         </template>
@@ -310,9 +308,13 @@
                     <input class="settings_widget" type="text" placeholder="Enter value" id="settings_font_family">
                 </div>
 
-                <div id="settings_buttons">
-                    <div class="settings_button" id="settings_reset">Reset</div>
-                    <div class="settings_button" id="settings_apply">Apply</div>
+                <div class="settings_item settings_section">
+                    <div class="settings_label">Account</div>
+
+                    <div class="settings_row">
+                        <div class="settings_button" id="settings_edit_name" title="Change your public name">Name</div>
+                        <div class="settings_button" id="settings_edit_password" title="Change your password">Password</div>
+                    </div>
                 </div>
             </div>
         </template>

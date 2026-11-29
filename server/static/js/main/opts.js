@@ -277,33 +277,13 @@ App.setup_you_opts = (show = false, parent = ``) => {
       })
 
       App.bind_button({
-        what: `${name}_opts_edit_name`,
-        func: () => {
-          App.edit_name()
-        },
-        icon: App.icon(`name`),
-        close: false,
-        title: `Change your public name`,
-      })
-
-      App.bind_button({
-        what: `${name}_opts_edit_password`,
-        func: () => {
-          App.edit_password()
-        },
-        icon: App.icon(`password`),
-        close: false,
-        title: `Change your password`,
-      })
-
-      App.bind_button({
         what: `${name}_opts_edit_settings`,
         func: () => {
           App.show_settings()
         },
         icon: App.icon(`settings`),
         close: false,
-        title: `Change some personal settings`,
+        title: `Change your personal and account settings`,
       })
 
       App.bind_button({
