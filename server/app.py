@@ -805,18 +805,29 @@ def random_post(post_type: str | None = None) -> Any:
     if (post_type is not None) and (post_type not in MEDIA_TYPES):
         return over()
 
-    def action() -> database.Post | None:
-        used_ids = get_used_ids()
-
+    def fetch(ignore_ids: list[int]) -> database.Post | None:
         return database.get_random_post(
-            used_ids, user_id=target_user_id, post_type=post_type
+            ignore_ids, user_id=target_user_id, post_type=post_type
         )
 
-    db_post = action()
+    used_ids = get_used_ids()
+    db_post = fetch(used_ids)
 
-    if not db_post:
-        reset_used_ids(1)
-        db_post = action()
+    # All matching posts were seen recently; keep only the last ID
+    # to avoid an immediate repeat when at least two options exist.
+    if (not db_post) and (len(used_ids) > 1):
+        db_post = fetch(used_ids[-1:])
+
+        if db_post:
+            reset_used_ids(1)
+
+    # Only one matching post exists (and it is the last seen ID);
+    # clear the exclusion list so /random still lands on it.
+    if (not db_post) and used_ids:
+        db_post = fetch([])
+
+        if db_post:
+            reset_used_ids()
 
     if db_post:
         add_used_id(db_post.id)

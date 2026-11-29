@@ -164,16 +164,16 @@
                 <div id="menu_opts_search" class="aero_button">Search</div>
                 {% endif %}
 
-                {% if is_admin %}
-                <div id="menu_opts_admin" class="aero_button">Admin</div>
-                {% endif %}
-
                 {% if is_user %}
                 <div id="menu_opts_you" class="aero_button">You</div>
                 {% endif %}
 
                 {% if show_links %}
                 <div id="menu_opts_links" class="aero_button">Links</div>
+                {% endif %}
+
+                {% if is_admin %}
+                <div id="menu_opts_admin" class="aero_button">Admin</div>
                 {% endif %}
 
                 {% if not is_user %}

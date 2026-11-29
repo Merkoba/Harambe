@@ -226,6 +226,38 @@ def test_random_post_avoids_immediate_repeats_and_resets_when_exhausted(
     assert r3.get_json()["id"] == first_id
 
 
+def test_random_post_falls_back_when_only_one_option_exists(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """/random and /random/<type> still return the post when only one matching option exists."""
+    author = make_user("soloauthor", "pass12345", lister=True)
+    only_txt = insert_post(author.id, "solotxt", ext="txt", mtype="text/plain", date=100)
+    login_as(client, author)
+
+    # Repeated /random rolls with a single total post must keep landing on it instead of returning 204.
+    for _ in range(3):
+        resp = client.get("/random?json=true")
+        assert resp.status_code == 200
+        assert resp.get_json()["id"] == only_txt.id
+
+    # Add a single image post; repeated /random/image rolls must also keep landing on it.
+    only_img = insert_post(author.id, "soloimg", ext="png", mtype="image/png", date=200)
+
+    for _ in range(3):
+        resp = client.get("/random/image?json=true")
+        assert resp.status_code == 200
+        assert resp.get_json()["id"] == only_img.id
+
+    # A media type with zero matching posts still returns 204 without breaking subsequent /random rolls.
+    empty = client.get("/random/flash?json=true")
+    assert empty.status_code == 204
+    after = client.get("/random?json=true")
+    assert after.status_code == 200
+    assert after.get_json()["id"] == only_txt.id
+
+
 def test_get_overview_returns_only_listed_items_and_respects_toggle(
     client: FlaskClient,
     make_user: Callable[..., user_procs.User],
