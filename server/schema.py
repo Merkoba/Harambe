@@ -36,7 +36,7 @@ def make_database() -> None:
                     defvalue = match.group(1)
 
                     c.execute(
-                        f"update {what} set {column} = {defvalue} where {column} is null"
+                        f"update {what} set {column} = {defvalue} where {column} is null or {column} = ''"
                     )
 
     for table in tables:

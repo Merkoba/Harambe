@@ -582,32 +582,36 @@ App.sort_action = (what, desc = false, page = false) => {
   if (page) {
     let container = DOM.el(`#items_container`)
     let items = App.get_items()
+    let date_fields = [`date`, `register_date`, `last_date`]
+    let numeric_fields = [`rpm`, `max_size`, `size`, `views`, `num_posts`, `num_reactions`, `read`]
+    let is_date = date_fields.includes(what)
+    let is_numeric = is_date || numeric_fields.includes(what)
+
+    // Invert date Asc/Desc to match server-side convention (Asc = newest first, Desc = oldest first)
+    let effective_desc = is_date ? !desc : desc
+
+    let data_key = is_date ? `${what}_ts` : what
+
+    if (what === `media_type`) {
+      data_key = `media_type_str`
+    }
 
     items.sort((a, b) => {
-      let value_a = a.dataset[what]
-      let value_b = b.dataset[what]
+      let value_a = a.dataset[data_key]
+      let value_b = b.dataset[data_key]
 
-      // Handle undefined/null values
-      if (!value_a && !value_b) {return 0}
-
-      if (!value_a) {return desc ? -1 : 1}
-
-      if (!value_b) {return desc ? 1 : -1}
-
-      // Try to parse as numbers first (skip IP addresses, where parseFloat truncates)
-      if (what !== `ip`) {
-        let num_a = parseFloat(value_a)
-        let num_b = parseFloat(value_b)
+      if (is_numeric) {
+        let num_a = Number(value_a)
+        let num_b = Number(value_b)
 
         if (!isNaN(num_a) && !isNaN(num_b)) {
-          return desc ? num_b - num_a : num_a - num_b
+          return effective_desc ? num_b - num_a : num_a - num_b
         }
       }
 
-      // Fall back to string comparison
-      let str_a = value_a.toString().toLowerCase()
-      let str_b = value_b.toString().toLowerCase()
-      return desc ? str_b.localeCompare(str_a) : str_a.localeCompare(str_b)
+      let str_a = (value_a ?? ``).toString().toLowerCase()
+      let str_b = (value_b ?? ``).toString().toLowerCase()
+      return effective_desc ? str_b.localeCompare(str_a) : str_a.localeCompare(str_b)
     })
 
     container.innerHTML = ``
@@ -617,15 +621,12 @@ App.sort_action = (what, desc = false, page = false) => {
     }
   }
   else {
-    if (desc) {
-      what = what + `_desc`
-    }
-    else {
-      what = what + `_asc`
-    }
-
-    let ms = App.mode_string()
-    App.location(`/${ms}?sort=${what}`)
+    let sort_param = desc ? `${what}_desc` : `${what}_asc`
+    let url = new URL(window.location.href)
+    url.searchParams.set(`sort`, sort_param)
+    url.searchParams.delete(`page`)
+    url.searchParams.delete(`random`)
+    App.location(url.href)
   }
 }
 
@@ -1537,7 +1538,8 @@ App.doc_click = (e, mode) => {
     App.show_inbox_message(item)
   }
   else if (e.target.closest(`.header_text`)) {
-    let sort = e.target.dataset.sort
+    let header = e.target.closest(`.header_text`)
+    let sort = header.dataset.sort
 
     if (sort) {
       App.do_sort(sort)

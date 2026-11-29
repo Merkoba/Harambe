@@ -18,6 +18,7 @@ import unicodedata
 import subprocess
 import mimetypes
 import requests
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any, TYPE_CHECKING
@@ -522,7 +523,23 @@ def run_cmd(
         raise
 
 
-def do_sort(items: Items, sort: str, different: list[str]) -> None:
+def sort_key_value(value: Any) -> Any:
+    """Normalize a sort attribute so strings compare case-insensitively."""
+
+    if isinstance(value, str):
+        return value.lower()
+
+    return value
+
+
+def do_sort(
+    items: Items,
+    sort: str,
+    different: list[str],
+    key_map: dict[str, str] | None = None,
+    key_getters: dict[str, Callable[[Any], Any]] | None = None,
+) -> None:
+    """Sort items in place by field name, matching SQL case-insensitive order and id tie-breaking."""
     split = sort.split("_")
     key = "_".join(split[0:-1])
     order = split[-1]
@@ -531,7 +548,19 @@ def do_sort(items: Items, sort: str, different: list[str]) -> None:
     if order == "desc":
         reverse = not reverse
 
-    items.sort(key=lambda x: getattr(x, key), reverse=reverse)
+    getter = key_getters.get(key) if key_getters else None
+    attr = key_map.get(key, key) if key_map else key
+
+    if getter is not None:
+        items.sort(
+            key=lambda x: (sort_key_value(getter(x)), getattr(x, "id", 0)),
+            reverse=reverse,
+        )
+    else:
+        items.sort(
+            key=lambda x: (sort_key_value(getattr(x, attr)), getattr(x, "id", 0)),
+            reverse=reverse,
+        )
 
 
 def random_int(min: int, max: int) -> int:

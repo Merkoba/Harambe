@@ -262,12 +262,20 @@ def get_messagelist() -> list[ContactMessage]:
 
 MESSAGE_SQL_SORT_COLS = {
     "id": "id",
-    "subject": "subject",
-    "contact": "contact",
-    "username": "username",
-    "body": "body",
+    "subject": "coalesce(subject, '') collate nocase",
+    "contact": "coalesce(contact, '') collate nocase",
+    "username": "coalesce(username, '') collate nocase",
+    "sender_str": (
+        "case"
+        " when contact is not null and contact != '' and username is not null and username != '' then contact || ' (' || username || ')'"
+        " when contact is not null and contact != '' then contact"
+        " when username is not null and username != '' then username"
+        " else 'Anonymous'"
+        " end collate nocase"
+    ),
+    "body": "coalesce(body, '') collate nocase",
     "date": "date",
-    "read": "read",
+    "read": "case when cast(read as integer) != 0 then 1 else 0 end",
 }
 
 

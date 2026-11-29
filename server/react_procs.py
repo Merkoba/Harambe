@@ -208,16 +208,23 @@ def get_reaction(reaction_id: int) -> Reaction | None:
     return make_reaction(reaction, utils.now())
 
 
+# SQL expressions sort by displayed post title/original and user name fallbacks
+# case-insensitively so Post and User sorts match what the table shows.
 REACTION_SQL_SORT_COLS = {
     "id": "r.id",
     "date": "r.date",
-    "value": "r.value",
-    "ip": "r.ip",
-    "pname": "p.name",
-    "ptitle": "p.title",
-    "username": "u.username",
-    "uname": "u.name",
+    "value": "coalesce(r.value, '') collate nocase",
+    "ip": "coalesce(r.ip, '') collate nocase",
+    "pname": "coalesce(nullif(p.title, ''), nullif(p.original, ''), p.name, '?') collate nocase",
+    "ptitle": "coalesce(nullif(p.title, ''), nullif(p.original, ''), p.name, '?') collate nocase",
+    "username": "case when u.username is not null and u.username != '' then u.username else '?' end collate nocase",
+    "uname": "case when u.name is not null and u.name != '' then u.name else 'Anon' end collate nocase",
 }
+
+
+def reaction_post_display_name(reaction: Reaction) -> str:
+    """Return the displayed Post label used when sorting reactions by post."""
+    return reaction.ptitle or reaction.poriginal or reaction.pname
 
 
 def get_reactionlist(
@@ -327,7 +334,15 @@ def get_reactions(
     if random:
         utils.shuffle(reactions)
     else:
-        utils.do_sort(reactions, safe_sort, ["date"])
+        utils.do_sort(
+            reactions,
+            safe_sort,
+            ["date"],
+            key_getters={
+                "pname": reaction_post_display_name,
+                "ptitle": reaction_post_display_name,
+            },
+        )
 
     if max_reactions > 0:
         reactions = reactions[:max_reactions]

@@ -736,7 +736,7 @@ def get_posts_page(
 ) -> tuple[list[Post], int, int]:
     where_parts: list[str] = []
     params: list[Any] = []
-    needs_user_join = only_listed or (sort_col in ("u.name", "u.username", "u.lister"))
+    needs_user_join = only_listed or ("u." in sort_col)
 
     if only_listed:
         where_parts.append("p.privacy = 'public'")
@@ -1224,9 +1224,11 @@ def get_users_page(
     sort_col: str,
     descending: bool,
     user_id: int | None = None,
+    sort_params: list[Any] | None = None,
 ) -> tuple[list[User], int]:
     where_sql = " where id = ?" if user_id else ""
     params: list[Any] = [user_id] if user_id else []
+    extra_sort_params: list[Any] = list(sort_params) if sort_params else []
     order_dir = "desc" if descending else "asc"
     order_sql = f" order by {sort_col} {order_dir}, id {order_dir}"
     connection = get_conn()
@@ -1243,10 +1245,13 @@ def get_users_page(
         if limit > 0:
             c.execute(
                 f"select * from users{where_sql}{order_sql} limit ? offset ?",
-                [*params, limit, offset],
+                [*params, *extra_sort_params, limit, offset],
             )
         else:
-            c.execute(f"select * from users{where_sql}{order_sql}", params)
+            c.execute(
+                f"select * from users{where_sql}{order_sql}",
+                [*params, *extra_sort_params],
+            )
 
         rows = [r for r in c.fetchall() if r]
         users = [make_user(dict(r)) for r in rows]
@@ -1653,8 +1658,8 @@ def get_reactions_page(
     params: list[Any] = []
     mt_cond = media_type_sql_condition(media_type)
     has_media_cond = bool(mt_cond and mt_cond[0])
-    needs_post_join = only_listed or has_media_cond or sort_col.startswith("p.")
-    needs_user_join = only_listed or sort_col.startswith("u.")
+    needs_post_join = only_listed or has_media_cond or ("p." in sort_col)
+    needs_user_join = only_listed or ("u." in sort_col)
 
     if only_listed:
         where_parts.append("p.privacy = 'public'")

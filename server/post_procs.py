@@ -424,17 +424,27 @@ def make_post(
     return obj
 
 
+# SQL expressions sort by displayed fallbacks (e.g. title -> original -> name,
+# uploader -> "Anon") case-insensitively and cast numeric columns safely.
 POST_SQL_SORT_COLS = {
     "id": "p.id",
-    "name": "p.name",
-    "title": "p.title",
-    "mtype": "p.mtype",
-    "size": "p.size",
+    "name": "coalesce(p.name, '') collate nocase",
+    "title": "coalesce(nullif(p.title, ''), nullif(p.original, ''), p.name, '') collate nocase",
+    "post_title": "coalesce(nullif(p.title, ''), nullif(p.original, ''), p.name, '') collate nocase",
+    "mtype": "coalesce(p.mtype, '') collate nocase",
+    "size": "cast(p.size as integer)",
     "date": "p.date",
-    "privacy": "p.privacy",
-    "ip": "p.ip",
-    "username": "u.username",
-    "uploader": "u.name",
+    "privacy": "coalesce(p.privacy, '') collate nocase",
+    "ip": "coalesce(p.ip, '') collate nocase",
+    "username": "case when u.username is not null and u.username != '' then u.username else 'Anon' end collate nocase",
+    "uploader": "case when u.name is not null and u.name != '' then u.name else 'Anon' end collate nocase",
+    "uploader_str": "case when u.name is not null and u.name != '' then u.name else 'Anon' end collate nocase",
+}
+
+POST_PY_SORT_MAP = {
+    "title": "post_title",
+    "uploader": "uploader_str",
+    "media_type": "media_type_str",
 }
 
 
@@ -584,7 +594,15 @@ def get_posts(
 
         py_random.shuffle(matched)
     else:
-        matched.sort(key=lambda pair: getattr(pair[0], sort_key), reverse=sort_desc)
+        py_sort_key = POST_PY_SORT_MAP.get(sort_key, sort_key)
+
+        matched.sort(
+            key=lambda pair: (
+                utils.sort_key_value(getattr(pair[0], py_sort_key)),
+                pair[0].id,
+            ),
+            reverse=sort_desc,
+        )
 
     if max_posts > 0:
         matched = matched[:max_posts]

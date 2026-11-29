@@ -239,33 +239,55 @@ def valid_user_sort(sort: str) -> str:
         if (key in USER_SORT_FIELDS) and (order in ("asc", "desc")):
             return sort
 
-    return "register_date_desc"
+    return "register_date_asc"
 
 
+# SQL expressions normalize legacy empty strings / NULLs and resolve effective
+# default values (e.g. rpm_fill, max_size_fill, "Anon") so SQL sorting matches
+# what the users table displays.
 USER_SQL_SORT_COLS = {
     "id": "id",
-    "username": "username",
-    "name": "name",
-    "rpm": "rpm",
-    "max_size": "max_size",
-    "admin": "admin",
-    "poster": "poster",
-    "reacter": "reacter",
-    "lister": "lister",
-    "reader": "reader",
-    "mage": "mage",
-    "apiuser": "apiuser",
-    "mark": "mark",
-    "register_date": "register_date",
-    "last_date": "last_date",
+    "username": "coalesce(username, '') collate nocase",
+    "name": "case when name is not null and name != '' then name else 'Anon' end collate nocase",
+    "rpm": "case when cast(rpm as integer) > 0 then cast(rpm as integer) else ? end",
+    "rpm_fill": "case when cast(rpm as integer) > 0 then cast(rpm as integer) else ? end",
+    "max_size": "case when cast(max_size as integer) > 0 then cast(max_size as integer) else ? end",
+    "max_size_fill": "case when cast(max_size as integer) > 0 then cast(max_size as integer) else ? end",
+    "admin": "case when cast(admin as integer) != 0 then 1 else 0 end",
+    "poster": "case when cast(poster as integer) != 0 then 1 else 0 end",
+    "reacter": "case when cast(reacter as integer) != 0 then 1 else 0 end",
+    "lister": "case when cast(lister as integer) != 0 then 1 else 0 end",
+    "reader": "case when cast(reader as integer) != 0 then 1 else 0 end",
+    "mage": "case when cast(mage as integer) != 0 then 1 else 0 end",
+    "apiuser": "case when cast(apiuser as integer) != 0 then 1 else 0 end",
+    "mark": "coalesce(mark, '') collate nocase",
+    "register_date": "cast(register_date as integer)",
+    "last_date": "cast(last_date as integer)",
 }
+
+USER_PY_SORT_MAP = {
+    "rpm": "rpm_fill",
+    "max_size": "max_size_fill",
+}
+
+
+def user_sql_sort_params(sort_key: str) -> list[Any]:
+    """Return bound SQL parameters needed by effective-value ORDER BY expressions."""
+
+    if sort_key in ("rpm", "rpm_fill"):
+        return [config.requests_per_minute]
+
+    if sort_key in ("max_size", "max_size_fill"):
+        return [config.max_size_user]
+
+    return []
 
 
 def get_users(
     page: int = 1,
     page_size: str = "default",
     query: str = "",
-    sort: str = "register_date_desc",
+    sort: str = "register_date_asc",
     admin: bool = False,
     user_id: int | None = None,
     random: bool = False,
@@ -289,6 +311,7 @@ def get_users(
             sort_col=USER_SQL_SORT_COLS[sort_key],
             descending=sort_desc,
             user_id=user_id,
+            sort_params=user_sql_sort_params(sort_key),
         )
 
         now = utils.now()
@@ -327,7 +350,12 @@ def get_users(
     if random:
         utils.shuffle(users)
     else:
-        utils.do_sort(users, safe_sort, ["register_date", "last_date"])
+        utils.do_sort(
+            users,
+            safe_sort,
+            ["register_date", "last_date"],
+            key_map=USER_PY_SORT_MAP,
+        )
 
     start_index = (page - 1) * psize
     end_index = start_index + psize
