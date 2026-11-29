@@ -16,7 +16,7 @@ See more screenshots [here](docs/main.md).
 - **Reactions**: Emoji/icon and text reactions on posts.
 - **Magic Conversions**: Optional server-side `ffmpeg` conversions (image to JPG, audio to MP3, video to MP4, audio album merging, image+audio to MP4, and multi-image GIF creation).
 - **Media Commands**: In-browser playback effects for audio/video (speed, pitch, reverb, bass/treble, fade, jump, rewind, copy URL with effects) and rotation for images.
-- **User System & Admin Panel**: Role-based permissions, self-registration with optional invite code and CAPTCHA, per-user upload limits and rate limits, and admin management for posts, users, and reactions.
+- **User System & Admin Panel**: Role-based permissions, self-registration with optional invite code and CAPTCHA, optional TOTP two-factor authentication with one-time backup codes and password recovery, per-user upload limits and rate limits, and admin management for posts, users, and reactions.
 - **Privacy & Storage Controls**: Public/unlisted posts, SHA-256 deduplication, hotlink control, metadata stripping (`exiftool`), and automatic cleanup when post count or storage limits are reached.
 - **Hot-Reloadable Config & Themes**: Edit `server/config.toml` without restarting the server, and choose from 16 built-in themes.
 
@@ -25,7 +25,7 @@ See more screenshots [here](docs/main.md).
 ## Requirements
 
 - **Python 3.11+**
-- **Redis** (required for rate limiting and CAPTCHAs)
+- **Redis** (required for rate limiting, CAPTCHAs, and OTP challenges)
 - **libarchive** (system library required by `libarchive-c` to inspect archives)
 - **ffmpeg** and **ffprobe** (required for sample generation and Magic conversions)
 - **exiftool** *(optional)* — required for stripping file metadata (`perl-image-exiftool` / `libimage-exiftool-perl`)
@@ -309,6 +309,7 @@ Additional users can be created by admins in the admin panel, or self-registered
 | `reacter` | Allows reacting to posts. |
 | `mage` | Allows using Magic conversion actions. |
 | `apiuser` | Allows uploading files through the API endpoint (`false` by default; also requires `poster`). |
+| `otp` | Displays whether two-factor authentication is enabled (`Yes`/`No`). Admins can disable OTP for locked-out users via `/admin/users` or `/edit_user/<id>`. |
 | `mark` | Optional suffix appended to post names uploaded by this user (e.g., `site.com/post/01jkxsxp4k_wlk` instead of `site.com/post/01jkxsxp4k`). Useful for identifying uploaders from URLs/filenames. |
 
 ---
@@ -394,15 +395,60 @@ Install `exiftool` on your system (`perl-image-exiftool` on Arch/Fedora, `libima
 
 ---
 
+## Two-Factor Authentication (OTP)
+
+Harambe supports optional TOTP two-factor authentication (`pyotp` + `segno` SVG QR codes) with one-time backup codes and backup-code password recovery.
+
+### Setup & Backup Codes
+
+- Open **You -> Settings -> Account -> Two-Factor Auth** while logged in.
+- The server generates a Base32 TOTP secret (stored temporarily in Redis for 10 minutes) and renders a high-contrast inline SVG QR code plus the manual key for any standard authenticator app (Aegis, Bitwarden, Google Authenticator, etc.).
+- Entering a valid 6-digit code activates OTP and generates **8 one-time backup codes** (`XXXX-XXXX`), stored PBKDF2-hashed in SQLite and shown once with **Copy** and **Download** options.
+- Once logged in, users can view remaining backup code counts, generate a fresh set of backup codes (invalidating unused old ones), or disable OTP directly from the same Settings dialog without re-entering an OTP code.
+
+### Two-Step Login
+
+- Accounts with OTP enabled use a two-step web login: submitting a valid username and password at `/login` creates a short-lived Redis login challenge (5-minute TTL, max 5 wrong guesses, bound to the user's current password and OTP secret) and redirects to `/login/otp`.
+- Step 2 accepts either a current 6-digit TOTP code (±30s window) or an unused backup code (consumed on use).
+- Accepted TOTP codes are replay-protected per `(user, secret, 30s step)` in Redis so the same 6-digit code cannot be used twice.
+- **API / CLI uploads** (`/api/<endpoint>`) remain username + password only and do not require OTP, so existing upload scripts continue to work.
+
+### Password Recovery (`/recover`)
+
+- Available from the **Recover** link on `/login` when both `otp_recover_enabled = true` (default) and `allow_password_edit = true`.
+- Recovery requires a **one-time backup code** (6-digit TOTP codes are rejected so a peek at an unlocked authenticator app cannot reset a password) along with a dedicated 4-operand, 1-digit CAPTCHA.
+- **Admin accounts are blocked** from self-service recovery — admins must reset passwords via the CLI or database directly.
+- Failure responses are generic (`Invalid username or backup code`) so `/recover` does not reveal whether a username exists, is an admin, or has OTP enabled.
+- On success, the password is updated (automatically invalidating all other active sessions and any pending `/login/otp` challenges), the backup code is consumed, and the user is redirected to `/login` with a 2-minute single-use OTP skip in the same browser session so they can enter and save their new password in one step.
+
+### Admin Controls & Rate Limiting
+
+- `/admin/users` includes a sortable/filterable **OTP** column (`Yes`/`No`). Admins can disable OTP for locked-out users from the bulk **Edit** menu (`OTP: Disable`) or by unchecking **OTP Enabled** on `/edit_user/<id>`.
+- All OTP setup/management routes, `/login/otp`, and `/recover` are protected by Flask-Limiter route limits and fail-closed Redis auth-failure throttling, and return `Cache-Control: no-store` on sensitive payloads.
+
+Example overrides in `server/config.toml`:
+
+```toml
+# Toggle OTP password recovery (also requires allow_password_edit = true)
+otp_recover_enabled = true
+
+# Tune recovery CAPTCHA (defaults: 4 operands, 1 digit each)
+recover_captcha_enabled = true
+recover_captcha_items = 4
+recover_captcha_digits = 1
+```
+
+---
+
 ## CAPTCHAs
 
-Harambe uses self-hosted math-sum image CAPTCHAs backed by Redis (DB 1) to protect four web forms: **Login** (`/login`), **Registration** (`/register`), **Contact** (`/contact`), and **Web Uploads** (`/`). API/CLI uploads (e.g., via `upload.sh`) are not gated by a CAPTCHA.
+Harambe uses self-hosted math-sum image CAPTCHAs backed by Redis (DB 1) to protect five web forms: **Login** (`/login`), **Registration** (`/register`), **Password Recovery** (`/recover`), **Contact** (`/contact`), and **Web Uploads** (`/`). API/CLI uploads (e.g., via `upload.sh`) are not gated by a CAPTCHA.
 
 ### How They Work
 
-- **On-Demand Generation**: Visiting a page does not generate a CAPTCHA right away. When the user submits a form and client-side validation passes, the browser requests a puzzle from `POST /captcha` with the form's `purpose` (`login`, `register`, `contact`, or `upload`), displays the puzzle image and answer box, and provides a **New puzzle** button to fetch another one.
+- **On-Demand Generation**: Visiting a page does not generate a CAPTCHA right away. When the user submits a form and client-side validation passes, the browser requests a puzzle from `POST /captcha` with the form's `purpose` (`login`, `register`, `recover`, `contact`, or `upload`), displays the puzzle image and answer box, and provides a **New puzzle** button to fetch another one.
 - **Single-Use & Purpose-Bound**: Each puzzle is stored in Redis under a random key (`captcha_<32 hex chars>`) with the expected sum, creation timestamp, and `purpose`, expiring after `max_captcha_time` seconds (default `180`). On submission, the server verifies and consumes the key atomically (`GETDEL`) so puzzles cannot be reused or replayed across different forms (e.g., solving an easier login puzzle and submitting it to `/register`).
-- **Endpoint Protection**: `POST /captcha` is rate-limited (`12/minute` per IP) and checks that the requested form is enabled (and for `upload`, that the user is logged in with `poster` permission). On login and upload submissions, CAPTCHA verification runs before auth-failure and upload-RPM checks so mistyped answers do not consume rate-limit quotas.
+- **Endpoint Protection**: `POST /captcha` is rate-limited (`12/minute` per IP) and checks that the requested form is enabled (and for `upload`, that the user is logged in with `poster` permission). On login, recovery, and upload submissions, CAPTCHA verification runs before auth-failure and upload-RPM checks so mistyped answers do not consume rate-limit quotas.
 - **Hot-Reloadable**: All CAPTCHA options reload at runtime from `server/config.toml`. If a CAPTCHA is disabled while a user already has the page open, `POST /captcha` responds with `enabled: false` and the form submits automatically without showing a puzzle.
 
 ### Configuration
@@ -413,6 +459,7 @@ Harambe uses self-hosted math-sum image CAPTCHAs backed by Redis (DB 1) to prote
 | --- | --- | --- | --- | --- |
 | Login | `login_captcha_enabled` | `login_captcha_items` (`2`) | `login_captcha_digits` (`1`) | `3+7` |
 | Register | `register_captcha_enabled` | `register_captcha_items` (`4`) | `register_captcha_digits` (`2`) | `34+12+56+78` |
+| Recover | `recover_captcha_enabled` | `recover_captcha_items` (`4`) | `recover_captcha_digits` (`1`) | `3+7+2+8` |
 | Contact | `contact_captcha_enabled` | `contact_captcha_items` (`3`) | `contact_captcha_digits` (`1`) | `4+9+2` |
 | Upload | `upload_captcha_enabled` | `upload_captcha_items` (`2`) | `upload_captcha_digits` (`1`) | `5+8` |
 
