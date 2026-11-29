@@ -5,6 +5,7 @@ import re
 import hmac
 import json
 import time
+import hashlib
 import secrets
 import contextlib
 from typing import Any
@@ -120,13 +121,16 @@ def make_qr_data_uri(uri: str) -> str:
     )
 
 
-def claim_totp_step(user_id: int, step: int) -> bool:
-    """Atomically mark a (user_id, time_step) pair as used in Redis to prevent replays."""
-    key = f"{OTP_USED_PREFIX}{user_id}:{step}"
+def claim_totp_step(user_id: int, secret: str, step: int) -> bool:
+    """Atomically mark a (user_id, secret, time_step) tuple as used in Redis to prevent replays."""
+    secret_tag = hashlib.sha256(secret.encode("utf-8")).hexdigest()[:16]
+    key = f"{OTP_USED_PREFIX}{user_id}:{secret_tag}:{step}"
 
     try:
         # SECURITY: NX ensures a 6-digit TOTP code can only be accepted once
         # within its validity window (important since OTP can also reset passwords).
+        # Scoping by a hash of the secret prevents a disabled secret's replay marker
+        # from blocking a newly enrolled secret within the same 30s step.
         claimed = utils.redis_client.set(key, "1", ex=OTP_REPLAY_TTL, nx=True)
         return bool(claimed)
     except Exception as e:
@@ -158,7 +162,7 @@ def verify_totp_code(
         expected = totp.at(step * 30)
 
         if hmac.compare_digest(expected, code):
-            return (not check_replay) or claim_totp_step(user_id, step)
+            return (not check_replay) or claim_totp_step(user_id, secret, step)
 
     return False
 
