@@ -56,7 +56,9 @@ def is_backup_code_format(code: str) -> bool:
     return all(ch in BACKUP_CODE_ALPHABET for ch in code)
 
 
-def generate_backup_codes(count: int = BACKUP_CODE_COUNT) -> tuple[list[str], list[str]]:
+def generate_backup_codes(
+    count: int = BACKUP_CODE_COUNT,
+) -> tuple[list[str], list[str]]:
     """Generate human-readable one-time backup codes along with their PBKDF2 hashes."""
     plain_codes: list[str] = []
     hashed_codes: list[str] = []

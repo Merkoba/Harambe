@@ -203,7 +203,11 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
     # Logging in with the new password + TOTP succeeds.
     config.captcha_enabled = False
     client.set_cookie("welcomed", "1")
-    step1 = client.post("/login", data={"username": "bob", "password": "brandnewpass456"})
+
+    step1 = client.post(
+        "/login", data={"username": "bob", "password": "brandnewpass456"}
+    )
+
     assert step1.status_code == 302
     assert "/login/otp" in step1.headers["Location"]
     step2 = client.post("/login/otp", data={"otp_code": pyotp.TOTP(secret).now()})
@@ -305,4 +309,3 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
     refreshed_self = user_procs.get_user(target.id)
     assert refreshed_self is not None
     assert refreshed_self.otp_enabled is False
-

@@ -233,7 +233,11 @@ def test_random_post_falls_back_when_only_one_option_exists(
 ) -> None:
     """/random and /random/<type> still return the post when only one matching option exists."""
     author = make_user("soloauthor", "pass12345", lister=True)
-    only_txt = insert_post(author.id, "solotxt", ext="txt", mtype="text/plain", date=100)
+
+    only_txt = insert_post(
+        author.id, "solotxt", ext="txt", mtype="text/plain", date=100
+    )
+
     login_as(client, author)
 
     # Repeated /random rolls with a single total post must keep landing on it instead of returning 204.
