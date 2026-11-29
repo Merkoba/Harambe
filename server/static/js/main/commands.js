@@ -1222,6 +1222,11 @@ App.update_modal_image_rotation = () => {
     return
   }
 
+  // Update the titlebar before measuring container height for sideways sizing.
+  if (App.update_modal_image_title) {
+    App.update_modal_image_title()
+  }
+
   let current_rotation = parseInt(image.dataset.rotation || 0)
   let is_sideways = Math.abs(current_rotation) % 180 === 90
 

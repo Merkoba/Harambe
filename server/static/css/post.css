@@ -153,6 +153,29 @@ a.link:hover,
     height: 100% !important;
 }
 
+#Msg-titlebar-modal_image {
+    background-color: rgb(32 32 32);
+    color: rgb(224 224 224);
+    border-bottom: 1px solid rgb(62 62 62);
+    font-size: 0.9rem !important;
+    padding: 0.35rem 1.8rem !important;
+    user-select: none;
+}
+
+#Msg-titlebar-modal_image.clickable {
+    cursor: pointer !important;
+}
+
+#Msg-titlebar-modal_image.clickable:hover {
+    background-color: rgb(44 44 44);
+}
+
+#modal_image_title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 #modal_image_container {
     display: flex;
     justify-content: center;
@@ -352,6 +375,7 @@ a.link:hover,
 
 .Msg-content-container-modal_image {
     background-color: var(--modal_color) !important;
+    min-height: 0;
 }
 
 #editor {

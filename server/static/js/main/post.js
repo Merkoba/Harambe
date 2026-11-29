@@ -53,8 +53,12 @@ App.init = () => {
       App.check_max_editor()
     }
 
-    if (App.msg_image && App.msg_image.is_open() && App.update_modal_image_rotation) {
-      App.update_modal_image_rotation()
+    if (App.msg_image && App.msg_image.is_open()) {
+      App.update_modal_image_title()
+
+      if (App.update_modal_image_rotation) {
+        App.update_modal_image_rotation()
+      }
     }
   })
 
@@ -559,19 +563,112 @@ App.resize_max = () => {
   App.set_css_var(`max_height`, `${mheight}px`)
 }
 
+// Returns true when expanding the modal image to full width would overflow vertically.
+App.can_expand_modal_image = () => {
+  if (!App.msg_image || !App.msg_image.is_open()) {
+    return false
+  }
+
+  let img = DOM.el(`#modal_image`)
+  let container = DOM.el(`#modal_image_container`)
+
+  if (!img || !container) {
+    return false
+  }
+
+  let rotation = parseInt(img.dataset.rotation || 0)
+
+  if ((Math.abs(rotation) % 180) === 90) {
+    return false
+  }
+
+  // Measure against the untitled modal height since the titlebar hides on expand.
+  let win = App.msg_image.window
+  let cw = container.clientWidth
+  let ch = win ? Math.min(win.clientHeight, 1600) : container.clientHeight
+
+  if ((cw <= 0) || (ch <= 0)) {
+    return false
+  }
+
+  let post_img = DOM.el(`#image`)
+  let nat_w = img.naturalWidth || (post_img && post_img.naturalWidth) || 0
+  let nat_h = img.naturalHeight || (post_img && post_img.naturalHeight) || 0
+
+  if ((nat_w <= 0) || (nat_h <= 0)) {
+    return false
+  }
+
+  // Require enough vertical overflow to remain scrollable even after a scrollbar appears.
+  let expanded_height = cw * (nat_h / nat_w)
+  let threshold = Math.max(24, ch * 0.05)
+
+  return expanded_height > (ch + threshold)
+}
+
+// Sets or clears the generic titlebar text (and optional click handler) on the image modal.
+App.set_modal_image_title = (text = ``, on_click = null) => {
+  if (!App.msg_image) {
+    return
+  }
+
+  App.modal_image_title_click = typeof on_click === `function` ? on_click : null
+  let value = (text || ``).toString().trim()
+
+  if (!value) {
+    App.msg_image.set_title(``)
+    App.msg_image.hide_titlebar()
+
+    if (App.msg_image.titlebar) {
+      App.msg_image.titlebar.classList.remove(`clickable`)
+    }
+
+    return
+  }
+
+  let el = DOM.create(`span`, ``, `modal_image_title`)
+  el.textContent = value
+  App.msg_image.set_title(el)
+
+  if (App.msg_image.titlebar) {
+    App.msg_image.titlebar.classList.toggle(`clickable`, Boolean(App.modal_image_title_click))
+  }
+
+  App.msg_image.show_titlebar()
+}
+
+// Clears and hides the image modal titlebar.
+App.clear_modal_image_title = () => {
+  App.set_modal_image_title(``)
+}
+
+// Updates the default expand title while the modal image is unexpanded.
+App.update_modal_image_title = () => {
+  if (!App.image_expanded && App.can_expand_modal_image()) {
+    let is_touch = App.is_touch && App.is_touch()
+    let text = is_touch ? `Swipe to expand` : `Scroll to expand`
+    App.set_modal_image_title(text, () => App.expand_modal_image())
+  }
+  else {
+    App.clear_modal_image_title()
+  }
+}
+
 App.expand_modal_image = () => {
-  if (App.image_expanded) {
+  if (App.image_expanded || !App.can_expand_modal_image()) {
     return
   }
 
   let c = DOM.el(`#modal_image_container`)
   c.classList.add(`expanded`)
   App.image_expanded = true
+  App.clear_modal_image_title()
 }
 
 App.reset_modal_image = () => {
   App.reset_image_rotation()
   App.unexpand_modal_image()
+  App.clear_modal_image_title()
 }
 
 App.unexpand_modal_image = () => {
@@ -791,7 +888,13 @@ App.start_embed = () => {
     App.msg_image = Msg.factory({
       id: `modal_image`,
       class: `modal_image`,
+      enable_titlebar: true,
+      window_x: `floating_right`,
+      center_titlebar: true,
       disable_content_padding: true,
+      after_show: () => {
+        App.update_modal_image_title()
+      },
       after_close: () => {
         App.reset_modal_image()
 
@@ -803,15 +906,90 @@ App.start_embed = () => {
 
     let t = DOM.el(`#template_image`)
     App.msg_image.set(t.innerHTML)
+    App.clear_modal_image_title()
     let img = DOM.el(`#modal_image`)
+    let touch_start_x = 0
+    let touch_start_y = 0
+    let touch_tracking = false
+    let skip_next_click = false
+
+    DOM.ev(img, `load`, () => {
+      App.update_modal_image_title()
+    })
+
+    DOM.ev(img, `touchstart`, (e) => {
+      if (App.image_expanded || (e.touches.length !== 1) || !App.can_expand_modal_image()) {
+        touch_tracking = false
+        return
+      }
+
+      let touch = e.touches[0]
+      touch_start_x = touch.clientX
+      touch_start_y = touch.clientY
+      touch_tracking = true
+    }, {passive: true})
+
+    DOM.ev(img, `touchmove`, (e) => {
+      if (!touch_tracking) {
+        return
+      }
+
+      // Cancel tracking on multi-touch so pinch-zoom is never interrupted.
+      if (e.touches.length !== 1) {
+        touch_tracking = false
+        return
+      }
+
+      let touch = e.touches[0]
+      let dx = Math.abs(touch.clientX - touch_start_x)
+      let dy = Math.abs(touch.clientY - touch_start_y)
+
+      if ((dy >= 24) && (dy > dx)) {
+        touch_tracking = false
+        skip_next_click = true
+        App.expand_modal_image()
+      }
+    }, {passive: true})
+
+    DOM.ev(img, `touchend`, () => {
+      touch_tracking = false
+
+      if (skip_next_click) {
+        setTimeout(() => {
+          skip_next_click = false
+        }, 300)
+      }
+    })
+
+    DOM.ev(img, `touchcancel`, () => {
+      touch_tracking = false
+      skip_next_click = false
+    })
 
     DOM.ev(img, `click`, () => {
+      if (skip_next_click) {
+        skip_next_click = false
+        return
+      }
+
       App.hide_modal_image()
     })
 
     DOM.ev(img, `wheel`, () => {
       App.expand_modal_image()
     })
+
+    if (App.msg_image.topbar) {
+      DOM.ev(App.msg_image.topbar, `click`, () => {
+        if (App.modal_image_title_click) {
+          App.modal_image_title_click()
+        }
+      })
+
+      DOM.ev(App.msg_image.topbar, `wheel`, () => {
+        App.expand_modal_image()
+      })
+    }
   }
 
   let video = App.get_video()
