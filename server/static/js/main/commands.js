@@ -1175,8 +1175,55 @@ App.sync_video_treble_menu = () => {
   App.button_highlight(`video_treble_opts_cut`, App.treble_cut_enabled)
 }
 
+// Builds the interactive corner popup content with clockwise and counterclockwise rotate buttons.
+App.create_rotate_popup = () => {
+  let container = DOM.create(`div`, `corner_msg_actions`)
+  let label = DOM.create(`span`, `corner_msg_label`)
+  label.textContent = `Rotate`
+  let buttons = DOM.create(`div`, `corner_msg_buttons`)
+  let clockwise_btn = DOM.create(`button`, `corner_msg_btn`)
+  clockwise_btn.type = `button`
+  clockwise_btn.textContent = `↻ Clockwise`
+  clockwise_btn.title = `Rotate image clockwise`
+  let counter_btn = DOM.create(`button`, `corner_msg_btn`)
+  counter_btn.type = `button`
+  counter_btn.textContent = `↺ Counter`
+  counter_btn.title = `Rotate image counterclockwise`
+
+  DOM.ev(clockwise_btn, `click`, (e) => {
+    e.stopPropagation()
+    App.image_rotate(`clockwise`)
+  })
+
+  DOM.ev(counter_btn, `click`, (e) => {
+    e.stopPropagation()
+    App.image_rotate(`counterclockwise`)
+  })
+
+  buttons.append(clockwise_btn, counter_btn)
+  container.append(label, buttons)
+  return container
+}
+
+// Shows or refreshes the image rotation corner popup.
+App.show_rotate_popup = () => {
+  if (App.msg_corner && App.msg_corner.is_open() && (App.corner_mode === `modal_image`)) {
+    App.msg_corner.show()
+    return
+  }
+
+  App.corner_msg({
+    mode: `modal_image`,
+    content: App.create_rotate_popup(),
+    delay: App.rotate_popup_delay,
+  })
+}
+
 App.image_rotate = (direction) => {
-  App.show_modal_image()
+  if (!App.msg_image || !App.msg_image.is_open()) {
+    App.show_modal_image()
+  }
+
   let image = DOM.el(`#modal_image`)
 
   if (!image) {
@@ -1200,18 +1247,7 @@ App.image_rotate = (direction) => {
 
   image.dataset.rotation = current_rotation
   App.update_modal_image_rotation()
-
-  App.corner_msg({
-    mode: `modal_image`,
-    text: `Click: Clockwise | Middle: Counter`,
-    delay: App.rotate_popup_delay,
-    on_click: () => {
-      App.image_rotate(`clockwise`)
-    },
-    on_middle_click: () => {
-      App.image_rotate(`counterclockwise`)
-    },
-  })
+  App.show_rotate_popup()
 }
 
 App.update_modal_image_rotation = () => {

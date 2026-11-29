@@ -714,14 +714,69 @@ select.settings_widget {
 }
 
 #Msg-window-corner_msg {
-    cursor: pointer !important;
     outline: 2px solid transparent !important;
     transition: outline-color 0.25s ease-in-out !important;
     user-select: none;
 }
 
-#Msg-window-corner_msg:hover {
+#Msg-window-corner_msg.corner_msg_clickable {
+    cursor: pointer !important;
+}
+
+#Msg-window-corner_msg.corner_msg_clickable:hover {
     outline-color: rgb(128, 211, 128) !important;
+}
+
+.corner_msg_actions {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.corner_msg_label {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.corner_msg_buttons {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.corner_msg_btn {
+    font-family: var(--font_family);
+    font-size: 0.92em;
+    font-weight: 600;
+    color: #ffffff;
+    background-color: rgb(0 0 0 / 22%);
+    border: 1px solid rgb(255 255 255 / 55%);
+    border-radius: var(--button_border_radius);
+    padding: 0.34em 0.78em;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.corner_msg_btn:hover {
+    background-color: rgb(0 0 0 / 34%);
+    border-color: rgb(255 255 255 / 90%);
+}
+
+.corner_msg_btn:active {
+    background-color: rgb(0 0 0 / 46%);
+}
+
+.corner_msg_btn:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
 }
 
 .button_text_number {
@@ -849,6 +904,11 @@ select option {
         max-width: calc(100vw - 2rem) !important;
         right: 1rem !important;
         bottom: calc(1rem + env(safe-area-inset-bottom)) !important;
+    }
+
+    .corner_msg_btn {
+        min-height: 2.2rem;
+        padding: 0.4em 0.85em;
     }
 
     .Msg-titlebar.Msg-titlebar-default:not(#Msg-titlebar-modal_image) {

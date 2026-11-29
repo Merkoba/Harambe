@@ -1808,9 +1808,12 @@ App.is_disabled = (el) => {
 }
 
 App.corner_msg = (args = {}) => {
+  let clickable = Boolean(args.on_click)
+
   let def_args = {
     mode: `normal`,
     delay: 5000,
+    on_click: () => {},
     on_middle_click: () => {},
   }
 
@@ -1839,8 +1842,11 @@ App.corner_msg = (args = {}) => {
   })
 
   App.corner_mode = args.mode
-  App.msg_corner.options.on_click = args.on_click
-  App.msg_corner.show(args.text)
+  App.msg_corner.show(args.content !== undefined ? args.content : args.text)
+
+  if (App.msg_corner.window) {
+    App.msg_corner.window.classList.toggle(`corner_msg_clickable`, clickable)
+  }
 }
 
 App.close_corner_msg = () => {
