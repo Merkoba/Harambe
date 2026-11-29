@@ -12,7 +12,8 @@
   - A big play/pause button in the center, flanked by skip buttons
     (-10s / play / +10s, middle-click for -1m / +1m) when there is room.
   - Volume and a compact fullscreen button on the bottom right, with -5% / +5%
-    buttons around a numeric VFD readout and mouse wheel support.
+    buttons around a numeric VFD readout (click to mute, drag left/down or
+    up/right to adjust smoothly) and mouse wheel support.
   - A single click on empty video space toggles play/pause,
     a double click toggles fullscreen.
   - Controls hide 0.5 seconds after the cursor leaves the player,
@@ -37,6 +38,8 @@ class PerfectPlayer {
     volume_step: 5,
     // Volume change in percent for mouse wheel
     volume_step_wheel: 2,
+    // Pixels of drag on the volume label for a full 0% to 100% sweep
+    volume_drag_distance: 200,
     // Seconds to skip with the -10s/+10s buttons and left/right arrow keys
     seek_step: 10,
     // Seconds to skip when middle-clicking the -10s/+10s buttons
@@ -338,6 +341,15 @@ class PerfectPlayer {
     this.dragging_seek = false
     this.drag_ratio = 0
     this.seek_dirty = false
+    this.dragging_volume = false
+    this.vol_drag_pointer = undefined
+    this.vol_drag_start_x = 0
+    this.vol_drag_start_y = 0
+    this.vol_drag_last_x = 0
+    this.vol_drag_last_y = 0
+    this.vol_drag_value = 0
+    this.vol_drag_suppress_click = false
+    this.vol_drag_click_timeout = undefined
     this.last_spark = 0
     this.spark_count = 0
     this.last_click_toggle = 0
@@ -482,7 +494,7 @@ class PerfectPlayer {
               <div class="pvp_right">
                 <div class="pvp_volume" title="Volume (wheel, Up/Down)">
                   <button class="pvp_button pvp_vol_down" type="button" aria-label="Volume down" title="Volume down (middle-click: 0%)">${icons.minus}</button>
-                  <button class="pvp_vol_label" type="button" title="Mute (M)">100</button>
+                  <button class="pvp_vol_label" type="button" title="Mute (M, drag to adjust)">100</button>
                   <button class="pvp_button pvp_vol_up" type="button" aria-label="Volume up" title="Volume up (middle-click: 100%)">${icons.plus}</button>
                 </div>
                 ${fs_button}
@@ -958,8 +970,116 @@ class PerfectPlayer {
 
     hold(this.els.vol_down, -step, 0)
     hold(this.els.vol_up, step, 100)
+    let vol_label = this.els.vol_label
+    let drag_threshold = 4
 
-    this.els.vol_label.addEventListener(`click`, () => {
+    // Prevent browser autoscroll on middle-click
+    vol_label.addEventListener(`mousedown`, (e) => {
+      if (e.button === 1) {
+        e.preventDefault()
+      }
+    })
+
+    // Click or middle-click to mute, or press and drag left/down (decrease) / up/right (increase)
+    vol_label.addEventListener(`pointerdown`, (e) => {
+      if (e.button === 1) {
+        e.preventDefault()
+        this.toggle_mute()
+        return
+      }
+
+      if (e.button !== 0) {
+        return
+      }
+
+      clearTimeout(this.vol_drag_click_timeout)
+      this.vol_drag_click_timeout = undefined
+      this.vol_drag_suppress_click = false
+      this.vol_drag_pointer = e.pointerId
+      this.vol_drag_start_x = e.clientX
+      this.vol_drag_start_y = e.clientY
+      this.vol_drag_last_x = e.clientX
+      this.vol_drag_last_y = e.clientY
+      this.vol_drag_value = this.get_volume()
+      this.dragging_volume = false
+      vol_label.setPointerCapture(e.pointerId)
+      this.clear_hide()
+    })
+
+    vol_label.addEventListener(`pointermove`, (e) => {
+      if (e.pointerId !== this.vol_drag_pointer) {
+        return
+      }
+
+      if (!this.dragging_volume) {
+        let dist = Math.hypot(e.clientX - this.vol_drag_start_x, e.clientY - this.vol_drag_start_y)
+
+        if (dist < drag_threshold) {
+          return
+        }
+
+        this.dragging_volume = true
+        this.root.classList.add(`pvp_vol_dragging`)
+        this.clear_hide()
+      }
+
+      let dx = e.clientX - this.vol_drag_last_x
+      let dy = e.clientY - this.vol_drag_last_y
+      this.vol_drag_last_x = e.clientX
+      this.vol_drag_last_y = e.clientY
+
+      // Right (+dx) and up (-dy) increase volume; left (-dx) and down (+dy) decrease it
+      let delta = dx - dy
+
+      if (delta === 0) {
+        return
+      }
+
+      let px_per_percent = Math.max(1, this.options.volume_drag_distance) / 100
+      this.vol_drag_value = PerfectPlayer.clamp(this.vol_drag_value + (delta / px_per_percent), 0, 100)
+      let target = Math.round(this.vol_drag_value)
+
+      if ((target !== this.get_volume()) || (this.video.muted && (delta > 0) && (target > 0))) {
+        this.set_volume(target)
+      }
+    })
+
+    let end_vol_drag = (e) => {
+      if (e.pointerId !== this.vol_drag_pointer) {
+        return
+      }
+
+      let was_dragging = this.dragging_volume
+      this.vol_drag_pointer = undefined
+      this.dragging_volume = false
+      this.root.classList.remove(`pvp_vol_dragging`)
+
+      if (was_dragging) {
+        if (e.type === `pointerup`) {
+          this.vol_drag_suppress_click = true
+
+          this.vol_drag_click_timeout = setTimeout(() => {
+            this.vol_drag_click_timeout = undefined
+            this.vol_drag_suppress_click = false
+          }, 0)
+        }
+
+        this.schedule_hide(this.options.hide_delay_idle)
+      }
+    }
+
+    for (let event of [`pointerup`, `pointercancel`, `lostpointercapture`]) {
+      vol_label.addEventListener(event, end_vol_drag)
+    }
+
+    vol_label.addEventListener(`click`, () => {
+      if (this.vol_drag_suppress_click) {
+        clearTimeout(this.vol_drag_click_timeout)
+        this.vol_drag_click_timeout = undefined
+        this.vol_drag_suppress_click = false
+        return
+      }
+
       this.toggle_mute()
     })
 
@@ -1462,7 +1582,7 @@ class PerfectPlayer {
 
   hide_controls = (force = false) => {
     // Never hide during a drag or while the cursor rests on controls
-    if (!force && (this.dragging_seek || this.over_controls)) {
+    if (!force && (this.dragging_seek || this.dragging_volume || this.over_controls)) {
       return
     }
 
@@ -2158,6 +2278,7 @@ class PerfectPlayer {
     this.clear_click_toggle()
     this.close_info()
     this.stop_repeat()
+    clearTimeout(this.vol_drag_click_timeout)
     clearTimeout(this.save_volume_timeout)
     cancelAnimationFrame(this.frame_request)
     cancelAnimationFrame(this.seek_request)

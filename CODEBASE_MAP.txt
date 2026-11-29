@@ -1,0 +1,178 @@
+HARAMBE CODEBASE MAP
+====================
+
+Self-hosted file uploader and media-sharing platform.
+Stack: Python 3.11+ (Flask, SQLite WAL, Redis) + Jinja2 + Vanilla JS (global `App` namespace, no bundler) + CSS.
+
+Note: `server/static/js/libs/perfect_player.js` and `server/static/css/perfect_player.css`
+are vendored from the sibling repo `../perfect_video_player` (PVP).
+
+
+ROOT & TOOLING
+--------------
+AGENTS.md                 Coding/spacing rules, lint command (`utils/check2.sh`), test notes.
+CODEBASE_MAP.txt          This file (quick codebase index).
+README.md                 Project overview, features, setup.
+docs/                     Extended docs (`docs/main.md`) and screenshots (`docs/img/`).
+eslint.config.mjs         ESLint rules for `server/static/js/main/*.js`.
+package.json              npm scripts for JS linting (`lint`, `fix`).
+flake.nix / shell.nix     Nix dev shell with Python, Redis, ffmpeg, libarchive, exiftool.
+upload.sh                 Fish shell helper (`harambe_upload`) for CLI uploads.
+stuff/                    Misc assets and sample vhost config (`stuff/vhost.txt`).
+
+utils/
+  check2.sh               Preferred Python check: `ruff check`, `mypy --strict app.py`, `pyright` (no format).
+  check.sh / fix.sh       Runs `ruff format` (avoid per AGENTS.md) + check/mypy/pyright.
+  checkjs.sh / fixjs.sh   ESLint check/fix on `server/static/js/main/*.js` (skips `libs/` and `ace/`).
+  test.sh                 Runs `pytest -v` in `server/` (auto-detects venv or `nix develop`).
+  run.sh / run_nix.sh     Starts Flask debug server on port 4040.
+  install.sh              Creates `server/venv` and installs `server/requirements.txt`.
+  tag.sh / tagzip.sh      Git commit-count tagging and zip backup.
+  release.rb              Release helper script.
+
+
+BACKEND (server/)
+-----------------
+app.py                    Flask app, all HTTP routes (49 routes), auth/session helpers, file serving, rate limiting.
+config.py                 Hot-reloaded TOML config (`Config` + watchdog observer) and theme loader.
+database.py               SQLite access layer, dataclasses (`Post`, `Reaction`, `User`, `Message`), schemas, indexes, queries.
+schema.py                 Initializes/migrates SQLite tables (`posts`, `users`, `reactions`, `messages`) and indexes.
+post_procs.py             Post retrieval, sorting/filtering, listing, editing, deletion, overview/navigation helpers.
+upload_procs.py           Upload pipeline: single/multi-file, zip bundling, pastebin, URL/bookmark & YouTube metadata, talk posts, SHA-256 dedup, cleanup.
+magic_procs.py            Server-side `ffmpeg` conversions (image->JPG, audio->MP3, video->MP4, album merge, image+audio->MP4, multi-image->GIF) + `JobLimiter`.
+sample_procs.py           Preview/thumbnail/sample generation for video, image, gif, audio, text, zip, application files.
+user_procs.py             User CRUD, auth/password hashing, session tokens, per-user upload/RPM limits, permissions.
+react_procs.py            Post reactions (emoji/icon + text) CRUD, sorting, listing.
+contact_procs.py          Contact form submission, rate limiting, duplicate detection, inbox management.
+icons.py                  Loads reaction GIF icon catalog and media icons from `server/static/icons/`.
+utils.py                  Shared helpers: Redis/CAPTCHA, paths, MIME/archive inspection, formatting, metadata stripping (`exiftool`), network helpers.
+log.py                    Logging helpers (`info`, `error`).
+
+Standalone CLI / maintenance scripts in `server/`:
+  add_admin.py            Create an admin user: `python add_admin.py <user> <pass>`.
+  fill_size.py            Backfill missing file sizes in DB.
+  genthumbs.py            Batch-generate missing samples/thumbnails.
+  update_ace.sh           Update vendored Ace editor in `server/static/ace/`.
+  update_marked.sh        Update vendored `server/static/js/libs/marked.js`.
+  update_ruffle.sh        Update vendored Ruffle Flash player in `server/static/ruffle/`.
+
+Config & themes in `server/`:
+  config.toml             Local server config (gitignored, hot-reloaded on save).
+  themes/*.toml           16 built-in color themes (`arctic`, `blossom`, `cherry`, `contrast`, `crimson`, `forest`, `golden`, `midnight`, `mocha`, `neon`, `ocean`, `pastel`, `purple`, `sepia`, `sunset`, `teal`).
+  requirements.txt        Python dependencies.
+  ruff.toml               Ruff linter settings.
+
+
+KEY ROUTES (server/app.py)
+--------------------------
+Upload & API:      `/`, `/api/<api_upload_endpoint>`
+Post view:         `/post/<name>`, `/edit_title`, `/edit_description`, `/edit_filename`, `/edit_privacy`, `/delete_post`, `/delete_posts`, `/delete_all_posts`
+Discovery/Lists:   `/list/<what>`, `/fresh`, `/fresh/<post_type>`, `/next`, `/next/<post_type>`, `/random`, `/random/<post_type>`, `/get_overview`
+Files & Samples:   `/<file_path>/<name>`, `/<file_path>/<name>/<original>`, `/sample/<name>`, `/get_sample`, `/data/<name>`
+Reactions:         `/get_icons`, `/react`, `/edit_reaction`, `/delete_reaction`, `/delete_reactions`, `/delete_all_reactions`
+Auth & Users:      `/login`, `/register`, `/welcome`, `/logout`, `/captcha`, `/edit_user`, `/edit_user/<user_id>`, `/mod_user`, `/delete_users`, `/delete_normal_users`
+Contact & Inbox:   `/contact`, `/inbox`, `/inbox/read`, `/delete_messages`, `/delete_all_messages`
+Admin:             `/admin/<what>` (`posts`, `users`, `reactions`, `inbox`)
+Info / Misc:       `/message`, `/terms`, `/privacy`, `/robots.txt`
+
+
+TEMPLATES (server/templates/)
+-----------------------------
+base.jinja                Root HTML shell; loads `common.css` and core JS (`dom`, `msg`, `dateformat`, `zip.min`, `common`, `opts`, `guide`, `settings`, `storage`, `user`, `tooltips`, `promptext`, `confirmbox`, `popmsg`).
+upload.jinja              Main upload page (extends `base.jinja`; uses `upload.css`, `captcha.js`, `upload.js`).
+post.jinja                Post viewer page (extends `base.jinja`; uses `perfect_player.css`, `post.css`, `perfect_player.js`, `post.js`, `reactions.js`, `commands.js`).
+admin_base.jinja          Shared admin layout (extends `base.jinja`; uses `admin.css`, `admin.js`).
+  admin_posts.jinja       Posts list/admin view.
+  admin_users.jinja       Users admin view.
+  admin_reactions.jinja   Reactions list/admin view.
+  admin_inbox.jinja       Contact inbox admin view.
+login.jinja               Login page (`login.css`, `captcha.js`, `login.js`).
+register.jinja            Registration page (`login.css`, `captcha.js`, `login.js`).
+welcome.jinja             Post-registration welcome (`welcome.css`, `welcome.js`).
+edit_user.jinja           User profile/account editor (`edit_user.css`, `edit_user.js`).
+contact.jinja             Contact form (`contact.css`, `captcha.js`, `contact.js`).
+captcha.jinja             Reusable CAPTCHA partial.
+message.jinja             Generic status/error message page (`message.css`).
+fallback.jinja / over.jinja / print.jinja   Small/empty helper templates.
+
+
+FRONTEND JS (server/static/js/)
+-------------------------------
+main/ (custom app code, linted by `utils/checkjs.sh`):
+  common.js               Core `App` utilities, date/time, modals, notifications, shared UI helpers.
+  opts.js                 Popup menus (`Menu`, `Upload`, `You`, `Sort`, `User`, etc.).
+  settings.js             User settings modal, theme switching/CSS variables, font size, persisted defaults.
+  storage.js              `localStorage` wrapper (`get_storage`, `save_storage`, `storage_value`).
+  guide.js                Interactive SVG menu onboarding guide.
+  user.js                 User name/password editing and user-mod UI helpers.
+  upload.js               Upload page: pickers, drag/drop, preview, pastebin/URL/talk modes, magic options, validation, submit.
+  post.js                 Post page: media rendering (image modal, video/PVP, audio, Ace code, Markdown, PDF, Ruffle Flash, archive), inline editing, post delete.
+  commands.js             In-browser Web Audio / media commands (speed, pitch, reverb, bass/treble, fade, jump, rewind, URL effect encoding, image rotate).
+  reactions.js            Reaction input, GIF icon picker/filtering/keyboard nav, posting/editing/deleting reactions.
+  admin.js                Admin & list pages: pagination, search, selection, bulk delete, sorting, previews.
+  captcha.js              CAPTCHA loading/refresh widget.
+  login.js                Login & registration form logic.
+  register.js             Registration page init.
+  welcome.js              Welcome page init.
+  edit_user.js            Edit user page logic.
+  contact.js              Contact form submission logic.
+  confirmbox.js           `Confirmbox` modal class (built on `Msg`).
+  popmsg.js               `Popmsg` alert modal class (built on `Msg`).
+  promptext.js            `Promptext` text-input modal class (built on `Msg`).
+  tooltips.js             `Tooltip` hover helper class.
+
+libs/ (vendored libraries, excluded from ESLint):
+  perfect_player.js       Custom HTML5 `<video>` player (copied from `../perfect_video_player/js/main/perfect_player.js`).
+  dom.js                  Lightweight DOM helper (`DOM.*`).
+  msg.js                  Modal/window manager (`Msg`).
+  dateformat.js           Date formatting helper.
+  marked.js               Markdown parser.
+  zip.min.js              Client-side zip handling.
+
+
+FRONTEND CSS & ASSETS (server/static/)
+--------------------------------------
+css/
+  common.css              Global theme variables, layout, typography, modals, menus.
+  upload.css              Upload page styles.
+  post.css                Post viewer, embeds, reactions, commands styles.
+  perfect_player.css      Video player styles (copied from `../perfect_video_player/css/main/perfect_player.css`).
+  admin.css               Admin & `/list/*` table/grid styles.
+  login.css               Login & register page styles.
+  edit_user.css           User edit page styles.
+  contact.css             Contact page styles.
+  welcome.css             Welcome page styles.
+  message.css             Message page styles.
+
+Other static directories:
+  ace/                    Vendored Ace code editor + syntax modes.
+  ruffle/                 Vendored Ruffle Flash emulator.
+  icons/                  Reaction animated GIFs.
+  img/                    Banners (`banners/`, `custom_banners/`), `cover.jpg`, `favicon.png`, `login.jpg`, `return.jpg`.
+  info/                   Static HTML pages (`about.html`, `terms.html`, `privacy.html`, `memorial.html`, `robots.txt`).
+  videos/                 Static videos (`harambe.mp4`).
+  assets/ & pages/        Custom static assets/pages drop-in dirs.
+
+
+TESTS (server/tests/)
+---------------------
+conftest.py                       Pytest fixtures (isolated temp DB, files/samples dirs, fake Redis, Flask test client).
+test_admin_moderation.py          Admin panel actions and moderation.
+test_auth_permissions.py          Login, registration, sessions, role permissions.
+test_captcha_contact_inbox.py     CAPTCHA, contact form, rate limits, inbox.
+test_file_serving_security.py     File serving headers, path traversal, hotlink/privacy checks.
+test_listings_navigation.py       `/list/*`, `/fresh`, `/next`, `/random`, sorting, pagination.
+test_magic_concurrency.py         Magic conversion job limits and concurrency.
+test_posts_reactions.py           Post editing/deletion and reaction CRUD.
+test_security_parsers.py          Input validation, URL/filename/sort parsers.
+test_uploads.py                   Upload modes, deduplication, limits, cleanup.
+
+
+RUNTIME / GITIGNORED PATHS
+--------------------------
+server/database.sqlite3           Active SQLite database (also root `database.sqlite3` if present).
+server/config.toml                Local config overrides.
+server/.secret_key                Flask session secret key.
+server/files/                     Uploaded media storage (unless overridden by `files_dir` in `config.toml`).
+server/samples/                   Generated thumbnails/samples (unless overridden by `samples_dir`).
+server/debug.log                  Debug log output.

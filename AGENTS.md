@@ -1,5 +1,9 @@
 # Agent Guidelines
 
+## Codebase Map
+
+- Read `CODEBASE_MAP.txt` first on new tasks for a quick overview of the directory layout, backend modules, routes, templates, frontend JS/CSS, tests, and scripts instead of re-scanning the repository. Keep `CODEBASE_MAP.txt` updated if you add, remove, or rename files.
+
 ## Naming Style
 
 - Do **not** prefix "private" or internal helper functions with a leading underscore (e.g., write `def do_something():`, not `def _do_something():`).
