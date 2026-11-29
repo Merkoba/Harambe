@@ -36,15 +36,15 @@
   --pvp_metal_4: #c6cfdb;
   --pvp_icon: #1b2738;
 
-  /* Sizes (scale with the player width through container units) */
-  --pvp_seek_height: clamp(11px, 1.8cqw, 17px);
-  --pvp_panel_height: clamp(46px, 6.8cqw, 58px);
-  --pvp_display_h: clamp(34px, 5cqw, 42px);
-  --pvp_main_btn_w: clamp(38px, 5.4cqw, 50px);
-  --pvp_main_btn_h: clamp(30px, 4.4cqw, 38px);
-  --pvp_ctrl_h: clamp(26px, 4cqw, 32px);
+  /* Sizes (fixed across player widths so controls stay crisp and legible) */
+  --pvp_seek_height: 17px;
+  --pvp_panel_height: 58px;
+  --pvp_display_h: 42px;
+  --pvp_main_btn_w: 50px;
+  --pvp_main_btn_h: 38px;
+  --pvp_ctrl_h: 32px;
   --pvp_ctrl_radius: 7px;
-  --pvp_gap: clamp(5px, 1.2cqw, 10px);
+  --pvp_gap: 10px;
 
   position: relative;
   display: block;
@@ -183,8 +183,8 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: clamp(46px, 8.5cqw, 70px);
-  height: clamp(46px, 8.5cqw, 70px);
+  width: 68px;
+  height: 68px;
   transform: translate(-50%, -50%) scale(0.8);
   display: flex;
   align-items: center;
@@ -467,7 +467,7 @@
   border-radius: 6px;
   transform: translate(-50%, 5px);
   font-family: "DejaVu Sans Mono", Consolas, "Courier New", monospace;
-  font-size: clamp(15px, 2.4cqw, 21px);
+  font-size: 20px;
   font-weight: bold;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
@@ -582,14 +582,14 @@
   justify-self: center;
   display: flex;
   align-items: center;
-  gap: clamp(4px, 0.7cqw, 6px);
+  gap: 6px;
 }
 
 .pvp_right {
   justify-self: end;
   display: flex;
   align-items: center;
-  gap: clamp(14px, 2.8cqw, 26px);
+  gap: 20px;
 }
 
 /* ----------------------------------------------------------------------
@@ -787,20 +787,9 @@
     0 0 18px var(--pvp_glow);
 }
 
-.pvp_button.pvp_skip {
-  width: auto;
-  padding: 0 clamp(5px, 0.75cqw, 8px);
-  gap: 2px;
-  font-family: "DejaVu Sans Mono", Consolas, "Courier New", monospace;
-  font-size: clamp(10.5px, 1.3cqw, 12.5px);
-  font-weight: bold;
-  letter-spacing: -0.02em;
-}
-
 .pvp_button.pvp_skip svg {
-  width: 1.05em;
-  height: 1.05em;
-  flex: none;
+  width: 64%;
+  height: 64%;
 }
 
 .pvp_button.pvp_fullscreen svg {
@@ -858,7 +847,7 @@
 }
 
 .pvp_time {
-  --pvp_time_pad: clamp(8px, 1.2cqw, 11px);
+  --pvp_time_pad: 11px;
 
   position: relative;
   justify-self: start;
@@ -866,7 +855,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  width: min(100%, clamp(180px, 31cqw, 310px));
+  width: var(--pvp_time_max, 310px);
   max-width: 100%;
   min-width: 0;
   height: var(--pvp_display_h);
@@ -920,7 +909,7 @@
   display: flex;
   align-items: baseline;
   gap: 0.3em;
-  font-size: clamp(12px, 1.55cqw, 15px);
+  font-size: 15px;
   line-height: 1;
 }
 
@@ -928,7 +917,7 @@
   flex: none;
   padding: 2px 4px;
   border-radius: 3px;
-  font-size: clamp(8.5px, 1cqw, 10px);
+  font-size: 10px;
   line-height: 1;
   letter-spacing: 0.04em;
   color: var(--pvp_lcd_text);
@@ -954,8 +943,21 @@
   pointer-events: none;
 }
 
-.pvp_time.pvp_has_info .pvp_time_bottom {
+.pvp_time.pvp_has_info:not(.pvp_compact_time) .pvp_time_bottom {
   display: flex;
+}
+
+.pvp_time.pvp_compact_time {
+  width: auto;
+  height: var(--pvp_ctrl_h);
+}
+
+.pvp_time.pvp_hide_bitrate .pvp_bitrate,
+.pvp_time.pvp_hide_size .pvp_file_size,
+.pvp_time.pvp_hide_meta .pvp_time_meta,
+.pvp_time.pvp_hide_res .pvp_resolution,
+.pvp_time.pvp_no_name .pvp_time_info {
+  display: none;
 }
 
 .pvp_time_info {
@@ -969,7 +971,7 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  font-size: clamp(9px, 1.08cqw, 10.5px);
+  font-size: 10.5px;
   font-weight: normal;
   line-height: 1.15;
   color: var(--pvp_lcd_dim);
@@ -990,10 +992,12 @@
 
 .pvp_time_info_text {
   display: block;
+  width: fit-content;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: clamp(9.5px, 1.15cqw, 11px);
+  font-size: 11px;
   font-weight: normal;
   line-height: 1.15;
   color: var(--pvp_lcd_dim);
@@ -1146,7 +1150,7 @@
 .pvp_volume {
   display: flex;
   align-items: center;
-  gap: clamp(4px, 0.7cqw, 6px);
+  gap: 6px;
 }
 
 .pvp_vol_label {
@@ -1159,7 +1163,7 @@
   padding: 0 0.45em;
   margin: 0;
   border-radius: var(--pvp_ctrl_radius);
-  font-size: clamp(11px, 1.6cqw, 14px);
+  font-size: 14px;
   line-height: 1;
   text-align: center;
   text-transform: none;
@@ -1184,81 +1188,31 @@
    Small players
    ---------------------------------------------------------------------- */
 
-@container (max-width: 620px) {
-  .pvp_panel {
-    grid-template-columns: auto 1fr auto;
-  }
-
-  .pvp_time {
-    width: auto;
-    max-width: clamp(140px, 36cqw, 200px);
-  }
-
-  .pvp_bitrate {
-    display: none;
-  }
-
-  .pvp_rewind_long,
-  .pvp_forward_long {
-    display: none;
-  }
-}
-
-@container (max-width: 520px) {
-  .pvp_resolution,
-  .pvp_time_meta {
-    display: none;
-  }
-}
-
-@container (max-width: 480px) {
-  .pvp_controls {
-    --pvp_ctrl_radius: 6px;
-  }
-
+@container (max-width: 500px) {
   .pvp_rewind,
   .pvp_forward {
     display: none;
   }
-
-  .pvp_seek {
-    padding: 8px 0 0;
-  }
 }
 
 @container (max-width: 420px) {
-  .pvp_seek_tip {
-    padding: 3px 8px;
-    font-size: 13px;
-  }
-}
-
-@container (max-width: 360px) {
-  .pvp_time {
-    --pvp_time_pad: 7px;
-
-    height: var(--pvp_ctrl_h);
+  .pvp_panel {
+    padding: 0 var(--pvp_gap) 1px;
   }
 
-  .pvp_time_numbers {
-    font-size: 11.5px;
+  .pvp_right {
+    gap: 10px;
   }
 
-  .pvp_time.pvp_has_info .pvp_time_bottom {
-    display: none;
-  }
-}
-
-@container (max-width: 280px) {
   .pvp_vol_down,
   .pvp_vol_up {
     display: none;
   }
 }
 
-@container (max-height: 165px) {
-  .pvp_seek {
-    padding: 6px 0 0;
+@container (max-width: 360px) {
+  .pvp_panel {
+    grid-template-columns: auto 1fr auto;
   }
 }
 

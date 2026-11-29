@@ -1314,8 +1314,10 @@ App.change_media_size = (what, size) => {
   let width = el.clientWidth
   let height = el.clientHeight
   let ratio = height / width
-  let original_width = el.style.width
-  let original_height = el.style.height
+  let prev_width = el.style.width
+  let prev_height = el.style.height
+  let prev_max_width = el.style.maxWidth
+  let prev_max_height = el.style.maxHeight
   let new_width = what === `increase` ? width + size : width - size
   let new_height = new_width * ratio
 
@@ -1325,9 +1327,14 @@ App.change_media_size = (what, size) => {
     }
   }
 
-  if (!App.original_width) {
-    App.original_width = original_width
-    App.original_height = original_height
+  // Capture initial inline styles once so empty defaults aren't overwritten
+  if (!App.original_media_size) {
+    App.original_media_size = {
+      width: prev_width,
+      height: prev_height,
+      max_width: prev_max_width,
+      max_height: prev_max_height,
+    }
   }
 
   set_width(`${new_width}px`)
@@ -1339,8 +1346,10 @@ App.change_media_size = (what, size) => {
     let actual_ratio = actual_height / actual_width
 
     if (Math.abs(actual_ratio - ratio) > 0.05) {
-      set_width(original_width)
-      set_height(original_height)
+      el.style.width = prev_width
+      el.style.height = prev_height
+      el.style.maxWidth = prev_max_width
+      el.style.maxHeight = prev_max_height
     }
   }
 }
@@ -1354,24 +1363,20 @@ App.decrease_media_size = () => {
 }
 
 App.reset_media_size = () => {
-  function set_height(h) {
-    el.style.height = h
-    el.style.maxHeight = h
-  }
-
-  function set_width(w) {
-    el.style.width = w
-    el.style.maxWidth = w
+  if (App.max_on) {
+    App.reset_max()
   }
 
   let el = DOM.el(`#image`) || App.get_video() || DOM.el(`#flash`)
 
-  if (!el) {
+  if (!el || !App.original_media_size) {
     return
   }
 
-  set_width(App.original_width)
-  set_height(App.original_height)
+  el.style.width = App.original_media_size.width
+  el.style.height = App.original_media_size.height
+  el.style.maxWidth = App.original_media_size.max_width
+  el.style.maxHeight = App.original_media_size.max_height
 }
 
 App.check_max_editor = () => {

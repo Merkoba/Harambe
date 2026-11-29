@@ -7,9 +7,10 @@
   Design goals:
   - A full-width seekbar directly above the bottom panel, big and easy to drag.
   - A two-row VFD display on the bottom left showing time, resolution,
-    filename, size, and bitrate (click to open a full media info popup).
+    filename, size, and bitrate when space allows (sacrificing secondary info
+    down to time-only when compact; click to open a full media info popup).
   - A big play/pause button in the center, flanked by skip buttons
-    (-1m / -10s / play / +10s / +1m) when there is room.
+    (-10s / play / +10s, middle-click for -1m / +1m) when there is room.
   - Volume and a compact fullscreen button on the bottom right, with -5% / +5%
     buttons around a numeric VFD readout and mouse wheel support.
   - A single click on empty video space toggles play/pause,
@@ -38,7 +39,7 @@ class PerfectPlayer {
     volume_step_wheel: 2,
     // Seconds to skip with the -10s/+10s buttons and left/right arrow keys
     seek_step: 10,
-    // Seconds to skip with the -1m/+1m buttons
+    // Seconds to skip when middle-clicking the -10s/+10s buttons
     seek_step_long: 60,
     // Hide controls this many ms after the cursor leaves the player
     hide_delay_leave: 1000,
@@ -74,9 +75,7 @@ class PerfectPlayer {
     pause: `<svg viewBox="0 0 24 24"><rect x="5.5" y="4" width="4.6" height="16" rx="1.2"/><rect x="13.9" y="4" width="4.6" height="16" rx="1.2"/></svg>`,
     replay: `<svg viewBox="0 0 24 24"><path d="M12 5V2L7 6.5 12 11V8a5 5 0 1 1-5 5H4.5A7.5 7.5 0 1 0 12 5.5z"/></svg>`,
     rewind: `<svg viewBox="0 0 24 24"><path d="M11.6 17.5V6.5a.8.8 0 0 0-1.3-.62l-6.8 5.5a.8.8 0 0 0 0 1.24l6.8 5.5a.8.8 0 0 0 1.3-.62zm9.4 0V6.5a.8.8 0 0 0-1.3-.62l-6.8 5.5a.8.8 0 0 0 0 1.24l6.8 5.5a.8.8 0 0 0 1.3-.62z"/></svg>`,
-    rewind_short: `<svg viewBox="0 0 24 24"><path d="M16.5 17.5V6.5a.8.8 0 0 0-1.3-.62l-7.2 5.5a.8.8 0 0 0 0 1.24l7.2 5.5a.8.8 0 0 0 1.3-.62z"/></svg>`,
     forward: `<svg viewBox="0 0 24 24"><path d="M12.4 6.5v11a.8.8 0 0 0 1.3.62l6.8-5.5a.8.8 0 0 0 0-1.24l-6.8-5.5a.8.8 0 0 0-1.3.62zM3 6.5v11a.8.8 0 0 0 1.3.62l6.8-5.5a.8.8 0 0 0 0-1.24l-6.8-5.5A.8.8 0 0 0 3 6.5z"/></svg>`,
-    forward_short: `<svg viewBox="0 0 24 24"><path d="M7.5 6.5v11a.8.8 0 0 0 1.3.62l7.2-5.5a.8.8 0 0 0 0-1.24l-7.2-5.5a.8.8 0 0 0-1.3.62z"/></svg>`,
     minus: `<svg viewBox="0 0 24 24"><rect x="4" y="10.3" width="16" height="3.4" rx="1.2"/></svg>`,
     plus: `<svg viewBox="0 0 24 24"><rect x="4" y="10.3" width="16" height="3.4" rx="1.2"/><rect x="10.3" y="4" width="3.4" height="16" rx="1.2"/></svg>`,
     fullscreen: `<svg viewBox="0 0 24 24"><path d="M4 9V4h5v2.2H6.2V9zM15 4h5v5h-2.2V6.2H15zM20 15v5h-5v-2.2h2.8V15zM9 20H4v-5h2.2v2.8H9z"/></svg>`,
@@ -354,6 +353,7 @@ class PerfectPlayer {
     this.over_controls = false
     this.last_pointer_type = ``
     this.last_icon = ``
+    this.time_text_key = ``
     this.reduced_motion = window.matchMedia(`(prefers-reduced-motion: reduce)`).matches
 
     this.build()
@@ -473,21 +473,11 @@ class PerfectPlayer {
                 </span>
               </button>
               <div class="pvp_center">
-                <button class="pvp_button pvp_skip pvp_rewind_long" type="button" aria-label="Rewind ${long_step}" title="Rewind ${long_step}">
-                  ${icons.rewind}<span>${long_step}</span>
-                </button>
-                <button class="pvp_button pvp_skip pvp_rewind" type="button" aria-label="Rewind ${step}" title="Rewind ${step} (Left)">
-                  ${icons.rewind_short}<span>${step}</span>
-                </button>
+                <button class="pvp_button pvp_skip pvp_rewind" type="button" aria-label="Rewind ${step}" title="Rewind ${step} (Left, middle-click: ${long_step})">${icons.rewind}</button>
                 <button class="pvp_button pvp_play" type="button" aria-label="Play" title="Play (Space)">
                   <span class="pvp_play_core"><span class="pvp_play_icon">${icons.play}</span></span>
                 </button>
-                <button class="pvp_button pvp_skip pvp_forward" type="button" aria-label="Forward ${step}" title="Forward ${step} (Right)">
-                  <span>${step}</span>${icons.forward_short}
-                </button>
-                <button class="pvp_button pvp_skip pvp_forward_long" type="button" aria-label="Forward ${long_step}" title="Forward ${long_step}">
-                  <span>${long_step}</span>${icons.forward}
-                </button>
+                <button class="pvp_button pvp_skip pvp_forward" type="button" aria-label="Forward ${step}" title="Forward ${step} (Right, middle-click: ${long_step})">${icons.forward}</button>
               </div>
               <div class="pvp_right">
                 <div class="pvp_volume" title="Volume (wheel, Up/Down)">
@@ -511,11 +501,12 @@ class PerfectPlayer {
 
     let names = [
       `overlay`, `stage`, `flash`, `spinner`, `info_popup`, `info_body`,
-      `info_close`, `rewind`, `rewind_long`, `forward`, `forward_long`, `seek`,
-      `seek_track`, `seek_buffer`, `seek_hover`, `seek_fill`, `seek_thumb`,
-      `seek_tip`, `sparks`, `panel`, `play`, `play_icon`, `fullscreen`, `time`,
-      `time_info`, `time_info_text`, `resolution`, `file_size`, `bitrate`,
-      `current`, `duration`, `volume`, `vol_down`, `vol_up`, `vol_label`,
+      `info_close`, `rewind`, `forward`, `seek`, `seek_track`, `seek_buffer`,
+      `seek_hover`, `seek_fill`, `seek_thumb`, `seek_tip`, `sparks`, `panel`,
+      `center`, `right`, `play`, `play_icon`, `fullscreen`, `time`,
+      `time_numbers`, `time_info`, `time_info_text`, `resolution`, `file_size`,
+      `bitrate`, `current`, `duration`, `volume`, `vol_down`, `vol_up`,
+      `vol_label`,
     ]
 
     for (let name of names) {
@@ -552,6 +543,14 @@ class PerfectPlayer {
       this.sync_overlay()
     }, {signal: this.abort.signal})
 
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!this.abort.signal.aborted) {
+          this.update_time_layout()
+        }
+      })
+    }
+
     this.sync_visibility()
     this.sync_overlay()
   }
@@ -568,6 +567,7 @@ class PerfectPlayer {
 
     if (this.is_fullscreen()) {
       overlay.classList.remove(`pvp_overlay_hidden`)
+      this.update_time_layout()
       return
     }
 
@@ -595,6 +595,7 @@ class PerfectPlayer {
     overlay.style.width = `${width}px`
     overlay.style.height = `${height}px`
     overlay.style.borderRadius = style.borderRadius
+    this.update_time_layout()
   }
 
   // Disable native controls and listen to media events
@@ -838,21 +839,29 @@ class PerfectPlayer {
     })
 
     // Rewind and forward skip buttons flanking the play button
-    this.els.rewind.addEventListener(`click`, () => {
-      this.skip(-this.options.seek_step)
-    })
+    // (left-click: short step, middle-click: long step)
+    let bind_skip = (button, dir) => {
+      // Prevent browser autoscroll on middle-click
+      button.addEventListener(`mousedown`, (e) => {
+        if (e.button === 1) {
+          e.preventDefault()
+        }
+      })
 
-    this.els.rewind_long.addEventListener(`click`, () => {
-      this.skip(-this.options.seek_step_long)
-    })
+      button.addEventListener(`pointerdown`, (e) => {
+        if (e.button === 1) {
+          e.preventDefault()
+          this.skip(dir * this.options.seek_step_long)
+        }
+      })
 
-    this.els.forward.addEventListener(`click`, () => {
-      this.skip(this.options.seek_step)
-    })
+      button.addEventListener(`click`, () => {
+        this.skip(dir * this.options.seek_step)
+      })
+    }
 
-    this.els.forward_long.addEventListener(`click`, () => {
-      this.skip(this.options.seek_step_long)
-    })
+    bind_skip(this.els.rewind, -1)
+    bind_skip(this.els.forward, 1)
   }
 
   // Bottom panel: play, fullscreen, ripples
@@ -1637,6 +1646,110 @@ class PerfectPlayer {
     let has_name = Boolean(this.els.time_info_text.textContent)
     let has_meta = Boolean(this.els.file_size.textContent || this.els.bitrate.textContent)
     this.els.time.classList.toggle(`pvp_has_info`, has_name || has_meta)
+    this.update_time_layout()
+  }
+
+  // Progressively sacrifice secondary metadata (bitrate, size, resolution,
+  // filename) when the info display lacks comfortable space, falling back to
+  // a compact duration-only readout on narrow players.
+  update_time_layout = () => {
+    let panel = this.els.panel
+    let time = this.els.time
+    let overlay = this.els.overlay
+
+    if (!panel || !time || !overlay) {
+      return
+    }
+
+    let panel_w = panel.clientWidth
+    let overlay_w = overlay.clientWidth
+
+    if ((panel_w <= 0) || (overlay_w <= 0)) {
+      return
+    }
+
+    let panel_style = getComputedStyle(panel)
+    let pad_x = (parseFloat(panel_style.paddingLeft) || 0) + (parseFloat(panel_style.paddingRight) || 0)
+    let col_gap = parseFloat(panel_style.columnGap) || 0
+    let panel_inner = panel_w - pad_x
+    let center_w = this.els.center.offsetWidth
+    let right_w = this.els.right.offsetWidth
+
+    // Keep generous breathing room between the info box and centered controls
+    let center_gap = Math.max(col_gap, 40)
+    let free_w = panel_inner - center_w - right_w - center_gap - col_gap
+    let centered_w = ((panel_inner - center_w) / 2) - center_gap
+    let avail_w = Math.max(0, Math.floor(Math.min(free_w, centered_w, 310)))
+    let has_res = Boolean(this.els.resolution.textContent)
+    let has_name = Boolean(this.els.time_info_text.textContent)
+    let has_size = Boolean(this.els.file_size.textContent)
+    let has_bitrate = Boolean(this.els.bitrate.textContent)
+    let has_bottom = has_name || has_size || has_bitrate
+    let compact_only = (overlay_w <= 500) || (avail_w < 190)
+
+    if (compact_only || (!has_res && !has_bottom)) {
+      time.classList.add(`pvp_compact_time`, `pvp_hide_res`, `pvp_hide_meta`, `pvp_hide_size`, `pvp_hide_bitrate`)
+      time.classList.toggle(`pvp_no_name`, !has_name)
+      time.style.removeProperty(`--pvp_time_max`)
+      return
+    }
+
+    // Temporarily reveal populated fields at the candidate width so we can
+    // measure their actual rendered widths in one synchronous pass before paint.
+    time.classList.remove(`pvp_compact_time`, `pvp_hide_res`, `pvp_hide_meta`, `pvp_hide_size`, `pvp_hide_bitrate`)
+    time.classList.toggle(`pvp_no_name`, !has_name)
+    time.style.setProperty(`--pvp_time_max`, `${avail_w}px`)
+    let time_style = getComputedStyle(time)
+
+    let time_chrome = (
+      (parseFloat(time_style.paddingLeft) || 0) +
+      (parseFloat(time_style.paddingRight) || 0) +
+      (parseFloat(time_style.borderLeftWidth) || 0) +
+      (parseFloat(time_style.borderRightWidth) || 0)
+    )
+
+    let inner_avail = Math.max(0, avail_w - time_chrome)
+    let time_w = Math.ceil(this.els.time_numbers.getBoundingClientRect().width)
+    let res_w = has_res ? Math.ceil(this.els.resolution.getBoundingClientRect().width) : 0
+    let name_w = has_name ? Math.ceil(this.els.time_info_text.scrollWidth) : 0
+    let size_w = has_size ? Math.ceil(this.els.file_size.getBoundingClientRect().width) : 0
+    let bitrate_w = has_bitrate ? Math.ceil(this.els.bitrate.getBoundingClientRect().width) : 0
+    let top_gap = 8
+    let bottom_gap = 10
+    let show_res = has_res && ((time_w + top_gap + res_w) <= inner_avail)
+    let show_size = false
+    let show_bitrate = false
+    let show_bottom = false
+
+    if (has_name) {
+      // Keep enough width for the filename so size/bitrate never crush it
+      let need_name_meta = Math.min(name_w, 104)
+      let need_name_solo = Math.min(name_w, 90)
+      show_size = has_size && ((need_name_meta + bottom_gap + size_w) <= inner_avail)
+      show_bitrate = show_size && has_bitrate && ((need_name_meta + bottom_gap + size_w + bitrate_w) <= inner_avail)
+      show_bottom = need_name_solo <= inner_avail
+
+      if (!show_bottom) {
+        show_size = false
+        show_bitrate = false
+      }
+    }
+    else if (has_bottom) {
+      show_size = has_size && (size_w <= inner_avail)
+      show_bitrate = show_size && has_bitrate && ((size_w + bitrate_w) <= inner_avail)
+      show_bottom = show_size || show_bitrate
+    }
+
+    let show_meta = show_size || show_bitrate
+    time.classList.toggle(`pvp_hide_bitrate`, !show_bitrate)
+    time.classList.toggle(`pvp_hide_size`, !show_size)
+    time.classList.toggle(`pvp_hide_meta`, !show_meta)
+    time.classList.toggle(`pvp_hide_res`, !show_res)
+    time.classList.toggle(`pvp_compact_time`, !show_bottom)
+
+    if (!show_bottom) {
+      time.style.removeProperty(`--pvp_time_max`)
+    }
   }
 
   update_filename = () => {
@@ -1653,6 +1766,7 @@ class PerfectPlayer {
   update_resolution = () => {
     let badge = PerfectPlayer.format_resolution(this.video.videoWidth, this.video.videoHeight)
     this.els.resolution.textContent = badge
+    this.update_time_layout()
 
     if (this.info_open) {
       this.render_info_popup()
@@ -1835,18 +1949,21 @@ class PerfectPlayer {
     let seekable = this.can_seek()
     this.root.classList.toggle(`pvp_no_seek`, !seekable)
     this.els.rewind.disabled = !seekable
-    this.els.rewind_long.disabled = !seekable
     this.els.forward.disabled = !seekable
-    this.els.forward_long.disabled = !seekable
 
-    if (this.dragging_seek) {
-      this.els.current.textContent = PerfectPlayer.format_time(ratio * video.duration)
-    }
-    else {
-      this.els.current.textContent = PerfectPlayer.format_time(video.currentTime)
-    }
+    let current_text = this.dragging_seek
+      ? PerfectPlayer.format_time(ratio * video.duration)
+      : PerfectPlayer.format_time(video.currentTime)
 
-    this.els.duration.textContent = live ? `LIVE` : PerfectPlayer.format_time(video.duration)
+    let duration_text = live ? `LIVE` : PerfectPlayer.format_time(video.duration)
+    this.els.current.textContent = current_text
+    this.els.duration.textContent = duration_text
+    let time_key = `${current_text.length}:${duration_text.length}`
+
+    if (time_key !== this.time_text_key) {
+      this.time_text_key = time_key
+      this.update_time_layout()
+    }
   }
 
   update_buffer = () => {
