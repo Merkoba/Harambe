@@ -34,9 +34,8 @@ App.menu_guides = {
     subtitle: `Manage your uploads, look & account`,
     touch_subtitle: `Manage your uploads, look & account`,
     items: {
+      you_opts_browse: `Browse lists of your posts & reactions`,
       you_opts_explore: `Explore random & next of your posts`,
-      you_opts_posts: `See everything you've uploaded`,
-      you_opts_reactions: `View all reactions you've left`,
       you_opts_edit_settings: `Pick themes, font size & style`,
       you_opts_edit_name: `Change your public display name`,
       you_opts_edit_password: `Update your account password`,

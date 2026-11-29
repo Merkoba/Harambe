@@ -255,6 +255,15 @@ App.setup_you_opts = (show = false, parent = ``) => {
     title_tooltip,
     setup: () => {
       App.bind_button({
+        what: `${name}_opts_browse`,
+        func: () => {
+          App.setup_browse_opts(true, name, user_id)
+        },
+        icon: App.icon(`browse`),
+        title: `Browse your posts and reactions`,
+      })
+
+      App.bind_button({
         what: `${name}_opts_explore`,
         func: () => {
           App.show_explore(`menu`, false, user_id, name)
@@ -265,24 +274,6 @@ App.setup_you_opts = (show = false, parent = ``) => {
         icon: App.icon(`explore`),
         close: false,
         title: `Explore your posts`,
-      })
-
-      App.bind_button({
-        what: `${name}_opts_posts`,
-        func: () => {
-          App.location(`/list/posts?user_id=${user_id}`)
-        },
-        icon: App.icon(`posts`),
-        title: `See your posts`,
-      })
-
-      App.bind_button({
-        what: `${name}_opts_reactions`,
-        func: () => {
-          App.location(`/list/reactions?user_id=${user_id}`)
-        },
-        icon: App.icon(`reactions`),
-        title: `See your reactions`,
       })
 
       App.bind_button({
@@ -646,22 +637,44 @@ App.setup_reaction_opts = (show = false) => {
   })
 }
 
-App.setup_browse_opts = (show = false, parent = ``) => {
+// Open the Browse submenu for either all content or a specific user.
+App.setup_browse_opts = (show = false, parent = ``, user_id = 0) => {
   let name = `browse`
+  App.browse_user_id = user_id || 0
+  let title = `Browse`
+  let title_tooltip = ``
+
+  if (App.browse_user_id) {
+    let [short_name, full_name] = App.format_user_menu_name(App.user_name)
+    title = `Browse: ${short_name}`
+
+    if (short_name !== full_name) {
+      title_tooltip = `Browse: ${full_name}`
+    }
+  }
+
+  function get_path(what) {
+    if (App.browse_user_id) {
+      return `/list/${what}?user_id=${App.browse_user_id}`
+    }
+
+    return `/list/${what}`
+  }
 
   App.make_opts({
     name,
-    show,
+    show: false,
     parent,
-    title: `Browse`,
+    title,
+    title_tooltip,
     setup: () => {
       App.bind_button({
         what: `${name}_opts_posts`,
         func: () => {
-          App.location(`/list/posts`)
+          App.location(get_path(`posts`))
         },
         mfunc: () => {
-          App.open_tab(`/list/posts`)
+          App.open_tab(get_path(`posts`))
         },
         icon: App.icon(`posts`),
       })
@@ -669,15 +682,33 @@ App.setup_browse_opts = (show = false, parent = ``) => {
       App.bind_button({
         what: `${name}_opts_reactions`,
         func: () => {
-          App.location(`/list/reactions`)
+          App.location(get_path(`reactions`))
         },
         mfunc: () => {
-          App.open_tab(`/list/reactions`)
+          App.open_tab(get_path(`reactions`))
         },
         icon: App.icon(`reactions`),
       })
     },
   })
+
+  if (App.msg_browse) {
+    App.msg_browse.hb_parent = parent
+    let posts_btn = DOM.el(`#${name}_opts_posts`, App.msg_browse.content)
+    let reactions_btn = DOM.el(`#${name}_opts_reactions`, App.msg_browse.content)
+
+    if (posts_btn) {
+      posts_btn.title = App.browse_user_id ? `See your posts` : ``
+    }
+
+    if (reactions_btn) {
+      reactions_btn.title = App.browse_user_id ? `See your reactions` : ``
+    }
+  }
+
+  if (show) {
+    App.msg_browse.show()
+  }
 }
 
 App.setup_next_buttons = () => {
