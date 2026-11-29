@@ -1,5 +1,7 @@
+App.settings_delay = 500
+
 // Create a per-setting debouncer that tracks pending changes so closing Settings can flush them.
-App.create_setting_debouncer = (fn, delay = 800) => {
+App.create_setting_debouncer = (fn, delay = App.settings_delay) => {
   let pending = false
 
   let debouncer = App.create_debouncer(() => {
@@ -110,9 +112,9 @@ App.show_settings = () => {
       App.set_css_var(`font_family`, value)
     }
 
-    let theme_debouncer = App.create_setting_debouncer(apply_theme, 800)
-    let font_size_debouncer = App.create_setting_debouncer(apply_font_size, 800)
-    let font_family_debouncer = App.create_setting_debouncer(apply_font_family, 800)
+    let theme_debouncer = App.create_setting_debouncer(apply_theme, App.settings_delay)
+    let font_size_debouncer = App.create_setting_debouncer(apply_font_size, App.settings_delay)
+    let font_family_debouncer = App.create_setting_debouncer(apply_font_family, App.settings_delay)
 
     function flush_settings() {
       theme_debouncer.flush()
