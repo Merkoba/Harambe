@@ -96,6 +96,7 @@ App.setup_menu_opts = (show = false) => {
   App.make_opts({
     name,
     show,
+    title: App.main_title,
     setup: () => {
       App.bind_button({
         what: `${name}_opts_upload`,

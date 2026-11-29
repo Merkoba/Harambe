@@ -58,6 +58,7 @@
             App.media_icons = {{media_icons | default(0) | tojson | safe}}
             App.max_size_str = {{max_size_str | default(0) | tojson | safe}}
             App.show_overview = {{show_overview | default(0) | tojson | safe}}
+            App.main_title = {{main_title | default(0) | tojson | safe}}
 
             {% if post %}
             App.post = {}
