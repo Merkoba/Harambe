@@ -1200,8 +1200,7 @@ def request_captcha() -> Any:
             return error_json
 
         if (purpose == "recover") and (
-            (not recover_enabled())
-            or ((not config.login_enabled) and (not is_admin))
+            (not recover_enabled()) or ((not config.login_enabled) and (not is_admin))
         ):
             return error_json
     elif purpose == "upload":
@@ -1405,9 +1404,7 @@ def recover() -> Any:
     current_user = get_user()
     is_admin = bool(current_user and current_user.admin)
 
-    if (not recover_enabled()) or (
-        (not config.login_enabled) and (not is_admin)
-    ):
+    if (not recover_enabled()) or ((not config.login_enabled) and (not is_admin)):
         return over()
 
     message = ""
