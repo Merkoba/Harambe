@@ -30,6 +30,7 @@ OTP_USED_PREFIX = "otp_used:"
 OTP_LOGIN_TOKEN_RE = re.compile(r"^[0-9a-f]{48}$")
 OTP_SETUP_TTL = 600
 OTP_LOGIN_TTL = 300
+OTP_RECOVER_SKIP_TTL = 120
 OTP_LOGIN_MAX_ATTEMPTS = 5
 OTP_REPLAY_TTL = 90
 BACKUP_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -331,6 +332,12 @@ def valid_login_token(token: Any) -> bool:
     return isinstance(token, str) and bool(OTP_LOGIN_TOKEN_RE.fullmatch(token))
 
 
+def auth_state_fingerprint(user: User) -> str:
+    """Hash a user's current password hash and OTP secret to bind pending login challenges."""
+    raw = f"{user.password}:{user.otp_secret}".encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
 def create_login_challenge(user: User) -> str | None:
     """Store a short-lived step-2 login challenge in Redis and return its token."""
     token = secrets.token_hex(24)
@@ -341,6 +348,7 @@ def create_login_challenge(user: User) -> str | None:
             {
                 "user_id": user.id,
                 "username": user.username,
+                "state": auth_state_fingerprint(user),
                 "attempts": 0,
                 "time": utils.now(),
             },
@@ -414,6 +422,15 @@ def verify_login_challenge(
         clear_login_challenge(token)
         return False, "Login session expired, please log in again", None, True
 
+    # SECURITY: Invalidate pending challenges if the user's password or OTP secret changed.
+    expected_state = challenge.get("state", "")
+
+    if (not isinstance(expected_state, str)) or (
+        not hmac.compare_digest(expected_state, auth_state_fingerprint(user))
+    ):
+        clear_login_challenge(token)
+        return False, "Login session expired, please log in again", None, True
+
     if (not isinstance(raw_code, str)) or (not raw_code.strip()):
         return False, "Missing authentication code", None, False
 
@@ -447,11 +464,11 @@ def verify_login_challenge(
     return False, "Invalid authentication code", None, False
 
 
-def recover_password(request: Request) -> tuple[bool, str]:
-    """Reset a user's password after verifying captcha and a valid OTP or backup code."""
+def recover_password(request: Request) -> tuple[bool, str, User | None]:
+    """Reset a non-admin user's password after verifying captcha and a one-time backup code."""
 
     if not request:
-        return False, "No Request"
+        return False, "No Request", None
 
     username = request.form.get("username", "").strip()
     otp_code = request.form.get("otp_code", "").strip()
@@ -459,38 +476,39 @@ def recover_password(request: Request) -> tuple[bool, str]:
     password_2 = request.form.get("password_2", "")
 
     if (not username) or (not otp_code) or (not password) or (not password_2):
-        return False, "Missing details"
+        return False, "Missing details", None
 
     if password != password_2:
-        return False, "Passwords do not match"
+        return False, "Passwords do not match", None
 
     ok_pw, hashed_pw = user_procs.check_value(None, "password", password)
 
     if not ok_pw:
-        return False, "Invalid password"
+        return False, "Invalid password", None
 
     if user_procs.auth_blocked(username):
-        return False, "Too many failed attempts, try again later"
+        return False, "Too many failed attempts, try again later", None
 
-    # SECURITY: Verify captcha before consuming auth attempts or checking OTP
+    # SECURITY: Verify captcha before consuming auth attempts or checking backup codes
     # so automated guessing cannot probe codes without solving the puzzle.
     ok_captcha, captcha_msg = utils.verify_captcha(request, "recover")
 
     if not ok_captcha:
-        return False, captcha_msg
+        return False, captcha_msg, None
 
     if not user_procs.consume_auth_attempt(username):
-        return False, "Too many failed attempts, try again later"
+        return False, "Too many failed attempts, try again later", None
 
     user = user_procs.get_user(username=username)
 
-    if user and (user.username == username) and user.otp_enabled:
-        ok_code, _ = verify_otp_or_backup(user, otp_code)
-
-        if ok_code:
+    # SECURITY: Recovery is disabled for admins and requires a one-time backup code
+    # (never a 6-digit TOTP code) to avoid degrading 2FA on a stolen authenticator app.
+    if user and (user.username == username) and user.otp_enabled and (not user.admin):
+        if verify_backup_code(user, otp_code):
             database.mod_user([user.id], "password", hashed_pw)
+            user.password = hashed_pw
             user_procs.refund_auth_attempt(username)
-            return True, "Password updated. Log in with your new password."
+            return True, "Password updated. Log in with your new password.", user
 
-    # SECURITY: Generic error avoids revealing whether a username exists or has OTP enabled.
-    return False, "Invalid username or code"
+    # SECURITY: Generic error avoids revealing whether a username exists, is admin, or has OTP.
+    return False, "Invalid username or backup code", None

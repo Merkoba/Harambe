@@ -241,7 +241,8 @@ App.init = () => {
 
       if (otp_code_input && !otp_code_input.value.trim()) {
         e.preventDefault()
-        show_error(`Missing authentication code`, otp_code_input)
+        let msg = App.mode === `recover` ? `Missing backup code` : `Missing authentication code`
+        show_error(msg, otp_code_input)
         return
       }
 

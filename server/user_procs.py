@@ -4,7 +4,7 @@ from __future__ import annotations
 import hmac
 import hashlib
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from typing import Any
 
@@ -48,8 +48,8 @@ class User:
     reacter: bool
     mage: bool
     apiuser: bool
-    otp_secret: str
-    otp_backup_codes: str
+    otp_secret: str = field(repr=False)
+    otp_backup_codes: str = field(repr=False)
     otp_enabled: bool
     poster_str: str
     reacter_str: str

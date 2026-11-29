@@ -65,6 +65,12 @@ def test_otp_setup_two_step_login_replay_and_api_upload(
     assert status_after["enabled"] is True
     assert status_after["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT
 
+    # OTP secrets and backup hashes must not leak in User repr().
+    loaded = user_procs.get_user(user.id)
+    assert loaded is not None
+    assert secret not in repr(loaded)
+    assert "pbkdf2" not in repr(loaded)
+
     # API uploads remain username + password only even when OTP is enabled.
     api_resp = client.post(
         api_upload_url,
@@ -132,14 +138,31 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
     make_user: Callable[..., user_procs.User],
     login_as: Callable[[FlaskClient, user_procs.User], None],
 ) -> None:
-    """Recover password with 4-operand captcha + OTP/backup code, invalidate old sessions, and redirect to /login."""
+    """Recover password with backup code + 4-operand captcha, skip OTP once within 2m, and block admins / disabled edit."""
     user = make_user("bob", "oldpass123")
+    admin = make_user("boss", "bosspass123", admin=True)
     other_client = app_module.app.test_client()
     client = app_module.app.test_client()
+    admin_client = app_module.app.test_client()
     login_as(other_client, user)
     login_as(client, user)
     secret, backup_codes = enable_otp_for_user(client)
     client.get("/logout")
+
+    # Enable OTP on admin too so we can verify admins are blocked from /recover.
+    login_as(admin_client, admin)
+    _, admin_backup_codes = enable_otp_for_user(admin_client)
+    admin_client.get("/logout")
+
+    # Start a pending /login/otp challenge with the old password before recovery to verify invalidation.
+    stale_client = app_module.app.test_client()
+
+    stale_step1 = stale_client.post(
+        "/login", data={"username": "bob", "password": "oldpass123"}
+    )
+
+    assert stale_step1.status_code == 302
+    assert "/login/otp" in stale_step1.headers["Location"]
 
     # Enable recover captcha (4 operands, 1 digit each -> sum is between 4 and 36).
     config.captcha_enabled = True
@@ -151,7 +174,45 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
     answer = read_captcha_answer(cap["captcha_key"])
     assert 4 <= answer <= 36
 
-    # Nonexistent username or user without OTP returns generic error (no enumeration).
+    # 1. A 6-digit TOTP code must NOT work on /recover (backup code required).
+    cap_totp = client.post("/captcha", json={"purpose": "recover"}).get_json()
+    ans_totp = read_captcha_answer(cap_totp["captcha_key"])
+
+    totp_fail = client.post(
+        "/recover",
+        data={
+            "username": "bob",
+            "otp_code": pyotp.TOTP(secret).now(),
+            "password": "newpassword123",
+            "password_2": "newpassword123",
+            "captcha_key": cap_totp["captcha_key"],
+            "solution": str(ans_totp),
+        },
+    )
+
+    assert totp_fail.status_code == 200
+    assert b"Invalid username or backup code" in totp_fail.data
+
+    # 2. Admin accounts cannot use /recover even with a valid backup code (generic error).
+    cap_adm = admin_client.post("/captcha", json={"purpose": "recover"}).get_json()
+    ans_adm = read_captcha_answer(cap_adm["captcha_key"])
+
+    admin_fail = admin_client.post(
+        "/recover",
+        data={
+            "username": "boss",
+            "otp_code": admin_backup_codes[0],
+            "password": "hackedpass123",
+            "password_2": "hackedpass123",
+            "captcha_key": cap_adm["captcha_key"],
+            "solution": str(ans_adm),
+        },
+    )
+
+    assert admin_fail.status_code == 200
+    assert b"Invalid username or backup code" in admin_fail.data
+
+    # 3. Nonexistent username or user without OTP returns generic error (no enumeration).
     no_otp_user = make_user("carol", "carolpass1")
 
     for target in ("missinguser", no_otp_user.username):
@@ -162,7 +223,7 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
             "/recover",
             data={
                 "username": target,
-                "otp_code": "123456",
+                "otp_code": "ABCD-EFGH",
                 "password": "newpassword123",
                 "password_2": "newpassword123",
                 "captcha_key": cap_i["captcha_key"],
@@ -171,9 +232,9 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
         )
 
         assert fail.status_code == 200
-        assert b"Invalid username or code" in fail.data
+        assert b"Invalid username or backup code" in fail.data
 
-    # Valid recovery with backup code succeeds and redirects to /login with confirmation notice.
+    # 4. Valid recovery with backup code succeeds and redirects to /login with confirmation notice.
     cap_ok = client.post("/captcha", json={"purpose": "recover"}).get_json()
     ans_ok = read_captcha_answer(cap_ok["captcha_key"])
 
@@ -200,9 +261,29 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
     # Previously logged-in session must now be invalidated via pw_token mismatch.
     assert other_client.get("/get_icons").status_code == 302
 
-    # Logging in with the new password + TOTP succeeds.
+    # Pending /login/otp challenge started with the old password must also be invalidated.
+    stale_step2 = stale_client.post(
+        "/login/otp", data={"otp_code": pyotp.TOTP(secret).now()}
+    )
+
+    assert stale_step2.status_code == 302
+    assert stale_step2.headers["Location"].endswith("/login")
+    assert stale_client.get("/get_icons").status_code == 302
+
+    # 5. Logging in right away in the same browser skips Step 2 OTP (2-minute window).
     config.captcha_enabled = False
     client.set_cookie("welcomed", "1")
+
+    quick_login = client.post(
+        "/login", data={"username": "bob", "password": "brandnewpass456"}
+    )
+
+    assert quick_login.status_code == 302
+    assert quick_login.headers["Location"].endswith("/")
+    assert client.get("/get_icons").status_code == 200
+
+    # 6. Subsequent logins require Step 2 OTP again (skip marker was single-use).
+    client.get("/logout")
 
     step1 = client.post(
         "/login", data={"username": "bob", "password": "brandnewpass456"}
@@ -214,11 +295,37 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
     assert step2.status_code == 302
     assert client.get("/get_icons").status_code == 200
 
-    # Disabling config.otp_recover_enabled blocks /recover and its /captcha purpose.
+    # 7. Expired (> 2 min) skip marker does not bypass OTP.
+    client.get("/logout")
+
+    with client.session_transaction() as sess:
+        refreshed_bob = user_procs.get_user(user.id)
+        assert refreshed_bob is not None
+
+        sess["otp_recover_skip"] = {
+            "user_id": refreshed_bob.id,
+            "pw_token": user_procs.session_token(
+                refreshed_bob, str(app_module.app.secret_key)
+            ),
+            "time": utils.now() - (otp_procs.OTP_RECOVER_SKIP_TTL + 10),
+        }
+
+    expired_skip = client.post(
+        "/login", data={"username": "bob", "password": "brandnewpass456"}
+    )
+
+    assert expired_skip.status_code == 302
+    assert "/login/otp" in expired_skip.headers["Location"]
+
+    # 8. Disabling allow_password_edit or otp_recover_enabled blocks /recover and /captcha.
+    config.allow_password_edit = False
+    assert client.post("/captcha", json={"purpose": "recover"}).status_code == 400
+    assert b'name="otp_code"' not in client.get("/recover").data
+    assert b'href="/recover"' not in client.get("/login").data
+    config.allow_password_edit = True
     config.otp_recover_enabled = False
     assert client.post("/captcha", json={"purpose": "recover"}).status_code == 400
-    disabled_page = client.get("/recover")
-    assert b'name="otp_code"' not in disabled_page.data
+    assert b'name="otp_code"' not in client.get("/recover").data
 
 
 def test_logged_in_otp_regenerate_disable_and_admin_controls(

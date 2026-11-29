@@ -1200,7 +1200,7 @@ def request_captcha() -> Any:
             return error_json
 
         if (purpose == "recover") and (
-            (not config.otp_recover_enabled)
+            (not recover_enabled())
             or ((not config.login_enabled) and (not is_admin))
         ):
             return error_json
@@ -1240,6 +1240,40 @@ def request_captcha() -> Any:
     return resp
 
 
+def recover_enabled() -> bool:
+    """Return True if OTP password recovery is allowed by current config."""
+    return bool(config.otp_recover_enabled and config.allow_password_edit)
+
+
+def consume_recover_otp_skip(user: User) -> bool:
+    """Consume a recent post-recovery OTP bypass marker if it matches this user and password."""
+    skip = session.pop("otp_recover_skip", None)
+
+    if not isinstance(skip, dict):
+        return False
+
+    uid = skip.get("user_id")
+    token = skip.get("pw_token")
+    ts = skip.get("time")
+
+    if (
+        isinstance(uid, bool)
+        or (uid != user.id)
+        or (not isinstance(token, str))
+        or isinstance(ts, bool)
+        or (not isinstance(ts, int))
+    ):
+        return False
+
+    elapsed = utils.now() - ts
+
+    if (elapsed < 0) or (elapsed > otp_procs.OTP_RECOVER_SKIP_TTL):
+        return False
+
+    expected = user_procs.session_token(user, str(app.secret_key))
+    return hmac.compare_digest(token, expected)
+
+
 @app.route("/login", methods=["GET", "POST"])
 @limiter.limit(rate_limit(6))
 @payload_check()
@@ -1277,7 +1311,7 @@ def login() -> Any:
         ok, message, user = user_procs.login(request)
 
         if ok and user:
-            if user.otp_enabled:
+            if user.otp_enabled and (not consume_recover_otp_skip(user)):
                 prev_token = session.pop("otp_login_token", None)
 
                 if prev_token:
@@ -1291,6 +1325,7 @@ def login() -> Any:
 
                 message = "Could not start two-factor login, please try again"
             else:
+                session.pop("otp_recover_skip", None)
                 fill_session(user)
                 return after_login_url()
 
@@ -1302,7 +1337,7 @@ def login() -> Any:
         entered_username=entered_username,
         main_title=config.main_title,
         register_enabled=bool(config.register_enabled or is_admin),
-        otp_recover_enabled=bool(config.otp_recover_enabled),
+        otp_recover_enabled=recover_enabled(),
         captcha_enabled=utils.captcha_enabled("login"),
         **common_configs(),
     )
@@ -1370,7 +1405,7 @@ def recover() -> Any:
     current_user = get_user()
     is_admin = bool(current_user and current_user.admin)
 
-    if (not config.otp_recover_enabled) or (
+    if (not recover_enabled()) or (
         (not config.login_enabled) and (not is_admin)
     ):
         return over()
@@ -1380,11 +1415,22 @@ def recover() -> Any:
 
     if request.method == "POST":
         entered_username = request.form.get("username", "").strip()
-        ok, message = otp_procs.recover_password(request)
+        ok, message, recovered_user = otp_procs.recover_password(request)
 
-        if ok:
+        if ok and recovered_user:
             session["login_notice"] = message
             session["login_username"] = entered_username
+
+            # Allow the user to log in once with their new password within 2 minutes
+            # without repeating OTP in the same browser session.
+            session["otp_recover_skip"] = {
+                "user_id": recovered_user.id,
+                "pw_token": user_procs.session_token(
+                    recovered_user, str(app.secret_key)
+                ),
+                "time": utils.now(),
+            }
+
             return redirect(url_for("login"))
 
     return render_template(
