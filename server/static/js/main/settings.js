@@ -52,10 +52,6 @@ App.show_settings = () => {
     if (font_family) {
       font_family.value = App.get_cookie(`font_family`) || App.font_family
     }
-
-    if (App.update_otp_setting_label) {
-      App.update_otp_setting_label()
-    }
   }
 
   if (!created) {
@@ -205,10 +201,6 @@ App.show_settings = () => {
     DOM.ev(`#settings_edit_otp`, `click`, () => {
       App.show_otp_settings()
     })
-
-    if (App.update_otp_setting_label) {
-      App.update_otp_setting_label()
-    }
 
     App.register_default_setting(`font_size`, `18`, () => {
       font_size_debouncer.call()

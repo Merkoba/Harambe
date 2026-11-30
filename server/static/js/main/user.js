@@ -147,23 +147,14 @@ App.do_user_edit = async (what, value, vtype, title, callback, extra = {}) => {
   }
 }
 
-App.update_otp_setting_label = () => {
-  let btn = DOM.el(`#settings_edit_otp`)
-
-  if (!btn) {
-    return
-  }
-
-  btn.textContent = App.otp_enabled ? `Two-Factor (On)` : `Two-Factor Auth`
-}
-
 App.show_otp_settings = () => {
   let created = App.msg_otp !== undefined
 
   if (!created) {
-    App.make_msg(`otp`, `Two-Factor Auth`)
+    App.make_msg(`otp`, `OTP & Recovery`)
     App.otp_current_secret = ``
     App.otp_current_codes = []
+    App.otp_backup_remaining = 0
     App.otp_busy = false
     App.setup_otp_modal_events()
   }
@@ -194,6 +185,70 @@ App.set_otp_view = (which) => {
   }
 }
 
+App.render_otp_manage = () => {
+  let status_text = DOM.el(`#otp_status_text`)
+  let enable_btn = DOM.el(`#otp_enable_btn`)
+  let disable_btn = DOM.el(`#otp_disable_btn`)
+  let backup_status = DOM.el(`#otp_backup_status`)
+  let backup_hint = DOM.el(`#otp_backup_hint`)
+  let regen_btn = DOM.el(`#otp_regen_btn`)
+  let clear_btn = DOM.el(`#otp_clear_btn`)
+  let remaining = App.otp_backup_remaining || 0
+
+  if (status_text) {
+    status_text.textContent = App.otp_enabled
+      ? `Two-factor authentication is enabled.`
+      : `Two-factor authentication is off.`
+  }
+
+  if (enable_btn) {
+    if (App.otp_enabled) {
+      DOM.hide(enable_btn)
+    }
+    else {
+      DOM.show(enable_btn)
+    }
+  }
+
+  if (disable_btn) {
+    if (App.otp_enabled) {
+      DOM.show(disable_btn)
+    }
+    else {
+      DOM.hide(disable_btn)
+    }
+  }
+
+  if (backup_status) {
+    if (remaining > 0) {
+      let label = App.singplural(`backup code`, remaining)
+      backup_status.textContent = `${remaining} unused ${label} remaining.`
+    }
+    else {
+      backup_status.textContent = `No backup codes set up.`
+    }
+  }
+
+  if (backup_hint) {
+    backup_hint.textContent = App.is_admin
+      ? `One-time codes work as OTP login fallback. Password recovery is disabled for admins.`
+      : `One-time codes work for password recovery and OTP login fallback.`
+  }
+
+  if (regen_btn) {
+    regen_btn.textContent = remaining > 0 ? `New Codes` : `Generate Codes`
+  }
+
+  if (clear_btn) {
+    if (!App.otp_enabled && (remaining > 0)) {
+      DOM.show(clear_btn)
+    }
+    else {
+      DOM.hide(clear_btn)
+    }
+  }
+}
+
 App.setup_otp_modal_events = () => {
   DOM.ev(`#otp_copy_secret`, `click`, () => {
     if (!App.otp_current_secret) {
@@ -218,25 +273,57 @@ App.setup_otp_modal_events = () => {
     })
   }
 
+  DOM.ev(`#otp_enable_btn`, `click`, () => {
+    App.start_otp_setup()
+  })
+
+  DOM.ev(`#otp_setup_back_btn`, `click`, () => {
+    App.otp_current_secret = ``
+    App.render_otp_manage()
+    App.set_otp_view(`manage`)
+  })
+
   DOM.ev(`#otp_confirm_btn`, `click`, () => {
     App.confirm_otp_setup()
   })
 
   DOM.ev(`#otp_regen_btn`, `click`, () => {
+    if ((App.otp_backup_remaining || 0) > 0) {
+      App.confirmbox({
+        message: `Generate new backup codes ?\nYour previous unused codes will stop working`,
+        callback_yes: () => {
+          App.regenerate_otp_codes()
+        },
+        question: false,
+      })
+
+      return
+    }
+
+    App.regenerate_otp_codes()
+  })
+
+  DOM.ev(`#otp_clear_btn`, `click`, () => {
     App.confirmbox({
-      message: `Generate new backup codes? Your previous unused codes will stop working.`,
+      message: `Clear all backup codes ?\nYou will not be able to recover your password with them`,
       callback_yes: () => {
-        App.regenerate_otp_codes()
+        App.clear_otp_codes()
       },
+      question: false,
     })
   })
 
   DOM.ev(`#otp_disable_btn`, `click`, () => {
+    let msg = (App.otp_backup_remaining || 0) > 0
+      ? `Disable two-factor authentication ?\nYour backup codes will be kept`
+      : `Disable two-factor authentication for your account ?`
+
     App.confirmbox({
-      message: `Disable two-factor authentication for your account?`,
+      message: msg,
       callback_yes: () => {
         App.disable_otp()
       },
+      question: false,
     })
   })
 
@@ -264,7 +351,7 @@ App.setup_otp_modal_events = () => {
     let url = URL.createObjectURL(blob)
     let a = DOM.create(`a`)
     a.href = url
-    a.download = `otp-backup-codes.txt`
+    a.download = `backup-codes.txt`
     document.body.appendChild(a)
     a.click()
     a.remove()
@@ -300,22 +387,9 @@ App.load_otp_modal = async () => {
 
   let data = await App.json(response)
   App.otp_enabled = Boolean(data.enabled)
-  App.update_otp_setting_label()
-
-  if (App.otp_enabled) {
-    let remaining = parseInt(data.backup_remaining, 10) || 0
-    let status_el = DOM.el(`#otp_backup_status`)
-
-    if (status_el) {
-      let label = App.singplural(`backup code`, remaining)
-      status_el.textContent = `${remaining} unused ${label} remaining.`
-    }
-
-    App.set_otp_view(`manage`)
-    return
-  }
-
-  await App.start_otp_setup()
+  App.otp_backup_remaining = parseInt(data.backup_remaining, 10) || 0
+  App.render_otp_manage()
+  App.set_otp_view(`manage`)
 }
 
 App.start_otp_setup = async () => {
@@ -408,8 +482,18 @@ App.confirm_otp_setup = async () => {
   let data = await App.json(response)
   App.otp_enabled = true
   App.otp_current_secret = ``
-  App.update_otp_setting_label()
-  App.show_otp_backup_codes(data.backup_codes || [])
+  App.otp_backup_remaining = parseInt(data.backup_remaining, 10) || 0
+
+  let codes = data.backup_codes || []
+
+  if (codes.length) {
+    App.show_otp_backup_codes(codes)
+  }
+  else {
+    App.render_otp_manage()
+    App.set_otp_view(`manage`)
+    App.popmsg(`Two-factor authentication enabled. Your existing backup codes remain valid.`)
+  }
 }
 
 App.regenerate_otp_codes = async () => {
@@ -443,7 +527,46 @@ App.regenerate_otp_codes = async () => {
   }
 
   let data = await App.json(response)
-  App.show_otp_backup_codes(data.backup_codes || [])
+  let codes = data.backup_codes || []
+  App.otp_backup_remaining = parseInt(data.backup_remaining, 10) || codes.length
+  App.show_otp_backup_codes(codes)
+}
+
+App.clear_otp_codes = async () => {
+  if (App.otp_busy) {
+    return
+  }
+
+  App.otp_busy = true
+  let response
+
+  try {
+    response = await fetch(`/otp/backup_codes/clear`, {
+      method: `POST`,
+      headers: {
+        "Content-Type": `application/json`,
+      },
+      body: JSON.stringify({}),
+    })
+  }
+  catch (err) {
+    App.otp_busy = false
+    App.popmsg(`Could not clear backup codes`)
+    return
+  }
+
+  App.otp_busy = false
+
+  if (!response.ok) {
+    App.feedback(response)
+    return
+  }
+
+  App.otp_backup_remaining = 0
+  App.otp_current_codes = []
+  App.render_otp_manage()
+  App.set_otp_view(`manage`)
+  App.popmsg(`Backup codes cleared`)
 }
 
 App.disable_otp = async () => {
@@ -476,19 +599,25 @@ App.disable_otp = async () => {
     return
   }
 
+  let data = await App.json(response)
   App.otp_enabled = false
+  App.otp_backup_remaining = parseInt(data.backup_remaining, 10) || 0
   App.otp_current_codes = []
-  App.update_otp_setting_label()
-
-  App.popmsg(`Two-factor authentication disabled`, () => {
-    if (App.msg_otp && App.msg_otp.is_open()) {
-      App.msg_otp.close()
-    }
-  })
+  App.render_otp_manage()
+  App.set_otp_view(`manage`)
+  App.popmsg(`Two-factor authentication disabled`)
 }
 
 App.show_otp_backup_codes = (codes) => {
   App.otp_current_codes = codes
+  let save_note = DOM.el(`#otp_backup_save_note`)
+
+  if (save_note) {
+    save_note.textContent = App.is_admin
+      ? `Save these one-time backup codes somewhere safe. They work for login if you lose your authenticator app.`
+      : `Save these one-time backup codes somewhere safe. They work for password recovery and for login if you lose your authenticator app.`
+  }
+
   let list_el = DOM.el(`#otp_backup_list`)
 
   if (list_el) {

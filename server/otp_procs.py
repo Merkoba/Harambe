@@ -101,10 +101,6 @@ def parse_backup_hashes(raw: str) -> list[str]:
 
 def count_backup_codes(user: User) -> int:
     """Return how many unused backup codes remain for a user."""
-
-    if not user.otp_enabled:
-        return 0
-
     return len(parse_backup_hashes(user.otp_backup_codes))
 
 
@@ -249,7 +245,7 @@ def start_setup(user: User) -> tuple[bool, str, dict[str, Any]]:
 
 
 def confirm_setup(user: User, raw_code: str) -> tuple[bool, str, list[str]]:
-    """Verify the first TOTP code, persist the secret, and mint one-time backup codes."""
+    """Verify the first TOTP code, persist the secret, and mint backup codes if none exist."""
 
     if user.otp_enabled:
         return False, "Two-factor authentication is already enabled", []
@@ -285,8 +281,16 @@ def confirm_setup(user: User, raw_code: str) -> tuple[bool, str, list[str]]:
     if not verify_totp_code(user.id, secret, raw_code):
         return False, "Invalid authentication code", []
 
-    plain_codes, hashed_codes = generate_backup_codes()
-    hashed_json = json.dumps(hashed_codes)
+    existing_hashes = parse_backup_hashes(user.otp_backup_codes)
+
+    # Preserve existing unused backup codes if the user already generated them standalone.
+    if existing_hashes:
+        plain_codes: list[str] = []
+        hashed_json = user.otp_backup_codes
+    else:
+        plain_codes, hashed_codes = generate_backup_codes()
+        hashed_json = json.dumps(hashed_codes)
+
     database.set_user_otp(user.id, secret, hashed_json)
     user.otp_secret = secret
     user.otp_backup_codes = hashed_json
@@ -301,27 +305,35 @@ def confirm_setup(user: User, raw_code: str) -> tuple[bool, str, list[str]]:
 
 
 def regenerate_backup_codes(user: User) -> tuple[bool, str, list[str]]:
-    """Replace all existing backup codes with a fresh set of one-time codes."""
-
-    if not user.otp_enabled:
-        return False, "Two-factor authentication is not enabled", []
-
+    """Generate or replace one-time backup codes for the user (works with or without OTP)."""
+    had_codes = bool(parse_backup_hashes(user.otp_backup_codes))
     plain_codes, hashed_codes = generate_backup_codes()
     hashed_json = json.dumps(hashed_codes)
     database.update_user_backup_codes(user.id, hashed_json)
     user.otp_backup_codes = hashed_json
-    return True, "Backup codes regenerated", plain_codes
+    msg = "Backup codes regenerated" if had_codes else "Backup codes generated"
+    return True, msg, plain_codes
+
+
+def clear_backup_codes(user: User) -> tuple[bool, str]:
+    """Remove all backup codes for a user when two-factor authentication is not enabled."""
+
+    if user.otp_enabled:
+        return False, "Disable two-factor authentication before clearing backup codes"
+
+    database.update_user_backup_codes(user.id, "")
+    user.otp_backup_codes = ""
+    return True, "Backup codes cleared"
 
 
 def disable_otp(user: User) -> tuple[bool, str]:
-    """Disable OTP and wipe backup codes for the logged-in user."""
+    """Disable OTP for the logged-in user while keeping any existing backup codes."""
     database.clear_user_otp([user.id])
 
     with contextlib.suppress(Exception):
         utils.redis_delete(f"{OTP_SETUP_PREFIX}{user.id}")
 
     user.otp_secret = ""
-    user.otp_backup_codes = ""
     user.otp_enabled = False
     user.otp_str = "No"
     return True, "Two-factor authentication disabled"
@@ -503,12 +515,13 @@ def recover_password(request: Request) -> tuple[bool, str, User | None]:
 
     # SECURITY: Recovery is disabled for admins and requires a one-time backup code
     # (never a 6-digit TOTP code) to avoid degrading 2FA on a stolen authenticator app.
-    if user and (user.username == username) and user.otp_enabled and (not user.admin):
+    # Backup codes work for recovery whether or not OTP is enabled.
+    if user and (user.username == username) and (not user.admin):
         if verify_backup_code(user, otp_code):
             database.mod_user([user.id], "password", hashed_pw)
             user.password = hashed_pw
             user_procs.refund_auth_attempt(username)
             return True, "Password updated. Log in with your new password.", user
 
-    # SECURITY: Generic error avoids revealing whether a username exists, is admin, or has OTP.
+    # SECURITY: Generic error avoids revealing whether a username exists, is admin, or has codes.
     return False, "Invalid username or backup code", None

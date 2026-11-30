@@ -889,7 +889,6 @@ def mod_user(
 
         if user.id in clean_ids:
             user.otp_secret = ""
-            user.otp_backup_codes = ""
             user.otp_enabled = False
             user.otp_str = "No"
 

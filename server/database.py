@@ -1374,7 +1374,7 @@ def update_user_backup_codes(user_id: int, otp_backup_codes: str) -> None:
 
 
 def clear_user_otp(ids: list[int]) -> None:
-    """Disable OTP and remove backup codes for the given user IDs."""
+    """Disable OTP (clear TOTP secret) for the given user IDs, preserving backup codes."""
 
     if not ids:
         return
@@ -1386,7 +1386,7 @@ def clear_user_otp(ids: list[int]) -> None:
         placeholders = ", ".join("?" for _ in ids)
 
         c.execute(
-            f"update users set otp_secret = '', otp_backup_codes = '' where id in ({placeholders})",
+            f"update users set otp_secret = '' where id in ({placeholders})",
             ids,
         )
 

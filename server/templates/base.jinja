@@ -298,7 +298,7 @@
                     <div class="settings_label">Account</div>
                     <div class="settings_button settings_sub_button" id="settings_edit_name" title="Change your public name">Change Name</div>
                     <div class="settings_button settings_sub_button" id="settings_edit_password" title="Change your password">Change Password</div>
-                    <div class="settings_button settings_sub_button" id="settings_edit_otp" title="Manage two-factor authentication">Two-Factor Auth</div>
+                    <div class="settings_button settings_sub_button" id="settings_edit_otp" title="Manage two-factor authentication and backup codes">OTP &amp; Recovery</div>
                 </div>
 
                 <div class="settings_item">
@@ -326,6 +326,24 @@
             <div id="otp_container">
                 <div id="otp_loading" class="otp_note">Loading...</div>
 
+                <div id="otp_manage_section" class="otp_section hidden">
+                    <div class="otp_block">
+                        <div id="otp_status_text" class="otp_status"></div>
+                        <div class="settings_button settings_sub_button hidden" id="otp_enable_btn" title="Set up two-factor authentication with an authenticator app">Enable OTP</div>
+                        <div class="settings_button settings_sub_button hidden" id="otp_disable_btn" title="Disable two-factor authentication">Disable OTP</div>
+                    </div>
+
+                    <div class="otp_divider"></div>
+
+                    <div class="otp_block">
+                        <div class="otp_status">Backup Codes</div>
+                        <div id="otp_backup_status" class="otp_note"></div>
+                        <div id="otp_backup_hint" class="otp_note"></div>
+                        <div class="settings_button settings_sub_button" id="otp_regen_btn" title="Generate one-time backup codes">Generate Codes</div>
+                        <div class="settings_button settings_sub_button hidden" id="otp_clear_btn" title="Remove all backup codes">Clear Codes</div>
+                    </div>
+                </div>
+
                 <div id="otp_setup_section" class="otp_section hidden">
                     <div class="otp_note">Scan this QR code with your authenticator app, or enter the key manually:</div>
                     <div id="otp_qr_wrap">
@@ -347,18 +365,14 @@
                         autocorrect="off"
                         spellcheck="false"
                     >
-                    <div class="settings_button settings_sub_button" id="otp_confirm_btn">Enable OTP</div>
-                </div>
-
-                <div id="otp_manage_section" class="otp_section hidden">
-                    <div class="otp_status">Two-factor authentication is enabled.</div>
-                    <div id="otp_backup_status" class="otp_note"></div>
-                    <div class="settings_button settings_sub_button" id="otp_regen_btn" title="Generate new one-time backup codes">New Backup Codes</div>
-                    <div class="settings_button settings_sub_button" id="otp_disable_btn" title="Disable two-factor authentication">Disable OTP</div>
+                    <div class="otp_actions">
+                        <div class="settings_button otp_small_btn" id="otp_confirm_btn">Enable OTP</div>
+                        <div class="settings_button otp_small_btn" id="otp_setup_back_btn">Back</div>
+                    </div>
                 </div>
 
                 <div id="otp_backup_section" class="otp_section hidden">
-                    <div class="otp_note">Save these one-time backup codes somewhere safe. They work for login if you lose your authenticator app, and are required for password recovery.</div>
+                    <div id="otp_backup_save_note" class="otp_note">Save these one-time backup codes somewhere safe. They work for password recovery and for login if you lose your authenticator app.</div>
                     <div id="otp_backup_list" class="mono"></div>
                     <div class="otp_actions">
                         <div class="settings_button otp_small_btn" id="otp_copy_codes">Copy</div>

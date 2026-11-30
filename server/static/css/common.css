@@ -659,6 +659,20 @@ select.settings_widget {
     width: 100%;
 }
 
+.otp_block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+    width: 100%;
+}
+
+.otp_divider {
+    width: 100%;
+    border-top: 1px solid var(--button_border);
+    opacity: 0.5;
+}
+
 .otp_note {
     font-size: 0.85rem;
     line-height: 1.35;

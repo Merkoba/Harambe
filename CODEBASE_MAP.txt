@@ -71,7 +71,7 @@ Post view:         `/post/<name>`, `/edit_title`, `/edit_description`, `/edit_fi
 Discovery/Lists:   `/list/<what>`, `/fresh`, `/fresh/<post_type>`, `/next`, `/next/<post_type>`, `/random`, `/random/<post_type>`, `/get_overview`
 Files & Samples:   `/<file_path>/<name>`, `/<file_path>/<name>/<original>`, `/sample/<name>`, `/get_sample`, `/data/<name>`
 Reactions:         `/get_icons`, `/react`, `/edit_reaction`, `/delete_reaction`, `/delete_reactions`, `/delete_all_reactions`
-Auth & Users:      `/login`, `/login/otp`, `/recover`, `/register`, `/welcome`, `/logout`, `/captcha`, `/otp/status`, `/otp/setup`, `/otp/confirm`, `/otp/backup_codes`, `/otp/disable`, `/edit_user`, `/edit_user/<user_id>`, `/mod_user`, `/delete_users`, `/delete_normal_users`
+Auth & Users:      `/login`, `/login/otp`, `/recover`, `/register`, `/welcome`, `/logout`, `/captcha`, `/otp/status`, `/otp/setup`, `/otp/confirm`, `/otp/backup_codes`, `/otp/backup_codes/clear`, `/otp/disable`, `/edit_user`, `/edit_user/<user_id>`, `/mod_user`, `/delete_users`, `/delete_normal_users`
 Contact & Inbox:   `/contact`, `/inbox`, `/inbox/read`, `/delete_messages`, `/delete_all_messages`
 Admin:             `/admin/<what>` (`posts`, `users`, `reactions`, `inbox`)
 Info / Misc:       `/message`, `/terms`, `/privacy`, `/robots.txt`

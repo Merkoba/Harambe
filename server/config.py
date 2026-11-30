@@ -331,7 +331,7 @@ class Config:
         # Login page will be enabled
         self.login_enabled: bool = True
 
-        # Enable OTP-based password recovery on the login page (/recover)
+        # Enable backup-code password recovery on the login page (/recover)
         self.otp_recover_enabled: bool = True
 
         # Register page will be enabled

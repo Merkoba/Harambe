@@ -1418,15 +1418,18 @@ def recover() -> Any:
             session["login_notice"] = message
             session["login_username"] = entered_username
 
-            # Allow the user to log in once with their new password within 2 minutes
+            # Allow OTP users to log in once with their new password within 2 minutes
             # without repeating OTP in the same browser session.
-            session["otp_recover_skip"] = {
-                "user_id": recovered_user.id,
-                "pw_token": user_procs.session_token(
-                    recovered_user, str(app.secret_key)
-                ),
-                "time": utils.now(),
-            }
+            if recovered_user.otp_enabled:
+                session["otp_recover_skip"] = {
+                    "user_id": recovered_user.id,
+                    "pw_token": user_procs.session_token(
+                        recovered_user, str(app.secret_key)
+                    ),
+                    "time": utils.now(),
+                }
+            else:
+                session.pop("otp_recover_skip", None)
 
             return redirect(url_for("login"))
 
@@ -1510,7 +1513,7 @@ def otp_confirm() -> Any:
             "status": "ok",
             "message": msg,
             "backup_codes": codes,
-            "backup_remaining": len(codes),
+            "backup_remaining": otp_procs.count_backup_codes(user),
         }
     )
 
@@ -1540,6 +1543,24 @@ def otp_backup_codes() -> Any:
     )
 
 
+@app.route("/otp/backup_codes/clear", methods=["POST"])
+@limiter.limit(rate_limit(6))
+@payload_check()
+@login_required
+def otp_backup_codes_clear() -> Any:
+    user = get_user()
+
+    if not user:
+        return error_json
+
+    ok, msg = otp_procs.clear_backup_codes(user)
+
+    if not ok:
+        return utils.bad(msg)
+
+    return json_no_store({"status": "ok", "message": msg, "backup_remaining": 0})
+
+
 @app.route("/otp/disable", methods=["POST"])
 @limiter.limit(rate_limit(6))
 @payload_check()
@@ -1555,7 +1576,13 @@ def otp_disable() -> Any:
     if not ok:
         return utils.bad(msg)
 
-    return json_no_store({"status": "ok", "message": msg})
+    return json_no_store(
+        {
+            "status": "ok",
+            "message": msg,
+            "backup_remaining": otp_procs.count_backup_codes(user),
+        }
+    )
 
 
 @app.route("/register", methods=["GET", "POST"])
