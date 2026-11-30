@@ -172,7 +172,9 @@ function harambe_upload
     set -a curl_args --form-string "album_magic=$album_magic"
     set -a curl_args --form-string "gif_magic=$gif_magic"
 
-    set -l response (curl -sS -w "\n%{http_code}" $curl_args "$url/api/$endpoint")
+    # Use HTTP/1.1 and disable Expect: 100-continue to avoid Apache mod_http2
+    # default 64 KiB upload window caps and 1s proxy startup stalls
+    set -l response (curl --http1.1 -H "Expect:" -sS -w "\n%{http_code}" $curl_args "$url/api/$endpoint")
     set -l curl_status $status
 
     if test $curl_status -ne 0
