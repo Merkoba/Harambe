@@ -6,8 +6,20 @@ App.init = () => {
   let cancel_btn = DOM.el(`#welcome_cancel_btn`)
   let random_btn = DOM.el(`#random_theme_btn`)
   let default_btn = DOM.el(`#default_theme_btn`)
-  let current_key = App.welcome_initial_theme || App.theme
+  let saved_theme = App.get_saved_theme()
+  let had_saved_theme = Boolean(saved_theme)
+  let initial_theme = saved_theme || App.theme
+  let current_key = initial_theme
   let current_filter = `all`
+
+  // Mark welcome visited in localStorage and replay first-time menu guides on fresh onboarding.
+  App.storage.welcomed = true
+
+  if (!App.welcome_from_settings && App.reset_menu_guide) {
+    App.reset_menu_guide()
+  }
+
+  App.save_storage()
 
   function get_card(key) {
     return cards.find(card => card.dataset.theme === key)
@@ -42,16 +54,12 @@ App.init = () => {
   }
 
   function finish() {
-    App.set_cookie(`welcomed`, `1`)
+    App.storage.welcomed = true
     App.set_theme(current_key)
 
     if (!App.welcome_from_settings) {
-      try {
-        sessionStorage.setItem(`open_settings_after_welcome`, `1`)
-      }
-      catch (err) {
-        // Ignore storage errors in restricted browsing modes.
-      }
+      App.storage.open_settings_after_welcome = true
+      App.save_storage()
     }
 
     App.location(App.welcome_next || `/`)
@@ -133,11 +141,11 @@ App.init = () => {
 
   if (cancel_btn) {
     DOM.ev(cancel_btn, `click`, () => {
-      if (App.welcome_had_theme_cookie && App.welcome_initial_theme) {
-        App.set_theme(App.welcome_initial_theme)
+      if (had_saved_theme && initial_theme) {
+        App.set_theme(initial_theme)
       }
       else {
-        App.clear_cookie(`theme`)
+        App.clear_setting(`theme`)
       }
 
       App.location(App.welcome_next || `/`)

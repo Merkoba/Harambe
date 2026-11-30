@@ -148,7 +148,6 @@ def test_captcha_enforces_single_use_purpose_binding_and_expiry(
     fresh_cap = client.post("/captcha", json={"purpose": "login"}).get_json()
     fresh_key = fresh_cap["captcha_key"]
     fresh_ans = read_captcha_answer(fresh_key)
-    client.set_cookie("welcomed", "1")
 
     first_login = client.post(
         "/login",

@@ -386,13 +386,6 @@ def def_url() -> Any:
     return redirect(url_for("upload"))
 
 
-def after_login_url() -> Any:
-    if (not request.cookies.get("welcomed")) and (not request.cookies.get("theme")):
-        return redirect(url_for("welcome"))
-
-    return def_url()
-
-
 def safe_next_url(raw: str | None) -> str:
     if not raw:
         return url_for("upload")
@@ -425,10 +418,6 @@ def is_dark_rgb(rgb_str: str) -> bool:
 
     luminance = (0.299 * r) + (0.587 * g) + (0.114 * b)
     return luminance < 140
-
-
-def get_cookie(name: str, default: Any) -> str:
-    return str(request.cookies.get(name, default))
 
 
 def parse_int_arg(raw: Any, default: int = 0, min_val: int | None = None) -> int:
@@ -482,18 +471,17 @@ def get_static_configs() -> tuple[
 
 
 def common_configs(user: User | None = None) -> dict[str, Any]:
-    theme_ = get_cookie("theme", config.theme)
-    theme = config.themes.get(theme_) or config.themes.get(config.theme, {})
+    theme = config.themes.get(config.theme, {})
     colors = theme.get("colors", {})
     magics, themes, theme_colors = get_static_configs()
-    font_family = get_cookie("font_family", config.font_family)
-    font_size = get_cookie("font_size", config.font_size).strip()
+    font_family = str(config.font_family)
+    font_size = str(config.font_size).strip()
 
     try:
         font_size_num = int(font_size)
     except ValueError:
         digits = re.sub(r"[^\d]", "", font_size)
-        font_size_num = int(digits) if digits else int(config.font_size)
+        font_size_num = int(digits) if digits else 18
 
     font_size = str(min(max(font_size_num, config.min_font_size), config.max_font_size))
     favicon = utils.get_favicon()
@@ -1326,7 +1314,7 @@ def login() -> Any:
             else:
                 session.pop("otp_recover_skip", None)
                 fill_session(user)
-                return after_login_url()
+                return def_url()
 
     return render_template(
         "login.jinja",
@@ -1375,7 +1363,7 @@ def login_otp() -> Any:
         if ok and user:
             session.pop("otp_login_token", None)
             fill_session(user)
-            return after_login_url()
+            return def_url()
 
         if challenge_ended:
             session.pop("otp_login_token", None)
@@ -1608,7 +1596,7 @@ def register() -> Any:
 
         if ok and user:
             fill_session(user)
-            return after_login_url()
+            return redirect(url_for("welcome"))
 
     return render_template(
         "register.jinja",
@@ -1637,12 +1625,7 @@ def welcome() -> Any:
 
     from_settings = request.args.get("from", "") == "settings"
     next_url = safe_next_url(request.args.get("next", ""))
-    current_theme = get_cookie("theme", config.theme)
-
-    if current_theme not in config.themes:
-        current_theme = config.theme
-
-    has_theme_cookie = "theme" in request.cookies
+    current_theme = config.theme
     theme_items: list[dict[str, Any]] = []
 
     for key, data in config.themes.items():
@@ -1665,33 +1648,19 @@ def welcome() -> Any:
     light_count = len(theme_items) - dark_count
     display_name = (user.name or "").strip() or user.username
 
-    resp = make_response(
-        render_template(
-            "welcome.jinja",
-            mode="welcome",
-            main_title=config.main_title,
-            display_name=display_name,
-            from_settings=from_settings,
-            next_url=next_url,
-            current_theme=current_theme,
-            has_theme_cookie=has_theme_cookie,
-            theme_items=theme_items,
-            dark_count=dark_count,
-            light_count=light_count,
-            **common_configs(user),
-        )
+    return render_template(
+        "welcome.jinja",
+        mode="welcome",
+        main_title=config.main_title,
+        display_name=display_name,
+        from_settings=from_settings,
+        next_url=next_url,
+        current_theme=current_theme,
+        theme_items=theme_items,
+        dark_count=dark_count,
+        light_count=light_count,
+        **common_configs(user),
     )
-
-    resp.set_cookie(
-        "welcomed",
-        "1",
-        max_age=900 * 24 * 60 * 60,
-        path="/",
-        samesite="Lax",
-        secure=config.secure_cookies,
-    )
-
-    return resp
 
 
 @app.route("/logout", methods=["GET"])

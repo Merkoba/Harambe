@@ -1,13 +1,9 @@
 // Read and clear the one-shot flag set when finishing the first-time welcome screen.
 App.consume_welcome_settings_flag = () => {
-  try {
-    if (sessionStorage.getItem(`open_settings_after_welcome`) === `1`) {
-      sessionStorage.removeItem(`open_settings_after_welcome`)
-      return true
-    }
-  }
-  catch (err) {
-    // Ignore storage errors in restricted browsing modes.
+  if (App.storage && App.storage.open_settings_after_welcome) {
+    delete App.storage.open_settings_after_welcome
+    App.save_storage()
+    return true
   }
 
   return false

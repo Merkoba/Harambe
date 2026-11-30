@@ -26,6 +26,12 @@ App.media_types = [
 
 App.startup = () => {
   App.get_storage()
+  App.apply_saved_settings()
+
+  if (App.maybe_redirect_to_welcome()) {
+    return
+  }
+
   App.setup_keyboard()
   App.setup_mouse()
   App.start_double_tap()
@@ -1754,20 +1760,6 @@ App.next_action = (what, new_tab = false, user_id = 0) => {
   else {
     App.location(path)
   }
-}
-
-App.get_cookie = (name) => {
-  let cookie = document.cookie.split(`;`).find(c => c.trim().startsWith(`${name}=`))
-  return cookie ? cookie.split(`=`)[1] : null
-}
-
-App.set_cookie = (name, value, days = 900) => {
-  let expires = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toUTCString()
-  document.cookie = `${name}=${value}; expires=${expires}; path=/`
-}
-
-App.clear_cookie = (name) => {
-  document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
 }
 
 App.explore_overview_status = (text) => {

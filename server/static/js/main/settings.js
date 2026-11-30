@@ -1,5 +1,87 @@
 App.settings_delay = 500
 
+// Read a saved display preference from localStorage, falling back to the given default.
+App.get_setting = (name, fallback = ``) => {
+  let value = App.storage ? App.storage[name] : undefined
+
+  if ((value === undefined) || (value === null) || (value === ``)) {
+    return fallback
+  }
+
+  return String(value)
+}
+
+// Save a display preference in localStorage.
+App.save_setting = (name, value) => {
+  if (!App.storage || (typeof App.storage !== `object`)) {
+    App.storage = {}
+  }
+
+  App.storage[name] = value
+  App.save_storage()
+}
+
+// Remove a display preference from localStorage.
+App.clear_setting = (name) => {
+  if (!App.storage || (typeof App.storage !== `object`)) {
+    return
+  }
+
+  delete App.storage[name]
+  App.save_storage()
+}
+
+// Return the saved theme key if it matches a known theme, or an empty string otherwise.
+App.get_saved_theme = () => {
+  let key = App.get_setting(`theme`, ``)
+
+  if (key && App.theme_colors && App.theme_colors[key]) {
+    return key
+  }
+
+  return ``
+}
+
+// Apply saved theme and font preferences before first paint.
+App.apply_saved_settings = () => {
+  let saved_theme = App.get_saved_theme()
+
+  if (saved_theme) {
+    App.apply_theme_colors(App.theme_colors[saved_theme])
+  }
+
+  let saved_font_size = App.get_setting(`font_size`, ``)
+
+  if (saved_font_size) {
+    App.set_css_var(`font_size`, `${App.sanitize_font_size(saved_font_size)}px`)
+  }
+
+  let saved_font_family = App.get_setting(`font_family`, ``).trim()
+
+  if (saved_font_family) {
+    App.set_css_var(`font_family`, saved_font_family)
+  }
+}
+
+// Redirect logged-in users to /welcome on their first visit to the upload page in this browser.
+App.maybe_redirect_to_welcome = () => {
+  if (!App.is_user || (App.mode !== `upload`)) {
+    return false
+  }
+
+  if (App.storage.welcomed || App.get_saved_theme()) {
+    return false
+  }
+
+  // Only redirect when localStorage is writable so restricted browsers never loop.
+  if (!App.storage_available || !App.save_storage()) {
+    return false
+  }
+
+  window.location.replace(`/welcome`)
+  return true
+}
+
 // Create a per-setting debouncer that tracks pending changes so closing Settings can flush them.
 App.create_setting_debouncer = (fn, delay = App.settings_delay) => {
   let pending = false
@@ -42,15 +124,15 @@ App.show_settings = () => {
     let font_family = DOM.el(`#settings_font_family`)
 
     if (select) {
-      select.value = App.get_cookie(`theme`) || App.theme
+      select.value = App.get_saved_theme() || App.theme
     }
 
     if (font_size) {
-      font_size.value = App.sanitize_font_size(App.get_cookie(`font_size`) || App.font_size)
+      font_size.value = App.sanitize_font_size(App.get_setting(`font_size`, App.font_size))
     }
 
     if (font_family) {
-      font_family.value = App.get_cookie(`font_family`) || App.font_family
+      font_family.value = App.get_setting(`font_family`, App.font_family)
     }
   }
 
@@ -74,11 +156,11 @@ App.show_settings = () => {
       }
     }
 
-    select.value = App.get_cookie(`theme`) || App.theme
+    select.value = App.get_saved_theme() || App.theme
     let font_size = DOM.el(`#settings_font_size`)
-    font_size.value = App.sanitize_font_size(App.get_cookie(`font_size`) || App.font_size)
+    font_size.value = App.sanitize_font_size(App.get_setting(`font_size`, App.font_size))
     let font_family = DOM.el(`#settings_font_family`)
-    font_family.value = App.get_cookie(`font_family`) || App.font_family
+    font_family.value = App.get_setting(`font_family`, App.font_family)
 
     function apply_theme() {
       let value = select.value
@@ -97,14 +179,14 @@ App.show_settings = () => {
     function apply_font_size() {
       let value = App.sanitize_font_size(font_size.value)
       font_size.value = value
-      App.set_cookie(`font_size`, value)
+      App.save_setting(`font_size`, value)
       App.set_css_var(`font_size`, `${value}px`)
     }
 
     function apply_font_family() {
       let value = font_family.value.trim() || App.font_family || `sans-serif`
       font_family.value = value
-      App.set_cookie(`font_family`, value)
+      App.save_setting(`font_family`, value)
       App.set_css_var(`font_family`, value)
     }
 
@@ -247,7 +329,7 @@ App.register_cycle = (cycles, name, wrap = true, on_change = null) => {
       on_change(el.value)
     }
     else {
-      App.set_cookie(name, el.value)
+      App.save_setting(name, el.value)
     }
   }
 
@@ -306,7 +388,7 @@ App.cycle_select = (name, on_change = null) => {
 }
 
 App.set_theme = (value) => {
-  App.set_cookie(`theme`, value)
+  App.save_setting(`theme`, value)
   let select = DOM.el(`#settings_theme`)
 
   if (select && (select.value !== value)) {
@@ -339,7 +421,7 @@ App.register_default_setting = (name, value, on_change = null) => {
       on_change(value)
     }
     else {
-      App.set_cookie(name, value)
+      App.save_setting(name, value)
     }
   })
 }
@@ -384,7 +466,7 @@ App.get_theme_colors = (key = null) => {
     return null
   }
 
-  let theme_key = key || App.get_cookie(`theme`) || App.theme
+  let theme_key = key || App.get_saved_theme() || App.theme
   return App.theme_colors[theme_key] || App.theme_colors[App.theme] || null
 }
 

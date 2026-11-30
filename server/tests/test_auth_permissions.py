@@ -17,8 +17,6 @@ from config import config
 
 def test_register_login_and_logout_flow(client: FlaskClient) -> None:
     """Register a new user, verify session persistence, log out, and log back in."""
-    client.set_cookie("welcomed", "1")
-
     reg = client.post(
         "/register",
         data={
@@ -30,10 +28,15 @@ def test_register_login_and_logout_flow(client: FlaskClient) -> None:
     )
 
     assert reg.status_code == 302
-    assert reg.headers["Location"].endswith("/")
+    assert reg.headers["Location"].endswith("/welcome")
     created = user_procs.get_user(username="newuser")
     assert created is not None
     assert created.name == "New User"
+
+    welcome_resp = client.get("/welcome")
+    assert welcome_resp.status_code == 200
+    set_cookies = welcome_resp.headers.getlist("Set-Cookie")
+    assert all(not c.startswith("welcomed=") for c in set_cookies)
 
     with client.session_transaction() as sess:
         assert sess.get("user_id") == created.id
@@ -65,7 +68,6 @@ def test_register_login_and_logout_flow(client: FlaskClient) -> None:
 def test_register_code_enforced(client: FlaskClient) -> None:
     """Reject registration when register_code is configured and mismatched."""
     config.register_code = "INVITE-42"
-    client.set_cookie("welcomed", "1")
 
     bad = client.post(
         "/register",
@@ -92,6 +94,7 @@ def test_register_code_enforced(client: FlaskClient) -> None:
     )
 
     assert good.status_code == 302
+    assert good.headers["Location"].endswith("/welcome")
     assert user_procs.get_user(username="bob") is not None
 
 

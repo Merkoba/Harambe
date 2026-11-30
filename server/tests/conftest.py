@@ -457,8 +457,6 @@ def login_as() -> Callable[[FlaskClient, user_procs.User], None]:
             sess["user_id"] = user.id
             sess["pw_token"] = token
 
-        test_client.set_cookie("welcomed", "1")
-
     return helper
 
 

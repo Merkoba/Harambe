@@ -95,7 +95,6 @@ def test_otp_setup_two_step_login_replay_and_api_upload(
 
     # Log out and perform two-step login.
     client.get("/logout")
-    client.set_cookie("welcomed", "1")
 
     step1 = client.post(
         "/login",
@@ -280,7 +279,6 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
 
     # 5. Logging in right away in the same browser skips Step 2 OTP (2-minute window).
     config.captcha_enabled = False
-    client.set_cookie("welcomed", "1")
 
     quick_login = client.post(
         "/login", data={"username": "bob", "password": "brandnewpass456"}
@@ -471,7 +469,6 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
     # Login remains single-step (no OTP redirect) when only backup codes exist.
     config.captcha_enabled = False
     client.get("/logout")
-    client.set_cookie("welcomed", "1")
 
     single_step = client.post(
         "/login", data={"username": "erin", "password": "erinpass123"}
