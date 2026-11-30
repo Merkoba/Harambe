@@ -1,0 +1,27 @@
+app_key = "some_app_key"
+proxy_count = 1
+secure_cookies = true
+captcha_key = "some_captcha_key"
+files_dir = "/path/to/harambe"
+samples_dir = "/path/to/harambe_samples"
+api_upload_endpoint = "sekrit"
+youtube_key = "some_key"
+max_storage = 35
+main_title = "Metrodagger"
+description_upload = "Upload a nice file"
+description_post  = "A nice file"
+theme = "crimson"
+use_x_sendfile = true
+contact_email = "some_email"
+
+# Emergency
+web_upload_enabled = true
+api_upload_enabled = true
+register_enabled = true
+
+[[links]]
+name = "Discord"
+url = "some_invite"
+icon = "💬"
+target = "_blank"
+info = "Join the Discord"
