@@ -880,7 +880,7 @@ App.text_html = (text, markdown = true, opts = {}) => {
         ? `Click to reset Cmd filters`
         : `Click to apply: ${parsed.label}`
 
-      return `${prefix}<a href="${href}" class="cmd_link" data-cmd="${parsed.canonical}" data-cmd-live="${parsed.live_key}" title="${title}"><span class="cmd_link_icon">🎛️</span><span class="cmd_link_label">${parsed.label}</span></a>`
+      return `${prefix}<a href="${href}" class="cmd_link" data-cmd="${parsed.canonical}" data-cmd-live="${parsed.live_key}" title="${title}"><span class="cmd_link_label">${parsed.label}</span></a>`
     })
   }
 

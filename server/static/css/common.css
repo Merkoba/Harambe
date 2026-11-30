@@ -551,11 +551,6 @@ a.cmd_link.cmd_link_active:hover {
     font-weight: 600;
 }
 
-.cmd_link_icon {
-    flex-shrink: 0;
-    line-height: 1;
-}
-
 .cmd_link_label {
     overflow-wrap: anywhere;
 }
