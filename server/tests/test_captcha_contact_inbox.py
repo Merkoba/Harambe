@@ -70,6 +70,36 @@ def test_captcha_endpoint_gating_and_no_store_header(
     assert len(payload["captcha"]) > 50
 
 
+def test_shape_captcha_generation_and_clamping() -> None:
+    """Shape captcha returns valid PNGs for box/circle prompts and clamps extreme config values."""
+
+    # Standard generation produces a PNG and a sum strictly within the target range.
+    img, key = utils.get_captcha(items=3, purpose="login", digits=2, decoys=4)
+    png_bytes = img.getvalue()
+    assert png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    ans = read_captcha_answer(key)
+    assert 30 <= ans <= 297
+
+    # Zero decoys and out-of-range counts clamp cleanly without crashing.
+    img_min, key_min = utils.get_captcha(items=0, purpose="upload", digits=0, decoys=-5)
+    assert img_min.getvalue().startswith(b"\x89PNG\r\n\x1a\n")
+    ans_min = read_captcha_answer(key_min)
+    assert 2 <= ans_min <= 18
+
+    # Wide 6-digit captchas stay within range and render valid PNGs.
+    img_wide, key_wide = utils.get_captcha(items=2, purpose="register", digits=6, decoys=2)
+    assert img_wide.getvalue().startswith(b"\x89PNG\r\n\x1a\n")
+    ans_wide = read_captcha_answer(key_wide)
+    assert 200_000 <= ans_wide <= 1_999_998
+
+    # Both boxed and circled prompt modes render valid PNG streams directly.
+    sample_tokens = [(4, "box"), (7, "box"), (3, "circle"), (9, "circle"), (5, "plain")]
+    box_img = utils.render_captcha_image(sample_tokens, 1, "box")
+    circle_img = utils.render_captcha_image(sample_tokens, 1, "circle")
+    assert box_img.getvalue().startswith(b"\x89PNG\r\n\x1a\n")
+    assert circle_img.getvalue().startswith(b"\x89PNG\r\n\x1a\n")
+
+
 def test_captcha_enforces_single_use_purpose_binding_and_expiry(
     client: FlaskClient,
     make_user: Callable[..., user_procs.User],

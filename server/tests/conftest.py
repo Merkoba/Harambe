@@ -313,6 +313,7 @@ def apply_test_config_defaults(files_dir: Path, samples_dir: Path) -> None:
     config.upload_captcha_enabled = False
     config.recover_captcha_items = 4
     config.recover_captcha_digits = 1
+    config.recover_captcha_decoys = 4
     config.login_enabled = True
     config.otp_recover_enabled = True
     config.register_enabled = True

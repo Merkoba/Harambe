@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import html
+import math
 import time
 import json
 import atexit
@@ -30,7 +31,8 @@ import q as qlib  # type: ignore
 import libarchive  # type: ignore
 from flask import jsonify, Request, has_request_context, request as flask_request
 from werkzeug.datastructures import FileStorage
-from captcha.image import ImageCaptcha
+from PIL import Image, ImageDraw, ImageFont
+from captcha.image import DEFAULT_FONTS as CAPTCHA_DEFAULT_FONTS
 
 # Modules
 from config import config
@@ -77,18 +79,33 @@ FLUSHER_LOCK = threading.Lock()
 # rate-limiter counters in DB 0, and respect config.redis_port.
 redis_client = redis.Redis(host="localhost", port=config.redis_port, db=1)
 
-captcha_generator = ImageCaptcha(
-    width=420,
-    height=100,
-    font_sizes=(42, 46, 50),
+CAPTCHA_PROMPTS: dict[str, str] = {
+    "box": "Add the boxed numbers",
+    "circle": "Add the circled numbers",
+}
+
+CAPTCHA_BG_COLORS: tuple[tuple[int, int, int], ...] = (
+    (244, 247, 250),
+    (248, 246, 240),
+    (243, 248, 244),
+    (248, 244, 247),
+    (245, 245, 249),
 )
 
-# Default is (-30, 30) — reducing it stops '+' from looking like 'x'
-captcha_generator.character_rotate = (-12, 12)
+# Shared across boxed, circled, and plain numbers so simple
+# color-thresholding scripts cannot separate targets from decoys.
+CAPTCHA_INK_COLORS: tuple[tuple[int, int, int], ...] = (
+    (32, 42, 54),
+    (28, 56, 94),
+    (30, 74, 58),
+    (76, 36, 72),
+    (92, 48, 24),
+    (62, 42, 92),
+)
 
-# Default is (0.1, 0.3) and (0.2, 0.3) — reducing warp keeps '1', '2', and '7' distinct
-captcha_generator.character_warp_dx = (0.05, 0.15)
-captcha_generator.character_warp_dy = (0.1, 0.2)
+CAPTCHA_FONT_CACHE: dict[int, ImageFont.FreeTypeFont | ImageFont.ImageFont] = {}
+CAPTCHA_FONT_LOCK = threading.Lock()
+CAPTCHA_RNG = secrets.SystemRandom()
 
 TLDS = [
     "com",
@@ -600,7 +617,7 @@ def captcha_enabled(purpose: str) -> bool:
 
 
 def captcha_items(purpose: str) -> int:
-    """Return the configured number of sum operands for the given form (minimum 2)."""
+    """Return the configured number of target numbers to sum for the given form (2-12)."""
 
     if purpose == "login":
         raw = config.login_captcha_items
@@ -613,11 +630,11 @@ def captcha_items(purpose: str) -> int:
     else:
         raw = config.register_captcha_items
 
-    return max(2, int(raw))
+    return max(2, min(int(raw), 12))
 
 
 def captcha_digits(purpose: str) -> int:
-    """Return the configured number of digits per operand for the given form (1-6)."""
+    """Return the configured number of digits per captcha number for the given form (1-6)."""
 
     if purpose == "login":
         raw = config.login_captcha_digits
@@ -633,29 +650,312 @@ def captcha_digits(purpose: str) -> int:
     return max(1, min(int(raw), 6))
 
 
+def captcha_decoys(purpose: str) -> int:
+    """Return the configured number of decoy numbers for the given form (0-12)."""
+
+    if purpose == "login":
+        raw = config.login_captcha_decoys
+    elif purpose == "recover":
+        raw = config.recover_captcha_decoys
+    elif purpose == "contact":
+        raw = config.contact_captcha_decoys
+    elif purpose == "upload":
+        raw = config.upload_captcha_decoys
+    else:
+        raw = config.register_captcha_decoys
+
+    return max(0, min(int(raw), 12))
+
+
+def load_captcha_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """Load and cache the bundled monospace TrueType font at the requested pixel size."""
+
+    with CAPTCHA_FONT_LOCK:
+        cached = CAPTCHA_FONT_CACHE.get(size)
+
+        if cached is not None:
+            return cached
+
+        font: ImageFont.FreeTypeFont | ImageFont.ImageFont | None = None
+
+        if CAPTCHA_DEFAULT_FONTS:
+            try:
+                font = ImageFont.truetype(CAPTCHA_DEFAULT_FONTS[0], size=size)
+            except OSError:
+                font = None
+
+        if font is None:
+            font = ImageFont.load_default(size=size)
+
+        CAPTCHA_FONT_CACHE[size] = font
+        return font
+
+
+def shift_rgb(color: tuple[int, int, int], delta: int) -> tuple[int, int, int]:
+    """Shift an RGB tuple by delta, clamped to valid 0-255 channel values."""
+    return (
+        max(0, min(255, color[0] + delta)),
+        max(0, min(255, color[1] + delta)),
+        max(0, min(255, color[2] + delta)),
+    )
+
+
+def render_captcha_token(
+    text: str,
+    kind: str,
+    font_size: int,
+    scale: int,
+) -> Image.Image:
+    """Render a single captcha number with optional box or circle enclosure as a rotated RGBA tile."""
+    ink = CAPTCHA_RNG.choice(CAPTCHA_INK_COLORS)
+    font = load_captcha_font(font_size * scale)
+    glyphs: list[tuple[str, tuple[float, float, float, float], int]] = []
+    letter_gap = 2 * scale
+    text_w = 0
+    text_h = 0
+
+    for idx, ch in enumerate(text):
+        bbox = font.getbbox(ch)
+        ch_w = int(bbox[2] - bbox[0])
+        ch_h = int(bbox[3] - bbox[1])
+        y_jitter = CAPTCHA_RNG.randint(-2 * scale, 2 * scale)
+        glyphs.append((ch, bbox, y_jitter))
+        text_w += ch_w
+
+        if idx > 0:
+            text_w += letter_gap
+
+        text_h = max(text_h, ch_h)
+
+    if kind == "box":
+        pad_x = 12 * scale
+        pad_y = 8 * scale
+    elif kind == "circle":
+        extra_chars = max(0, len(text) - 2)
+        pad_x = (16 + (extra_chars * 3)) * scale
+        pad_y = (12 + (extra_chars * 2)) * scale
+    else:
+        pad_x = 8 * scale
+        pad_y = 6 * scale
+
+    margin = 8 * scale
+    inner_w = text_w + (2 * pad_x)
+    inner_h = text_h + (2 * pad_y)
+    tile = Image.new("RGBA", (inner_w + (2 * margin), inner_h + (2 * margin)), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(tile)
+    cursor_x = margin + pad_x
+    base_y = margin + pad_y
+
+    for ch, bbox, y_jitter in glyphs:
+        ch_w = int(bbox[2] - bbox[0])
+        ch_h = int(bbox[3] - bbox[1])
+        draw_x = cursor_x - int(bbox[0])
+        draw_y = base_y + ((text_h - ch_h) // 2) - int(bbox[1]) + y_jitter
+        draw.text((draw_x, draw_y), ch, font=font, fill=(*ink, 255))
+        cursor_x += ch_w + letter_gap
+
+    stroke = max(2, int(2.6 * scale))
+    x0 = margin
+    y0 = margin
+    x1 = margin + inner_w
+    y1 = margin + inner_h
+
+    if kind == "box":
+        # Slight hand-drawn corner jitter breaks axis-aligned rectangle detection
+        # while keeping crisp 90-degree corners clearly distinct from ovals.
+        jitter = max(1, int(1.4 * scale))
+
+        corners = [
+            (x0 + CAPTCHA_RNG.randint(-jitter, jitter), y0 + CAPTCHA_RNG.randint(-jitter, jitter)),
+            (x1 + CAPTCHA_RNG.randint(-jitter, jitter), y0 + CAPTCHA_RNG.randint(-jitter, jitter)),
+            (x1 + CAPTCHA_RNG.randint(-jitter, jitter), y1 + CAPTCHA_RNG.randint(-jitter, jitter)),
+            (x0 + CAPTCHA_RNG.randint(-jitter, jitter), y1 + CAPTCHA_RNG.randint(-jitter, jitter)),
+        ]
+
+        draw.polygon(corners, outline=(*ink, 255), width=stroke)
+    elif kind == "circle":
+        draw.ellipse((x0, y0, x1, y1), outline=(*ink, 255), width=stroke)
+
+    angle = CAPTCHA_RNG.uniform(-9.0, 9.0)
+    return tile.rotate(angle, resample=Image.Resampling.BICUBIC, expand=True)
+
+
+def draw_captcha_noise(
+    draw: ImageDraw.ImageDraw,
+    width: int,
+    top: int,
+    height: int,
+    bg: tuple[int, int, int],
+    scale: int,
+    front: bool,
+) -> None:
+    """Draw subtle background or foreground noise lines and speckles inside the puzzle region."""
+    bottom = height - (4 * scale)
+
+    if bottom <= top:
+        return
+
+    if not front:
+        dot_color = shift_rgb(bg, -24)
+        dot_count = max(45, (width * (bottom - top)) // (1800 * scale * scale))
+
+        for _ in range(dot_count):
+            dx = CAPTCHA_RNG.randint(4 * scale, width - (4 * scale))
+            dy = CAPTCHA_RNG.randint(top + (2 * scale), bottom)
+            radius = CAPTCHA_RNG.randint(1, max(1, scale))
+            draw.ellipse((dx - radius, dy - radius, dx + radius, dy + radius), fill=dot_color)
+
+        line_color = shift_rgb(bg, -26)
+
+        for _ in range(4):
+            x0 = CAPTCHA_RNG.randint(0, width // 3)
+            y0 = CAPTCHA_RNG.randint(top, bottom)
+            x1 = CAPTCHA_RNG.randint((2 * width) // 3, width)
+            y1 = CAPTCHA_RNG.randint(top, bottom)
+            draw.line((x0, y0, x1, y1), fill=line_color, width=max(1, scale))
+    else:
+        line_color = shift_rgb(bg, -32)
+
+        for _ in range(2):
+            x0 = CAPTCHA_RNG.randint(0, width // 4)
+            y0 = CAPTCHA_RNG.randint(top, bottom)
+            x1 = CAPTCHA_RNG.randint((3 * width) // 4, width)
+            y1 = CAPTCHA_RNG.randint(top, bottom)
+            draw.line((x0, y0, x1, y1), fill=line_color, width=max(1, scale))
+
+
+def render_captcha_image(
+    tokens: list[tuple[int, str]],
+    num_digits: int,
+    target_kind: str = "box",
+) -> BytesIO:
+    """Render a supersampled boxed/circled-number captcha puzzle into a PNG BytesIO stream."""
+    scale = 2
+    total = len(tokens)
+    prompt = CAPTCHA_PROMPTS.get(target_kind, CAPTCHA_PROMPTS["box"])
+
+    if num_digits <= 2:
+        max_cols = 4
+    elif num_digits == 3:
+        max_cols = 3
+    else:
+        max_cols = 2
+
+    rows = max(1, math.ceil(total / max_cols))
+    base_cols, extra = divmod(total, rows)
+    row_counts = [base_cols + (1 if r < extra else 0) for r in range(rows)]
+    cols = max(row_counts)
+    header_h = 34
+    pad_x = 14
+    pad_y = 10
+    cell_h = 62 if num_digits <= 3 else 70
+    min_cell_w = max(96, (num_digits * 22) + 56)
+    width = max(420, (cols * min_cell_w) + (2 * pad_x))
+    height = header_h + (rows * cell_h) + (2 * pad_y)
+    canvas_w = width * scale
+    canvas_h = height * scale
+    bg = CAPTCHA_RNG.choice(CAPTCHA_BG_COLORS)
+    canvas = Image.new("RGB", (canvas_w, canvas_h), bg)
+    draw = ImageDraw.Draw(canvas)
+
+    # Subtle header band separating the instruction from the puzzle grid.
+    header_px = header_h * scale
+    draw.rectangle((0, 0, canvas_w, header_px), fill=shift_rgb(bg, -9))
+    draw.line((0, header_px, canvas_w, header_px), fill=shift_rgb(bg, -28), width=scale)
+    prompt_font = load_captcha_font(17 * scale)
+    prompt_bbox = prompt_font.getbbox(prompt)
+    prompt_w = int(prompt_bbox[2] - prompt_bbox[0])
+    prompt_h = int(prompt_bbox[3] - prompt_bbox[1])
+    prompt_x = ((canvas_w - prompt_w) // 2) - int(prompt_bbox[0])
+    prompt_y = ((header_px - prompt_h) // 2) - int(prompt_bbox[1])
+    draw.text((prompt_x, prompt_y), prompt, font=prompt_font, fill=(34, 42, 54))
+
+    draw_captcha_noise(draw, canvas_w, header_px + scale, canvas_h, bg, scale, front=False)
+    font_sizes: tuple[int, ...]
+
+    if num_digits >= 5:
+        font_sizes = (22, 24)
+    elif num_digits == 4:
+        font_sizes = (24, 26)
+    else:
+        font_sizes = (26, 28, 30)
+
+    token_idx = 0
+    usable_w = (width - (2 * pad_x)) * scale
+    cell_h_px = cell_h * scale
+
+    for row_idx, row_cols in enumerate(row_counts):
+        cell_w_px = usable_w // row_cols
+        row_top = header_px + (pad_y * scale) + (row_idx * cell_h_px)
+
+        for col_idx in range(row_cols):
+            num, kind = tokens[token_idx]
+            token_idx += 1
+            tile = render_captcha_token(str(num), kind, CAPTCHA_RNG.choice(font_sizes), scale)
+            cell_left = (pad_x * scale) + (col_idx * cell_w_px)
+            max_jx = min(10 * scale, max(0, (cell_w_px - tile.width) // 3))
+            max_jy = min(6 * scale, max(0, (cell_h_px - tile.height) // 3))
+            jx = CAPTCHA_RNG.randint(-max_jx, max_jx) if max_jx > 0 else 0
+            jy = CAPTCHA_RNG.randint(-max_jy, max_jy) if max_jy > 0 else 0
+            paste_x = cell_left + ((cell_w_px - tile.width) // 2) + jx
+            paste_y = row_top + ((cell_h_px - tile.height) // 2) + jy
+            canvas.paste(tile, (paste_x, paste_y), tile)
+
+    draw_captcha_noise(draw, canvas_w, header_px + scale, canvas_h, bg, scale, front=True)
+    final_image = canvas.resize((width, height), Image.Resampling.LANCZOS)
+    stream = BytesIO()
+    final_image.save(stream, format="PNG", optimize=True)
+    stream.seek(0)
+    return stream
+
+
 def get_captcha(
     items: int | None = None,
     purpose: str = "register",
     digits: int | None = None,
+    decoys: int | None = None,
 ) -> tuple[BytesIO, str]:
-    # Clamp operand count and digit count so misconfigured values never crash
-    # or produce trivial/zero-sum captchas.
-    count = max(2, int(items)) if items is not None else captcha_items(purpose)
+    """Generate a boxed/circled-number sum captcha image, persist its answer in Redis, and return (image, key)."""
+
+    # Clamp counts so misconfigured values never crash or produce trivial/oversized puzzles.
+    count = max(2, min(int(items), 12)) if items is not None else captcha_items(purpose)
 
     num_digits = (
         max(1, min(int(digits), 6)) if digits is not None else captcha_digits(purpose)
     )
 
+    decoy_count = (
+        max(0, min(int(decoys), 12)) if decoys is not None else captcha_decoys(purpose)
+    )
+
     min_num = 10 ** (num_digits - 1)
     max_num = (10**num_digits) - 1
     span = (max_num - min_num) + 1
-    nums = [secrets.randbelow(span) + min_num for _ in range(count)]
+    target_nums = [secrets.randbelow(span) + min_num for _ in range(count)]
+    decoy_nums = [secrets.randbelow(span) + min_num for _ in range(decoy_count)]
+
+    # Randomly choose boxes or circles as the target shape, and mix the opposite
+    # shape with plain decoys so CV solvers must also read the in-image prompt.
+    target_kind = CAPTCHA_RNG.choice(("box", "circle"))
+    other_kind = "circle" if target_kind == "box" else "box"
+
+    if decoy_count == 1:
+        shaped_decoy_count = secrets.randbelow(2)
+    else:
+        shaped_decoy_count = decoy_count // 2
+
+    tokens: list[tuple[int, str]] = [(num, target_kind) for num in target_nums]
+
+    for idx, num in enumerate(decoy_nums):
+        decoy_kind = other_kind if idx < shaped_decoy_count else "plain"
+        tokens.append((num, decoy_kind))
+
+    CAPTCHA_RNG.shuffle(tokens)
     n = now()
-    answer = sum(nums)
-    question = "+".join(str(num) for num in nums)
+    answer = sum(target_nums)
 
     # SECURITY: Use a random key so captcha keys can't be predicted or collide,
-    # and bind each key to its purpose ('login', 'register', 'contact', 'upload')
+    # and bind each key to its purpose ('login', 'register', 'recover', 'contact', 'upload')
     # so an easier captcha cannot be replayed against a harder endpoint.
     key = f"{CAPTCHA_KEY_PREFIX}{secrets.token_hex(16)}"
 
@@ -665,8 +965,7 @@ def get_captcha(
         config.max_captcha_time,
     )
 
-    image = captcha_generator.generate(question)
-    image.seek(0)
+    image = render_captcha_image(tokens, num_digits, target_kind)
     return image, key
 
 
@@ -730,7 +1029,7 @@ def verify_captcha(request: Request, purpose: str) -> tuple[bool, str]:
     ):
         return False, "Invalid captcha"
 
-    if (not captcha_answer) or (not captcha_time):
+    if (captcha_answer < 0) or (not captcha_time):
         return False, "Invalid captcha"
 
     if (now() - captcha_time) > config.max_captcha_time:

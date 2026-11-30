@@ -432,17 +432,18 @@ Example overrides in `server/config.toml`:
 # Toggle OTP password recovery (also requires allow_password_edit = true)
 otp_recover_enabled = true
 
-# Tune recovery CAPTCHA (defaults: 4 operands, 1 digit each)
+# Tune recovery CAPTCHA (defaults: 4 target numbers, 1 digit each, 4 decoys)
 recover_captcha_enabled = true
 recover_captcha_items = 4
 recover_captcha_digits = 1
+recover_captcha_decoys = 4
 ```
 
 ---
 
 ## CAPTCHAs
 
-Harambe uses self-hosted math-sum image CAPTCHAs backed by Redis (DB 1) to protect five web forms: **Login** (`/login`), **Registration** (`/register`), **Password Recovery** (`/recover`), **Contact** (`/contact`), and **Web Uploads** (`/`). API/CLI uploads (e.g., via `upload.sh`) are not gated by a CAPTCHA.
+Harambe uses self-hosted shape-selective sum CAPTCHAs backed by Redis (DB 1) to protect five web forms: **Login** (`/login`), **Registration** (`/register`), **Password Recovery** (`/recover`), **Contact** (`/contact`), and **Web Uploads** (`/`). Each puzzle randomly prompts **`Add the boxed numbers`** or **`Add the circled numbers`** inside the image and mixes target numbers with plain and opposite-shape decoys, breaking generic OCR-and-eval and single-shape CV solvers while staying quick for humans. API/CLI uploads (e.g., via `upload.sh`) are not gated by a CAPTCHA.
 
 ### How They Work
 
@@ -453,15 +454,15 @@ Harambe uses self-hosted math-sum image CAPTCHAs backed by Redis (DB 1) to prote
 
 ### Configuration
 
-`captcha_enabled` (default `true`) is the master toggle for all CAPTCHAs, and `max_captcha_time` (default `180`) sets how many seconds a puzzle stays valid. Each form has its own toggle, operand count (`*_items`, minimum `2`), and operand digit count (`*_digits`, clamped to `1`–`6`, where `1` = `1`–`9`, `2` = `10`–`99`, etc.):
+`captcha_enabled` (default `true`) is the master toggle for all CAPTCHAs, and `max_captcha_time` (default `180`) sets how many seconds a puzzle stays valid. Each form has its own toggle, target count (`*_items`, `2`–`12`), digit count (`*_digits`, `1`–`6`, where `1` = `1`–`9`, `2` = `10`–`99`, etc.), and decoy count (`*_decoys`, `0`–`12`):
 
-| Form | Toggle (`true`) | Operands (`*_items`) | Digits (`*_digits`) | Example |
+| Form | Toggle (`true`) | Targets (`*_items`) | Digits (`*_digits`) | Decoys (`*_decoys`) |
 | --- | --- | --- | --- | --- |
-| Login | `login_captcha_enabled` | `login_captcha_items` (`2`) | `login_captcha_digits` (`1`) | `3+7` |
-| Register | `register_captcha_enabled` | `register_captcha_items` (`4`) | `register_captcha_digits` (`2`) | `34+12+56+78` |
-| Recover | `recover_captcha_enabled` | `recover_captcha_items` (`4`) | `recover_captcha_digits` (`1`) | `3+7+2+8` |
-| Contact | `contact_captcha_enabled` | `contact_captcha_items` (`3`) | `contact_captcha_digits` (`1`) | `4+9+2` |
-| Upload | `upload_captcha_enabled` | `upload_captcha_items` (`2`) | `upload_captcha_digits` (`1`) | `5+8` |
+| Login | `login_captcha_enabled` | `login_captcha_items` (`2`) | `login_captcha_digits` (`1`) | `login_captcha_decoys` (`3`) |
+| Register | `register_captcha_enabled` | `register_captcha_items` (`4`) | `register_captcha_digits` (`1`) | `register_captcha_decoys` (`4`) |
+| Recover | `recover_captcha_enabled` | `recover_captcha_items` (`4`) | `recover_captcha_digits` (`1`) | `recover_captcha_decoys` (`4`) |
+| Contact | `contact_captcha_enabled` | `contact_captcha_items` (`3`) | `contact_captcha_digits` (`1`) | `contact_captcha_decoys` (`3`) |
+| Upload | `upload_captcha_enabled` | `upload_captcha_items` (`2`) | `upload_captcha_digits` (`1`) | `upload_captcha_decoys` (`3`) |
 
 Example overrides in `server/config.toml`:
 
@@ -473,8 +474,10 @@ Example overrides in `server/config.toml`:
 upload_captcha_enabled = true
 upload_captcha_items = 3
 upload_captcha_digits = 1
+upload_captcha_decoys = 3
 register_captcha_items = 4
-register_captcha_digits = 2
+register_captcha_digits = 1
+register_captcha_decoys = 4
 max_captcha_time = 180
 ```
 

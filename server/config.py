@@ -529,19 +529,26 @@ class Config:
         # Enable captcha for web uploads (requires captcha_enabled = True)
         self.upload_captcha_enabled: bool = True
 
-        # Number of operands in the captcha (minimum 2, e.g. 4 -> "34+12+56+78")
+        # Number of boxed/circled target numbers to sum in the captcha (minimum 2)
         self.login_captcha_items: int = 2
         self.register_captcha_items: int = 4
         self.recover_captcha_items: int = 4
         self.contact_captcha_items: int = 3
         self.upload_captcha_items: int = 2
 
-        # Number of digits per operand in sum captchas (1 -> 1-9, 2 -> 10-99, etc.)
+        # Number of digits per captcha number (1 -> 1-9, 2 -> 10-99, etc.)
         self.login_captcha_digits: int = 1
-        self.register_captcha_digits: int = 2
+        self.register_captcha_digits: int = 1
         self.recover_captcha_digits: int = 1
         self.contact_captcha_digits: int = 1
         self.upload_captcha_digits: int = 1
+
+        # Number of decoy numbers mixed into the captcha (0-12)
+        self.login_captcha_decoys: int = 3
+        self.register_captcha_decoys: int = 4
+        self.recover_captcha_decoys: int = 4
+        self.contact_captcha_decoys: int = 3
+        self.upload_captcha_decoys: int = 3
 
         # Enable the pastebin feature
         self.pastebin_enabled: bool = True
