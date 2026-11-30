@@ -59,6 +59,7 @@ class Link:
     url: str
     icon: str = ""
     target: str = "_self"
+    info: str = ""
 
 
 class Config:
@@ -74,13 +75,38 @@ class Config:
         self.version: int = 0
 
         # List of links to show in the index page
-        # Dict object: name, url, icon (optional), target (optional)
+        # Dict object: name, url, icon (optional), target (optional), info (optional)
         self.links: list[Link] = [
-            Link("About", "/static/info/about.html", "🛟"),
-            Link("Memorial", "/static/info/memorial.html", "🦍"),
-            Link("Terms of Service", "/terms", "📜"),
-            Link("Privacy Policy", "/privacy", "🛡️"),
-            Link("Contact", "/contact", "✉️"),
+            Link(
+                "About",
+                "/static/info/about.html",
+                "🛟",
+                info="Learn about Harambe, shortcuts, and tips",
+            ),
+            Link(
+                "Memorial",
+                "/static/info/memorial.html",
+                "🦍",
+                info="A memorial tribute to Harambe",
+            ),
+            Link(
+                "Terms of Service",
+                "/terms",
+                "📜",
+                info="Read the site rules and terms of service",
+            ),
+            Link(
+                "Privacy Policy",
+                "/privacy",
+                "🛡️",
+                info="Learn how your data and privacy are handled",
+            ),
+            Link(
+                "Contact",
+                "/contact",
+                "✉️",
+                info="Send a message or abuse report to the site admins",
+            ),
         ]
 
         # Replace default links with custom links instead of appending them to the bottom
@@ -695,6 +721,7 @@ class Config:
                     url=link["url"],
                     icon=link.get("icon", ""),
                     target=link.get("target", "_self"),
+                    info=link.get("info", ""),
                 )
                 for link in c.get("links", [])
             ]
