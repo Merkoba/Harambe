@@ -290,7 +290,7 @@ App.setup_otp_modal_events = () => {
   DOM.ev(`#otp_regen_btn`, `click`, () => {
     if ((App.otp_backup_remaining || 0) > 0) {
       App.confirmbox({
-        message: `Generate new backup codes ?\nYour previous unused codes will stop working`,
+        message: `Generate new backup codes?\nYour previous unused codes will stop working`,
         callback_yes: () => {
           App.regenerate_otp_codes()
         },
@@ -305,7 +305,7 @@ App.setup_otp_modal_events = () => {
 
   DOM.ev(`#otp_clear_btn`, `click`, () => {
     App.confirmbox({
-      message: `Clear all backup codes ?\nYou will not be able to recover your password with them`,
+      message: `Clear all backup codes?\nYou will not be able to recover your password with them`,
       callback_yes: () => {
         App.clear_otp_codes()
       },
@@ -315,8 +315,8 @@ App.setup_otp_modal_events = () => {
 
   DOM.ev(`#otp_disable_btn`, `click`, () => {
     let msg = (App.otp_backup_remaining || 0) > 0
-      ? `Disable two-factor authentication ?\nYour backup codes will be kept`
-      : `Disable two-factor authentication for your account ?`
+      ? `Disable two-factor authentication?\nYour backup codes will be kept`
+      : `Disable two-factor authentication for your account?`
 
     App.confirmbox({
       message: msg,

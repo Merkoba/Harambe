@@ -1,10 +1,29 @@
+// Read and clear the one-shot flag set when finishing the first-time welcome screen.
+App.consume_welcome_settings_flag = () => {
+  try {
+    if (sessionStorage.getItem(`open_settings_after_welcome`) === `1`) {
+      sessionStorage.removeItem(`open_settings_after_welcome`)
+      return true
+    }
+  }
+  catch (err) {
+    // Ignore storage errors in restricted browsing modes.
+  }
+
+  return false
+}
+
 App.init = () => {
   App.is_upload = true
   App.clicked = false
   App.make_file_declined = false
+  let open_settings = Boolean(App.is_user && App.consume_welcome_settings_flag())
 
   window.addEventListener(`pageshow`, (e) => {
-    App.close_modals()
+    if (e.persisted || !open_settings) {
+      App.close_modals()
+    }
+
     App.clicked = false
     App.make_file_declined = false
 
@@ -26,7 +45,13 @@ App.init = () => {
   App.setup_keys()
   App.setup_pastebin()
   App.setup_description()
-  App.focus_title()
+
+  if (open_settings) {
+    App.show_settings()
+  }
+  else {
+    App.focus_title()
+  }
 }
 
 App.setup_upload_captcha = () => {
@@ -694,8 +719,7 @@ App.check_magic = () => {
     }
 
     let confirm_args = {
-      message: `Do <b>${what}</b> magic&nbsp;?\n
-      ${msg}`,
+      message: `Do <b>${what}</b> magic?\n${msg}`,
       question: false,
       callback_yes: () => {
         cb.checked = true

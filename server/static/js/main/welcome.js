@@ -44,6 +44,16 @@ App.init = () => {
   function finish() {
     App.set_cookie(`welcomed`, `1`)
     App.set_theme(current_key)
+
+    if (!App.welcome_from_settings) {
+      try {
+        sessionStorage.setItem(`open_settings_after_welcome`, `1`)
+      }
+      catch (err) {
+        // Ignore storage errors in restricted browsing modes.
+      }
+    }
+
     App.location(App.welcome_next || `/`)
   }
 

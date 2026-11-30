@@ -1581,7 +1581,7 @@ App.focus_table = () => {
 }
 
 App.delete_all_items = (what, func) => {
-  App.double_confirm(`Delete ALL ${what} ?`, func)
+  App.double_confirm(`Delete ALL ${what}`, func)
 }
 
 App.random_page = () => {

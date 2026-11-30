@@ -7,7 +7,7 @@ class Confirmbox {
     }
 
     let def_args = {
-      message: `Are you sure ?`,
+      message: `Are you sure`,
       yes: `Yes`,
       no: `No`,
       question: true,
@@ -29,7 +29,7 @@ class Confirmbox {
     m.innerHTML = args.message
 
     if (args.question) {
-      m.innerHTML += `&nbsp;?`
+      m.innerHTML += `?`
     }
 
     let btns = DOM.create(`div`, `dialog_container`)
