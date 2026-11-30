@@ -416,7 +416,11 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
     refreshed_after_edit = user_procs.get_user(target.id)
     assert refreshed_after_edit is not None
     assert refreshed_after_edit.otp_enabled is False
-    assert otp_procs.count_backup_codes(refreshed_after_edit) == otp_procs.BACKUP_CODE_COUNT
+
+    assert (
+        otp_procs.count_backup_codes(refreshed_after_edit)
+        == otp_procs.BACKUP_CODE_COUNT
+    )
 
     # Re-enable and verify user can disable their own OTP directly via /otp/disable.
     login_as(client, target)
@@ -425,7 +429,11 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
     # Clearing backup codes must be blocked while OTP is enabled.
     clear_blocked = client.post("/otp/backup_codes/clear", json={})
     assert clear_blocked.status_code == 400
-    assert client.get("/otp/status").get_json()["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT
+
+    assert (
+        client.get("/otp/status").get_json()["backup_remaining"]
+        == otp_procs.BACKUP_CODE_COUNT
+    )
 
     self_disable = client.post("/otp/disable", json={})
     assert self_disable.status_code == 200
@@ -508,11 +516,19 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
 
     assert after_rec.status_code == 302
     assert after_rec.headers["Location"].endswith("/")
-    assert client.get("/otp/status").get_json()["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT - 1
+
+    assert (
+        client.get("/otp/status").get_json()["backup_remaining"]
+        == otp_procs.BACKUP_CODE_COUNT - 1
+    )
 
     # Admin with standalone backup codes is still blocked from /recover.
     login_as(admin_client, admin)
-    admin_codes = list(admin_client.post("/otp/backup_codes", json={}).get_json()["backup_codes"])
+
+    admin_codes = list(
+        admin_client.post("/otp/backup_codes", json={}).get_json()["backup_codes"]
+    )
+
     admin_client.get("/logout")
 
     admin_rec = admin_client.post(
@@ -540,18 +556,30 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
 
     # Preserved standalone backup code works as step-2 OTP fallback.
     client.get("/logout")
-    step1 = client.post("/login", data={"username": "erin", "password": "erinnewpass456"})
+
+    step1 = client.post(
+        "/login", data={"username": "erin", "password": "erinnewpass456"}
+    )
+
     assert step1.status_code == 302
     assert "/login/otp" in step1.headers["Location"]
     step2 = client.post("/login/otp", data={"otp_code": codes[1]})
     assert step2.status_code == 302
     assert client.get("/get_icons").status_code == 200
-    assert client.get("/otp/status").get_json()["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT - 2
+
+    assert (
+        client.get("/otp/status").get_json()["backup_remaining"]
+        == otp_procs.BACKUP_CODE_COUNT - 2
+    )
 
     # Disabling OTP keeps remaining backup codes; clearing then removes them completely.
     disable_resp = client.post("/otp/disable", json={})
     assert disable_resp.status_code == 200
-    assert disable_resp.get_json()["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT - 2
+
+    assert (
+        disable_resp.get_json()["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT - 2
+    )
+
     clear_resp = client.post("/otp/backup_codes/clear", json={})
     assert clear_resp.status_code == 200
     assert clear_resp.get_json()["backup_remaining"] == 0
