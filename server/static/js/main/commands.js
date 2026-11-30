@@ -27,7 +27,6 @@ App.playback_titles = {
 App.jump_popup_delay = 5000
 App.rotate_popup_delay = 5000
 App.copy_url_popup_delay = 3000
-App.cmd_popup_delay = 4000
 
 // Preset parameters for each reverb level.
 App.REVERB_LEVELS = {
@@ -1520,62 +1519,6 @@ App.sync_cmd_links = () => {
   }
 }
 
-// Builds the corner popup content for an applied cmd_link with an inline Reset button.
-App.create_cmd_feedback_popup = (label, show_reset = true) => {
-  let container = DOM.create(`div`, `corner_msg_actions`)
-  let text = DOM.create(`span`, `corner_msg_label`)
-  text.textContent = label
-  container.append(text)
-
-  if (show_reset) {
-    let buttons = DOM.create(`div`, `corner_msg_buttons`)
-    let reset_btn = DOM.create(`button`, `corner_msg_btn`)
-    reset_btn.type = `button`
-    reset_btn.textContent = `Reset`
-    reset_btn.title = `Reset all Cmd filters`
-
-    DOM.ev(reset_btn, `click`, (e) => {
-      e.stopPropagation()
-      App.video_reset_effects()
-      App.show_cmd_applied_feedback(null, true)
-    })
-
-    buttons.append(reset_btn)
-    container.append(buttons)
-  }
-
-  return container
-}
-
-// Shows non-intrusive corner feedback when a cmd_link is applied or toggled off.
-App.show_cmd_applied_feedback = (parsed, was_reset = false) => {
-  if (was_reset) {
-    App.corner_msg({
-      mode: `cmd_link`,
-      text: `Cmd filters reset`,
-      delay: App.cmd_popup_delay,
-      on_click: () => {
-        App.close_corner_msg()
-      },
-    })
-
-    return
-  }
-
-  if (!parsed) {
-    return
-  }
-
-  App.corner_msg({
-    mode: `cmd_link`,
-    content: App.create_cmd_feedback_popup(parsed.label, Boolean(parsed.live_key)),
-    delay: App.cmd_popup_delay,
-    on_click: () => {
-      App.close_corner_msg()
-    },
-  })
-}
-
 // Applies a cmd_link filter preset in real time without pausing playback or scrolling.
 App.apply_cmd_spec = (raw, opts = {}) => {
   let video = App.get_video()
@@ -1592,11 +1535,6 @@ App.apply_cmd_spec = (raw, opts = {}) => {
 
   if (parsed.reset) {
     App.video_reset_effects()
-
-    if (opts.feedback !== false) {
-      App.show_cmd_applied_feedback(parsed, true)
-    }
-
     return true
   }
 
@@ -1606,11 +1544,6 @@ App.apply_cmd_spec = (raw, opts = {}) => {
 
   if ((opts.toggle !== false) && is_same_live && (parsed.t === null)) {
     App.video_reset_effects()
-
-    if (opts.feedback !== false) {
-      App.show_cmd_applied_feedback(parsed, true)
-    }
-
     return true
   }
 
@@ -1669,11 +1602,6 @@ App.apply_cmd_spec = (raw, opts = {}) => {
   App.sync_video_bass_menu()
   App.sync_video_treble_menu()
   App.sync_effects_url()
-
-  if (opts.feedback !== false) {
-    App.show_cmd_applied_feedback(parsed, false)
-  }
-
   return true
 }
 

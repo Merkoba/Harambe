@@ -548,7 +548,6 @@ a.cmd_link.cmd_link_active:hover {
     background-color: var(--accent_color);
     color: var(--accent_color_text);
     border-color: var(--accent_color);
-    font-weight: 600;
 }
 
 .cmd_link_label {
