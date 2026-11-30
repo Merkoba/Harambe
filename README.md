@@ -490,8 +490,8 @@ Custom links shown in the main page/menu can be defined in `server/config.toml`:
 
 ```toml
 [[links]]
-name = "About"
-url = "/static/pages/about.html"
+name = "FAQ"
+url = "/static/pages/faq.html"
 icon = "📚"
 
 [[links]]
@@ -501,7 +501,7 @@ icon = "👽"
 target = "_blank"
 ```
 
-`icon` and `target` are optional (`target = "_blank"` opens in a new tab).
+`icon` and `target` are optional (`target = "_blank"` opens in a new tab). By default, custom links are appended to the bottom of the built-in default links. Set `replace_links = true` in `server/config.toml` to replace the default links entirely when custom links are defined.
 
 ### Static Assets & Pages
 - `server/static/info/` contains the built-in default/demo pages (`about.html`, `memorial.html`, `terms.html`, `privacy.html`, and `robots.txt`). Avoid editing these directly if you want clean git pulls.

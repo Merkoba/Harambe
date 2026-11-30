@@ -19,12 +19,38 @@ import icons
 
 
 class FileChangeHandler(FileSystemEventHandler):
-    def __init__(self, config: Config) -> None:
-        self.path: Path = config.path
+    def __init__(self, target_config: Config) -> None:
+        self.config: Config = target_config
+        self.path: Path = target_config.path.resolve()
+
+    def matches(self, path: str | bytes) -> bool:
+        """Return True if an event path refers to the watched config file."""
+
+        if isinstance(path, bytes):
+            path_str = path.decode("utf-8", errors="replace")
+        else:
+            path_str = path
+
+        return Path(path_str).resolve() == self.path
+
+    def handle_path(self, event: Any, path: str | bytes) -> None:
+        """Reload config when a file event targets the watched config path."""
+
+        if not event.is_directory and self.matches(path):
+            self.config.read()
 
     def on_modified(self, event: Any) -> None:
-        if Path(event.src_path) == self.path:
-            config.read()
+        self.handle_path(event, event.src_path)
+
+    def on_created(self, event: Any) -> None:
+        self.handle_path(event, event.src_path)
+
+    def on_closed(self, event: Any) -> None:
+        self.handle_path(event, event.src_path)
+
+    def on_moved(self, event: Any) -> None:
+        # Handle atomic editor saves (write temp file, then rename over config.toml)
+        self.handle_path(event, event.dest_path)
 
 
 @dataclass
@@ -48,7 +74,7 @@ class Config:
         self.version: int = 0
 
         # List of links to show in the index page
-        # Dict object: name, url, target (optional)
+        # Dict object: name, url, icon (optional), target (optional)
         self.links: list[Link] = [
             Link("About", "/static/info/about.html", "🛟"),
             Link("Memorial", "/static/info/memorial.html", "🦍"),
@@ -56,6 +82,9 @@ class Config:
             Link("Privacy Policy", "/privacy", "🛡️"),
             Link("Contact", "/contact", "✉️"),
         ]
+
+        # Replace default links with custom links instead of appending them to the bottom
+        self.replace_links: bool = False
 
         # Read the theme files
         self.themes: dict[str, dict[str, Any]] = {}
@@ -629,50 +658,58 @@ class Config:
         def set_value(c: dict[str, Any], name: str) -> None:
             setattr(self, name, c.get(name, defvalue(name)))
 
-        with self.path.open("rb") as f:
-            try:
+        try:
+            with self.path.open("rb") as f:
                 c = tomllib.load(f)
-            except Exception as e:
-                utils.error(e)
-                return
+        except Exception as e:
+            utils.error(e)
+            return
 
-            # Get all instance attributes that don't start with underscore and aren't methods/properties
-            config_attrs = [
-                attr
-                for attr in dir(self)
-                if not attr.startswith("_")
-                and not callable(getattr(self, attr))
-                and attr
-                not in (
-                    "links",
-                    "reference",
-                    "path",
-                    "themes",
-                    "icons",
-                    "media_icons",
-                    "version",
+        # Get all instance attributes that don't start with underscore and aren't methods/properties
+        config_attrs = [
+            attr
+            for attr in dir(self)
+            if not attr.startswith("_")
+            and not callable(getattr(self, attr))
+            and attr
+            not in (
+                "links",
+                "reference",
+                "path",
+                "themes",
+                "icons",
+                "media_icons",
+                "version",
+            )
+        ]
+
+        # Automatically set values for all config attributes
+        for attr in config_attrs:
+            set_value(c, attr)
+
+        # Links
+        try:
+            custom_links = [
+                Link(
+                    name=link["name"],
+                    url=link["url"],
+                    icon=link.get("icon", ""),
+                    target=link.get("target", "_self"),
                 )
+                for link in c.get("links", [])
             ]
-
-            # Automatically set values for all config attributes
-            for attr in config_attrs:
-                set_value(c, attr)
-
-            # Links
-            if "links" in c:
-                self.links = [
-                    Link(
-                        name=link["name"],
-                        url=link["url"],
-                        icon=link.get("icon", ""),
-                        target=link.get("target", "_self"),
-                    )
-                    for link in c["links"]
-                ]
+        except Exception as e:
+            utils.error(f"Invalid links config: {e}")
+        else:
+            if custom_links:
+                if self.replace_links:
+                    self.links = custom_links
+                else:
+                    self.links = defvalue("links") + custom_links
             else:
                 self.links = defvalue("links")
 
-            self.version += 1
+        self.version += 1
 
     def read_themes(self) -> None:
         themes_dir = Path(__file__).parent / "themes"
@@ -698,7 +735,13 @@ config = Config()
 def start_observer() -> None:
     event_handler = FileChangeHandler(config)
     observer = Observer()
-    observer.schedule(event_handler, path=str(config.path.parent), recursive=False)
+
+    observer.schedule(
+        event_handler,
+        path=str(event_handler.path.parent),
+        recursive=False,
+    )
+
     observer.start()
 
     try:
