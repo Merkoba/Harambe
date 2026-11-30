@@ -4,6 +4,11 @@
 
 - Read `CODEBASE_MAP.txt` first on new tasks for a quick overview of the directory layout, backend modules, routes, templates, frontend JS/CSS, tests, and scripts instead of re-scanning the repository. Keep `CODEBASE_MAP.txt` updated if you add, remove, or rename files.
 
+## Perfect Video Player (PVP)
+
+- `server/static/js/libs/perfect_player.js` and `server/static/css/perfect_player.css` are vendored from the sibling repo `../perfect_video_player`.
+- Always make Perfect Video Player edits in `../perfect_video_player` first (`js/main/perfect_player.js`, `css/main/perfect_player.css`, and `README.md` if applicable), then copy the updated JS/CSS files into `harambe`.
+
 ## Naming Style
 
 - Do **not** prefix "private" or internal helper functions with a leading underscore (e.g., write `def do_something():`, not `def _do_something():`).

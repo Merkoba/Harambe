@@ -6,9 +6,8 @@
 
   Design goals:
   - A full-width seekbar directly above the bottom panel, big and easy to drag.
-  - A two-row VFD display on the bottom left showing time, resolution,
-    filename, size, and bitrate when space allows (sacrificing secondary info
-    down to time-only when compact; click to open a full media info popup).
+  - A clean VFD time display on the bottom left (click to open a media info
+    popup).
   - A big play/pause button in the center, flanked by skip buttons
     (-10s / play / +10s, middle-click for -1m / +1m) when there is room.
   - Volume and a compact fullscreen button on the bottom right, with -5% / +5%
@@ -329,9 +328,7 @@ class PerfectPlayer {
     this.save_volume_timeout = undefined
     this.info_open = false
     this.file_size = 0
-    this.file_type = ``
-    this.size_src = ``
-    this.size_abort = undefined
+    this.display_duration = 0
     this.frame_request = undefined
     this.seek_request = undefined
     this.restore_check_request = undefined
@@ -365,7 +362,6 @@ class PerfectPlayer {
     this.over_controls = false
     this.last_pointer_type = ``
     this.last_icon = ``
-    this.time_text_key = ``
     this.reduced_motion = window.matchMedia(`(prefers-reduced-motion: reduce)`).matches
 
     this.build()
@@ -465,23 +461,11 @@ class PerfectPlayer {
               </div>
             </div>
             <div class="pvp_panel">
-              <button class="pvp_time" type="button" aria-live="off">
-                <span class="pvp_time_top">
-                  <span class="pvp_time_numbers">
-                    <span class="pvp_current">0:00</span>
-                    <span class="pvp_separator">/</span>
-                    <span class="pvp_duration">0:00</span>
-                  </span>
-                  <span class="pvp_resolution"></span>
-                </span>
-                <span class="pvp_time_bottom">
-                  <span class="pvp_time_info">
-                    <span class="pvp_time_info_text"></span>
-                  </span>
-                  <span class="pvp_time_meta">
-                    <span class="pvp_file_size"></span>
-                    <span class="pvp_bitrate"></span>
-                  </span>
+              <button class="pvp_time" type="button" aria-live="off" title="Media info">
+                <span class="pvp_time_numbers">
+                  <span class="pvp_current">0:00</span>
+                  <span class="pvp_separator">/</span>
+                  <span class="pvp_duration">0:00</span>
                 </span>
               </button>
               <div class="pvp_center">
@@ -516,9 +500,7 @@ class PerfectPlayer {
       `info_close`, `rewind`, `forward`, `seek`, `seek_track`, `seek_buffer`,
       `seek_hover`, `seek_fill`, `seek_thumb`, `seek_tip`, `sparks`, `panel`,
       `center`, `right`, `play`, `play_icon`, `fullscreen`, `time`,
-      `time_numbers`, `time_info`, `time_info_text`, `resolution`, `file_size`,
-      `bitrate`, `current`, `duration`, `volume`, `vol_down`, `vol_up`,
-      `vol_label`,
+      `current`, `duration`, `volume`, `vol_down`, `vol_up`, `vol_label`,
     ]
 
     for (let name of names) {
@@ -541,8 +523,11 @@ class PerfectPlayer {
       this.mutation_observer = new MutationObserver(() => {
         this.sync_visibility()
         this.sync_overlay()
-        this.update_filename()
         this.update_file_size()
+
+        if (this.info_open) {
+          this.render_info_popup()
+        }
       })
 
       this.mutation_observer.observe(this.video, {
@@ -554,14 +539,6 @@ class PerfectPlayer {
     window.addEventListener(`resize`, () => {
       this.sync_overlay()
     }, {signal: this.abort.signal})
-
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => {
-        if (!this.abort.signal.aborted) {
-          this.update_time_layout()
-        }
-      })
-    }
 
     this.sync_visibility()
     this.sync_overlay()
@@ -579,7 +556,6 @@ class PerfectPlayer {
 
     if (this.is_fullscreen()) {
       overlay.classList.remove(`pvp_overlay_hidden`)
-      this.update_time_layout()
       return
     }
 
@@ -607,7 +583,6 @@ class PerfectPlayer {
     overlay.style.width = `${width}px`
     overlay.style.height = `${height}px`
     overlay.style.borderRadius = style.borderRadius
-    this.update_time_layout()
   }
 
   // Disable native controls and listen to media events
@@ -629,6 +604,7 @@ class PerfectPlayer {
     }, {signal})
 
     video.addEventListener(`ended`, () => {
+      this.update_progress()
       this.update_play_state()
       this.show_controls()
     }, {signal})
@@ -653,7 +629,7 @@ class PerfectPlayer {
 
     for (let event of [`loadstart`, `emptied`]) {
       video.addEventListener(event, () => {
-        this.update_filename()
+        this.display_duration = 0
         this.update_file_size()
 
         if (this.info_open) {
@@ -664,7 +640,10 @@ class PerfectPlayer {
 
     video.addEventListener(`resize`, () => {
       this.update_ratio()
-      this.update_resolution()
+
+      if (this.info_open) {
+        this.render_info_popup()
+      }
     }, {signal})
 
     for (let event of [`durationchange`, `loadedmetadata`, `emptied`]) {
@@ -1640,11 +1619,17 @@ class PerfectPlayer {
   }
 
   get_format = () => {
-    if (this.file_type) {
-      return this.file_type
+    let source = this.video.querySelector(`source[type]`)
+
+    if (source) {
+      let type = source.getAttribute(`type`).split(`;`)[0].trim()
+
+      if (type) {
+        return type
+      }
     }
 
-    let name = this.get_filename()
+    let name = PerfectPlayer.extract_filename(this.get_source_url()) || this.get_filename()
     let match = name.match(/\.([a-z0-9]{2,5})$/i)
     return match ? match[1].toUpperCase() : ``
   }
@@ -1695,11 +1680,13 @@ class PerfectPlayer {
       }
     }
 
-    if (video.duration === Infinity) {
+    let display_duration = this.get_display_duration()
+
+    if (display_duration === Infinity) {
       rows.push([`Duration`, `LIVE`])
     }
-    else if (Number.isFinite(video.duration) && (video.duration > 0)) {
-      rows.push([`Duration`, PerfectPlayer.format_time(video.duration)])
+    else if (Number.isFinite(display_duration) && (display_duration > 0)) {
+      rows.push([`Duration`, PerfectPlayer.format_time(display_duration)])
     }
 
     let size = PerfectPlayer.format_size(this.file_size)
@@ -1748,10 +1735,7 @@ class PerfectPlayer {
 
   update_all = () => {
     this.update_play_state()
-    this.update_filename()
-    this.update_resolution()
     this.update_file_size()
-    this.update_meta()
     this.update_progress()
     this.update_buffer()
     this.update_volume()
@@ -1762,234 +1746,19 @@ class PerfectPlayer {
     }
   }
 
-  update_has_info = () => {
-    let has_name = Boolean(this.els.time_info_text.textContent)
-    let has_meta = Boolean(this.els.file_size.textContent || this.els.bitrate.textContent)
-    this.els.time.classList.toggle(`pvp_has_info`, has_name || has_meta)
-    this.update_time_layout()
-  }
-
-  // Progressively sacrifice secondary metadata (bitrate, size, resolution,
-  // filename) when the info display lacks comfortable space, falling back to
-  // a compact duration-only readout on narrow players.
-  update_time_layout = () => {
-    let panel = this.els.panel
-    let time = this.els.time
-    let overlay = this.els.overlay
-
-    if (!panel || !time || !overlay) {
-      return
-    }
-
-    let panel_w = panel.clientWidth
-    let overlay_w = overlay.clientWidth
-
-    if ((panel_w <= 0) || (overlay_w <= 0)) {
-      return
-    }
-
-    let panel_style = getComputedStyle(panel)
-    let pad_x = (parseFloat(panel_style.paddingLeft) || 0) + (parseFloat(panel_style.paddingRight) || 0)
-    let col_gap = parseFloat(panel_style.columnGap) || 0
-    let panel_inner = panel_w - pad_x
-    let center_w = this.els.center.offsetWidth
-    let right_w = this.els.right.offsetWidth
-
-    // Keep generous breathing room between the info box and centered controls
-    let center_gap = Math.max(col_gap, 40)
-    let free_w = panel_inner - center_w - right_w - center_gap - col_gap
-    let centered_w = ((panel_inner - center_w) / 2) - center_gap
-    let avail_w = Math.max(0, Math.floor(Math.min(free_w, centered_w, 310)))
-    let has_res = Boolean(this.els.resolution.textContent)
-    let has_name = Boolean(this.els.time_info_text.textContent)
-    let has_size = Boolean(this.els.file_size.textContent)
-    let has_bitrate = Boolean(this.els.bitrate.textContent)
-    let has_bottom = has_name || has_size || has_bitrate
-    let compact_only = (overlay_w <= 500) || (avail_w < 190)
-
-    if (compact_only || (!has_res && !has_bottom)) {
-      time.classList.add(`pvp_compact_time`, `pvp_hide_res`, `pvp_hide_meta`, `pvp_hide_size`, `pvp_hide_bitrate`)
-      time.classList.toggle(`pvp_no_name`, !has_name)
-      time.style.removeProperty(`--pvp_time_max`)
-      return
-    }
-
-    // Temporarily reveal populated fields at the candidate width so we can
-    // measure their actual rendered widths in one synchronous pass before paint.
-    time.classList.remove(`pvp_compact_time`, `pvp_hide_res`, `pvp_hide_meta`, `pvp_hide_size`, `pvp_hide_bitrate`)
-    time.classList.toggle(`pvp_no_name`, !has_name)
-    time.style.setProperty(`--pvp_time_max`, `${avail_w}px`)
-    let time_style = getComputedStyle(time)
-
-    let time_chrome = (
-      (parseFloat(time_style.paddingLeft) || 0) +
-      (parseFloat(time_style.paddingRight) || 0) +
-      (parseFloat(time_style.borderLeftWidth) || 0) +
-      (parseFloat(time_style.borderRightWidth) || 0)
-    )
-
-    let inner_avail = Math.max(0, avail_w - time_chrome)
-    let time_w = Math.ceil(this.els.time_numbers.getBoundingClientRect().width)
-    let res_w = has_res ? Math.ceil(this.els.resolution.getBoundingClientRect().width) : 0
-    let name_w = has_name ? Math.ceil(this.els.time_info_text.scrollWidth) : 0
-    let size_w = has_size ? Math.ceil(this.els.file_size.getBoundingClientRect().width) : 0
-    let bitrate_w = has_bitrate ? Math.ceil(this.els.bitrate.getBoundingClientRect().width) : 0
-    let top_gap = 8
-    let bottom_gap = 10
-    let show_res = has_res && ((time_w + top_gap + res_w) <= inner_avail)
-    let show_size = false
-    let show_bitrate = false
-    let show_bottom = false
-
-    if (has_name) {
-      // Keep enough width for the filename so size/bitrate never crush it
-      let need_name_meta = Math.min(name_w, 104)
-      let need_name_solo = Math.min(name_w, 90)
-      show_size = has_size && ((need_name_meta + bottom_gap + size_w) <= inner_avail)
-      show_bitrate = show_size && has_bitrate && ((need_name_meta + bottom_gap + size_w + bitrate_w) <= inner_avail)
-      show_bottom = need_name_solo <= inner_avail
-
-      if (!show_bottom) {
-        show_size = false
-        show_bitrate = false
-      }
-    }
-    else if (has_bottom) {
-      show_size = has_size && (size_w <= inner_avail)
-      show_bitrate = show_size && has_bitrate && ((size_w + bitrate_w) <= inner_avail)
-      show_bottom = show_size || show_bitrate
-    }
-
-    let show_meta = show_size || show_bitrate
-    time.classList.toggle(`pvp_hide_bitrate`, !show_bitrate)
-    time.classList.toggle(`pvp_hide_size`, !show_size)
-    time.classList.toggle(`pvp_hide_meta`, !show_meta)
-    time.classList.toggle(`pvp_hide_res`, !show_res)
-    time.classList.toggle(`pvp_compact_time`, !show_bottom)
-
-    if (!show_bottom) {
-      time.style.removeProperty(`--pvp_time_max`)
-    }
-  }
-
-  update_filename = () => {
-    let name = this.get_filename()
-    this.els.time_info_text.textContent = name
-    this.els.time.title = name ? `${name} (click for media info)` : `Media info`
-    this.update_has_info()
-
-    if (this.info_open) {
-      this.render_info_popup()
-    }
-  }
-
-  update_resolution = () => {
-    let badge = PerfectPlayer.format_resolution(this.video.videoWidth, this.video.videoHeight)
-    this.els.resolution.textContent = badge
-    this.update_time_layout()
-
-    if (this.info_open) {
-      this.render_info_popup()
-    }
-  }
-
-  // Read file size from data-pvp-size or fetch it via HEAD / blob without downloading the video
+  // Read file size from data-pvp-size if provided (never triggers extra network requests)
   update_file_size = () => {
+    let size = 0
+
     if (`pvpSize` in this.video.dataset) {
       let raw = Number(this.video.dataset.pvpSize)
 
       if (Number.isFinite(raw) && (raw > 0)) {
-        if (this.size_abort) {
-          this.size_abort.abort()
-          this.size_abort = undefined
-        }
-
-        this.size_src = ``
-        this.file_size = raw
-        this.file_type = ``
-        this.update_meta()
-        return
+        size = raw
       }
     }
 
-    let src = this.get_source_url().trim()
-
-    if (!src || /^data:/i.test(src)) {
-      if (this.size_abort) {
-        this.size_abort.abort()
-        this.size_abort = undefined
-      }
-
-      this.size_src = ``
-      this.file_size = 0
-      this.file_type = ``
-      this.update_meta()
-      return
-    }
-
-    if (src === this.size_src) {
-      return
-    }
-
-    if (this.size_abort) {
-      this.size_abort.abort()
-    }
-
-    this.size_src = src
-    this.file_size = 0
-    this.file_type = ``
-    this.update_meta()
-    let controller = new AbortController()
-    this.size_abort = controller
-    let signal = controller.signal
-
-    let load_size = async () => {
-      try {
-        let bytes = 0
-        let type = ``
-
-        if (/^blob:/i.test(src)) {
-          let res = await fetch(src, {signal})
-          let blob = await res.blob()
-          bytes = blob.size
-          type = blob.type || ``
-        }
-        else {
-          let res = await fetch(src, {method: `HEAD`, signal})
-          let len = res.headers.get(`content-length`)
-          let content_type = res.headers.get(`content-type`)
-          bytes = len ? Number(len) : 0
-          type = content_type ? content_type.split(`;`)[0].trim() : ``
-        }
-
-        if (signal.aborted || (this.size_src !== src)) {
-          return
-        }
-
-        if (type) {
-          this.file_type = type
-        }
-
-        if (Number.isFinite(bytes) && (bytes > 0)) {
-          this.file_size = bytes
-        }
-
-        this.update_meta()
-      }
-      catch (err) {
-        // Ignore network/CORS/abort errors; size & bitrate simply stay hidden
-      }
-    }
-
-    load_size()
-  }
-
-  update_meta = () => {
-    let size = PerfectPlayer.format_size(this.file_size)
-    let bitrate = PerfectPlayer.format_bitrate(this.file_size, this.video.duration)
-    this.els.file_size.textContent = size
-    this.els.bitrate.textContent = bitrate
-    this.update_has_info()
+    this.file_size = size
 
     if (this.info_open) {
       this.render_info_popup()
@@ -2047,6 +1816,23 @@ class PerfectPlayer {
     this.frame_request = requestAnimationFrame(tick)
   }
 
+  // Return a stable duration for display so tiny browser EOF adjustments
+  // (e.g. 16.98s -> 17.01s when audio/video tracks end a few ms apart) don't
+  // make a finished video suddenly jump by a second.
+  get_display_duration = () => {
+    let duration = this.video.duration
+
+    if (!Number.isFinite(duration) || (duration <= 0)) {
+      return duration
+    }
+
+    if ((this.video.readyState >= 1) && ((this.display_duration <= 0) || (Math.abs(duration - this.display_duration) >= 0.5))) {
+      this.display_duration = duration
+    }
+
+    return (this.display_duration > 0) ? this.display_duration : duration
+  }
+
   update_progress = () => {
     // While dragging, the drag position is the source of truth
     if (this.dragging_seek) {
@@ -2054,7 +1840,9 @@ class PerfectPlayer {
     }
 
     let video = this.video
-    let ratio = this.can_seek() ? (video.currentTime / video.duration) : 0
+    let seekable = this.can_seek()
+    let ended = video.ended && (!seekable || (video.currentTime >= (video.duration - 0.05)))
+    let ratio = ended ? 1 : (seekable ? (video.currentTime / video.duration) : 0)
     this.render_progress(ratio)
   }
 
@@ -2067,23 +1855,25 @@ class PerfectPlayer {
     this.els.seek.setAttribute(`aria-valuenow`, Math.round(ratio * 100))
     let live = video.duration === Infinity
     let seekable = this.can_seek()
+    let display_duration = this.get_display_duration()
+    let ended = !this.dragging_seek && video.ended && (!seekable || (video.currentTime >= (video.duration - 0.05)))
     this.root.classList.toggle(`pvp_no_seek`, !seekable)
     this.els.rewind.disabled = !seekable
     this.els.forward.disabled = !seekable
+    let current = video.currentTime
 
-    let current_text = this.dragging_seek
-      ? PerfectPlayer.format_time(ratio * video.duration)
-      : PerfectPlayer.format_time(video.currentTime)
-
-    let duration_text = live ? `LIVE` : PerfectPlayer.format_time(video.duration)
-    this.els.current.textContent = current_text
-    this.els.duration.textContent = duration_text
-    let time_key = `${current_text.length}:${duration_text.length}`
-
-    if (time_key !== this.time_text_key) {
-      this.time_text_key = time_key
-      this.update_time_layout()
+    if (this.dragging_seek) {
+      current = ratio * display_duration
     }
+    else if (ended && seekable) {
+      current = display_duration
+    }
+    else if (seekable) {
+      current = PerfectPlayer.clamp(video.currentTime, 0, display_duration)
+    }
+
+    this.els.current.textContent = PerfectPlayer.format_time(current)
+    this.els.duration.textContent = live ? `LIVE` : PerfectPlayer.format_time(display_duration)
   }
 
   update_buffer = () => {
@@ -2157,7 +1947,7 @@ class PerfectPlayer {
     let percent = `${ratio * 100}%`
     this.els.seek_hover.style.width = percent
     this.els.seek_tip.style.setProperty(`--pvp_tip_x`, percent)
-    this.els.seek_tip.textContent = PerfectPlayer.format_time(ratio * this.video.duration)
+    this.els.seek_tip.textContent = PerfectPlayer.format_time(ratio * this.get_display_duration())
   }
 
   set_loading = (loading) => {
@@ -2268,12 +2058,6 @@ class PerfectPlayer {
   // Remove the player and put the original <video> back in its place
   destroy = () => {
     this.abort.abort()
-
-    if (this.size_abort) {
-      this.size_abort.abort()
-      this.size_abort = undefined
-    }
-
     this.clear_hide()
     this.clear_click_toggle()
     this.close_info()
