@@ -515,6 +515,51 @@ a.button:hover {
     text-decoration: underline;
 }
 
+a.cmd_link:link,
+a.cmd_link:visited {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.08rem 0.45rem;
+    margin: 0.08rem 0.05rem;
+    border: 1px solid var(--frame_color);
+    border-radius: 0.3rem;
+    background-color: var(--contrast_background);
+    color: var(--link_color);
+    font-size: 0.92em;
+    line-height: 1.3;
+    text-decoration: none;
+    vertical-align: baseline;
+    max-width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+a.cmd_link:hover {
+    text-decoration: none;
+    background-color: var(--highlight_color);
+    border-color: var(--link_color);
+}
+
+a.cmd_link.cmd_link_active:link,
+a.cmd_link.cmd_link_active:visited,
+a.cmd_link.cmd_link_active:hover {
+    background-color: var(--accent_color);
+    color: var(--accent_color_text);
+    border-color: var(--accent_color);
+    font-weight: 600;
+}
+
+.cmd_link_icon {
+    flex-shrink: 0;
+    line-height: 1;
+}
+
+.cmd_link_label {
+    overflow-wrap: anywhere;
+}
+
 .mono {
     font-family: monospace !important;
 }
@@ -1059,6 +1104,12 @@ select option {
         display: flex;
         align-items: center;
         justify-content: center;
+    }
+
+    a.cmd_link:link,
+    a.cmd_link:visited {
+        padding: 0.2rem 0.55rem;
+        min-height: 1.9rem;
     }
 
     #confirmbox_container {

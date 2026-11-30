@@ -217,6 +217,20 @@ App.init = () => {
     })
   }
 
+  let description = DOM.el(`#description`)
+
+  if (description) {
+    DOM.ev(description, `click`, (e) => {
+      let cmd_link = e.target.closest(`.cmd_link`)
+
+      if (cmd_link && App.multimedia_embed() && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+        e.preventDefault()
+        e.stopPropagation()
+        App.apply_cmd_spec(cmd_link.dataset.cmd)
+      }
+    })
+  }
+
   App.setup_reactions()
   App.format_description()
   App.setup_video()
@@ -1268,6 +1282,10 @@ App.format_description = () => {
   }
 
   DOM.show(`#description_container`)
+
+  if (App.sync_cmd_links) {
+    App.sync_cmd_links()
+  }
 }
 
 App.expand_description = () => {

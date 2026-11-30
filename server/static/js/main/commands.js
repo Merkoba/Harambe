@@ -27,6 +27,7 @@ App.playback_titles = {
 App.jump_popup_delay = 5000
 App.rotate_popup_delay = 5000
 App.copy_url_popup_delay = 3000
+App.cmd_popup_delay = 4000
 
 // Preset parameters for each reverb level.
 App.REVERB_LEVELS = {
@@ -209,10 +210,6 @@ App.video_rewind = (seconds = 0) => {
       action()
     })
   }
-}
-
-App.format_playback_rate = (rate) => {
-  return rate.toFixed(2).replace(/\.?0+$/, ``)
 }
 
 App.sync_playback_titles = () => {
@@ -690,11 +687,6 @@ App.create_impulse_response = (preset = App.REVERB_LEVELS.mid, ac = App.audio_co
     App.print_error(`Could not create impulse response:`, e)
     return null
   }
-}
-
-// Returns true when the given string is a supported reverb preset key.
-App.is_reverb_level = (level) => {
-  return Object.prototype.hasOwnProperty.call(App.REVERB_LEVELS, level)
 }
 
 // Returns a cached impulse response buffer for the given reverb level.
@@ -1372,74 +1364,6 @@ App.video_reset_effects = () => {
   App.sync_effects_url()
 }
 
-// Parses a reverb query parameter, returning a valid level or empty string.
-App.parse_effect_reverb = (raw) => {
-  if (raw === null) {
-    return ``
-  }
-
-  let reverb_val = raw.trim().toLowerCase()
-
-  if (App.is_reverb_level(reverb_val)) {
-    return reverb_val
-  }
-
-  if ([`1`, `true`, `on`, `medium`].includes(reverb_val)) {
-    return `mid`
-  }
-
-  return ``
-}
-
-// Parses and clamps a speed or pitch query parameter, returning null if invalid or default.
-App.parse_effect_rate = (raw) => {
-  if (raw === null) {
-    return null
-  }
-
-  let trimmed = raw.trim()
-
-  if (!trimmed) {
-    return null
-  }
-
-  let rate = Number(trimmed)
-
-  if (!Number.isFinite(rate)) {
-    return null
-  }
-
-  rate = Math.max(0.1, Math.min(10, rate))
-  rate = Math.round(rate * 100) / 100
-
-  if (Math.abs(rate - 1.0) < 0.001) {
-    return null
-  }
-
-  return rate
-}
-
-// Parses a timestamp query parameter in seconds, returning null if invalid or non-positive.
-App.parse_effect_time = (raw) => {
-  if (raw === null) {
-    return null
-  }
-
-  let trimmed = raw.trim()
-
-  if (!trimmed) {
-    return null
-  }
-
-  let seconds = Number(trimmed)
-
-  if (!Number.isFinite(seconds) || (seconds <= 0)) {
-    return null
-  }
-
-  return Math.round(seconds * 100) / 100
-}
-
 // Seeks the media element to a pending URL timestamp once metadata is ready.
 App.apply_pending_video_time = () => {
   if (App.pending_video_time === null) {
@@ -1517,6 +1441,281 @@ App.sync_effects_url = () => {
 
   if (next_url !== window.location.href) {
     window.history.replaceState({}, document.title, next_url)
+  }
+
+  App.sync_cmd_links()
+}
+
+// Returns the canonical query string for all active live media effects, or empty string.
+App.get_active_cmd_query = () => {
+  let parts = []
+  let video = App.get_video()
+
+  if (video) {
+    let rate = Math.round(video.playbackRate * 100) / 100
+
+    if (Math.abs(rate - 1.0) >= 0.001) {
+      let formatted = App.format_playback_rate(rate)
+
+      if (App.playback_rate_mode === `pitch`) {
+        parts.push(`pitch=${formatted}`)
+      }
+      else if (App.playback_rate_mode === `speed`) {
+        parts.push(`speed=${formatted}`)
+      }
+    }
+  }
+
+  if (App.reverb_level && App.is_reverb_level(App.reverb_level)) {
+    parts.push(`reverb=${App.reverb_level}`)
+  }
+
+  if (App.bass_boost_enabled) {
+    parts.push(`bass=boost`)
+  }
+  else if (App.bass_cut_enabled) {
+    parts.push(`bass=cut`)
+  }
+
+  if (App.treble_boost_enabled) {
+    parts.push(`treble=boost`)
+  }
+  else if (App.treble_cut_enabled) {
+    parts.push(`treble=cut`)
+  }
+
+  return parts.join(`&`)
+}
+
+// Returns the shareable /cmd/... reaction token for currently active live effects, or empty string.
+App.get_active_cmd_token = () => {
+  let query = App.get_active_cmd_query()
+  return query ? `/cmd/${query}` : ``
+}
+
+// Highlights any rendered cmd_link elements matching the active live effects.
+App.sync_cmd_links = () => {
+  if (!App.multimedia_embed()) {
+    return
+  }
+
+  let active_live = App.get_active_cmd_query()
+
+  for (let el of DOM.els(`.cmd_link`)) {
+    let live = el.dataset.cmdLive || ``
+    let is_active = Boolean(active_live) && (live === active_live)
+    el.classList.toggle(`cmd_link_active`, is_active)
+
+    if (el.dataset.cmd === `reset`) {
+      el.title = `Click to reset Cmd filters`
+    }
+    else if (is_active) {
+      el.title = `Active — click again to reset Cmd filters`
+    }
+    else {
+      let label_el = DOM.el(`.cmd_link_label`, el)
+      let label = (label_el && label_el.textContent) || el.textContent
+      el.title = `Click to apply: ${label}`
+    }
+  }
+}
+
+// Builds the corner popup content for an applied cmd_link with an inline Reset button.
+App.create_cmd_feedback_popup = (label, show_reset = true) => {
+  let container = DOM.create(`div`, `corner_msg_actions`)
+  let text = DOM.create(`span`, `corner_msg_label`)
+  text.textContent = label
+  container.append(text)
+
+  if (show_reset) {
+    let buttons = DOM.create(`div`, `corner_msg_buttons`)
+    let reset_btn = DOM.create(`button`, `corner_msg_btn`)
+    reset_btn.type = `button`
+    reset_btn.textContent = `Reset`
+    reset_btn.title = `Reset all Cmd filters`
+
+    DOM.ev(reset_btn, `click`, (e) => {
+      e.stopPropagation()
+      App.video_reset_effects()
+      App.show_cmd_applied_feedback(null, true)
+    })
+
+    buttons.append(reset_btn)
+    container.append(buttons)
+  }
+
+  return container
+}
+
+// Shows non-intrusive corner feedback when a cmd_link is applied or toggled off.
+App.show_cmd_applied_feedback = (parsed, was_reset = false) => {
+  if (was_reset) {
+    App.corner_msg({
+      mode: `cmd_link`,
+      text: `Cmd filters reset`,
+      delay: App.cmd_popup_delay,
+      on_click: () => {
+        App.close_corner_msg()
+      },
+    })
+
+    return
+  }
+
+  if (!parsed) {
+    return
+  }
+
+  App.corner_msg({
+    mode: `cmd_link`,
+    content: App.create_cmd_feedback_popup(parsed.label, Boolean(parsed.live_key)),
+    delay: App.cmd_popup_delay,
+    on_click: () => {
+      App.close_corner_msg()
+    },
+  })
+}
+
+// Applies a cmd_link filter preset in real time without pausing playback or scrolling.
+App.apply_cmd_spec = (raw, opts = {}) => {
+  let video = App.get_video()
+
+  if (!video || !App.multimedia_embed()) {
+    return false
+  }
+
+  let parsed = App.parse_cmd_spec(raw)
+
+  if (!parsed) {
+    return false
+  }
+
+  if (parsed.reset) {
+    App.video_reset_effects()
+
+    if (opts.feedback !== false) {
+      App.show_cmd_applied_feedback(parsed, true)
+    }
+
+    return true
+  }
+
+  // Clicking the already-active live filter link toggles effects back to normal.
+  let current_live = App.get_active_cmd_query()
+  let is_same_live = Boolean(parsed.live_key) && (parsed.live_key === current_live)
+
+  if ((opts.toggle !== false) && is_same_live && (parsed.t === null)) {
+    App.video_reset_effects()
+
+    if (opts.feedback !== false) {
+      App.show_cmd_applied_feedback(parsed, true)
+    }
+
+    return true
+  }
+
+  if (parsed.pitch !== null) {
+    App.set_video_preserve_pitch(false)
+    App.set_video_playback(parsed.pitch, `pitch`, false)
+    App.update_playback_title(`pitch`)
+  }
+  else if (parsed.speed !== null) {
+    App.set_video_preserve_pitch(true)
+    App.set_video_playback(parsed.speed, `speed`, false)
+    App.update_playback_title(`speed`)
+  }
+  else {
+    App.set_video_preserve_pitch(true)
+    App.set_video_playback(1.0, ``, false)
+    App.playback_titles.speed = `Speed`
+    App.playback_titles.pitch = `Pitch`
+    App.sync_playback_titles()
+  }
+
+  App.reverb_level = parsed.reverb
+  App.bass_boost_enabled = parsed.bass === `boost`
+  App.bass_cut_enabled = parsed.bass === `cut`
+  App.treble_boost_enabled = parsed.treble === `boost`
+  App.treble_cut_enabled = parsed.treble === `cut`
+
+  if (App.has_audio_effects()) {
+    App.setup_audio_context(video)
+  }
+
+  App.sync_audio_effects()
+
+  if (parsed.t !== null) {
+    if (video.readyState >= 1) {
+      let target = parsed.t
+
+      if (Number.isFinite(video.duration) && (video.duration > 0)) {
+        target = Math.min(target, Math.max(0, video.duration - 0.1))
+      }
+
+      try {
+        video.currentTime = target
+      }
+      catch (e) {
+        App.print_error(`Could not seek to timestamp:`, e)
+      }
+    }
+    else {
+      App.pending_video_time = parsed.t
+    }
+  }
+
+  App.sync_video_commands_menu()
+  App.sync_video_reverb_menu()
+  App.sync_video_bass_menu()
+  App.sync_video_treble_menu()
+  App.sync_effects_url()
+
+  if (opts.feedback !== false) {
+    App.show_cmd_applied_feedback(parsed, false)
+  }
+
+  return true
+}
+
+// Opens the reaction prompt pre-filled with the active Cmd filter link.
+App.share_effects_reaction = () => {
+  if (!App.can_react) {
+    App.login_feedback()
+    return
+  }
+
+  let token = App.get_active_cmd_token()
+
+  if (!token) {
+    App.popmsg(`No active Cmd filters to share`)
+    return
+  }
+
+  App.react_prompt(null, token)
+}
+
+// Inserts the active Cmd filter link into an open reaction prompt.
+App.insert_cmd_reaction = () => {
+  if (!App.can_react) {
+    App.close_modals()
+    App.login_feedback()
+    return
+  }
+
+  let token = App.get_active_cmd_token()
+
+  if (!token) {
+    App.popmsg(`No active Cmd filters`, () => {
+      if (Promptext.instance && Promptext.instance.msg.is_open()) {
+        Promptext.instance.focus()
+      }
+    })
+
+    return
+  }
+
+  if (Promptext.instance) {
+    Promptext.instance.insert(token)
   }
 }
 
@@ -1658,6 +1857,7 @@ App.apply_url_effects = () => {
   App.sync_video_reverb_menu()
   App.sync_video_bass_menu()
   App.sync_video_treble_menu()
+  App.sync_cmd_links()
 }
 
 // Yields back to the browser event loop so status UI updates can paint.

@@ -532,9 +532,258 @@ App.create_debouncer = (func, delay) => {
   return obj
 }
 
+App.REVERB_LEVEL_NAMES = [`low`, `mid`, `high`]
+
+// Returns true when the given string is a supported reverb preset key.
+App.is_reverb_level = (level) => {
+  return App.REVERB_LEVEL_NAMES.includes(level)
+}
+
+// Formats a numeric playback rate with up to two decimals and no trailing zeroes.
+App.format_playback_rate = (rate) => {
+  return rate.toFixed(2).replace(/\.?0+$/, ``)
+}
+
+// Parses a reverb effect parameter, returning a valid level or empty string.
+App.parse_effect_reverb = (raw) => {
+  if ((raw === null) || (raw === undefined)) {
+    return ``
+  }
+
+  let reverb_val = String(raw).trim().toLowerCase()
+
+  if (App.is_reverb_level(reverb_val)) {
+    return reverb_val
+  }
+
+  if ([`1`, `true`, `on`, `medium`].includes(reverb_val)) {
+    return `mid`
+  }
+
+  return ``
+}
+
+// Parses and clamps a speed or pitch parameter, returning null if invalid or default.
+App.parse_effect_rate = (raw) => {
+  if ((raw === null) || (raw === undefined)) {
+    return null
+  }
+
+  let trimmed = String(raw).trim()
+
+  if (!trimmed) {
+    return null
+  }
+
+  let rate = Number(trimmed)
+
+  if (!Number.isFinite(rate)) {
+    return null
+  }
+
+  rate = Math.max(0.1, Math.min(10, rate))
+  rate = Math.round(rate * 100) / 100
+
+  if (Math.abs(rate - 1.0) < 0.001) {
+    return null
+  }
+
+  return rate
+}
+
+// Parses a timestamp parameter in seconds, returning null if invalid or non-positive.
+App.parse_effect_time = (raw) => {
+  if ((raw === null) || (raw === undefined)) {
+    return null
+  }
+
+  let trimmed = String(raw).trim()
+
+  if (!trimmed) {
+    return null
+  }
+
+  let seconds = Number(trimmed)
+
+  if (!Number.isFinite(seconds) || (seconds <= 0)) {
+    return null
+  }
+
+  return Math.round(seconds * 100) / 100
+}
+
+// Parses a bass or treble EQ parameter, returning boost, cut, or empty string.
+App.parse_effect_eq = (raw) => {
+  if ((raw === null) || (raw === undefined)) {
+    return ``
+  }
+
+  let eq_val = String(raw).trim().toLowerCase()
+
+  if ((eq_val === `boost`) || (eq_val === `cut`)) {
+    return eq_val
+  }
+
+  return ``
+}
+
+// Formats a timestamp in seconds as M:SS or H:MM:SS for cmd link labels.
+App.format_cmd_time = (seconds) => {
+  let total = Math.max(0, Math.floor(seconds))
+  let hrs = Math.floor(total / 3600)
+  let mins = Math.floor((total % 3600) / 60)
+  let secs = total % 60
+  let secs_str = String(secs).padStart(2, `0`)
+
+  if (hrs > 0) {
+    let mins_str = String(mins).padStart(2, `0`)
+    return `${hrs}:${mins_str}:${secs_str}`
+  }
+
+  return `${mins}:${secs_str}`
+}
+
+// Parses a cmd filter specification string into canonical effect values and display metadata.
+App.parse_cmd_spec = (raw) => {
+  if ((raw === null) || (raw === undefined)) {
+    return null
+  }
+
+  let cleaned = String(raw).trim().replace(/^\?+/, ``)
+
+  if (!cleaned) {
+    return null
+  }
+
+  let lower = cleaned.toLowerCase()
+
+  if ((lower === `reset`) || (lower === `normal`)) {
+    return {
+      reset: true,
+      speed: null,
+      pitch: null,
+      reverb: ``,
+      bass: ``,
+      treble: ``,
+      t: null,
+      canonical: `reset`,
+      live_key: ``,
+      label: `Reset`,
+    }
+  }
+
+  let raw_params = {}
+  let pairs = cleaned.split(/[&,]/)
+
+  for (let pair of pairs) {
+    if (!pair) {
+      continue
+    }
+
+    let eq_idx = pair.indexOf(`=`)
+
+    if (eq_idx <= 0) {
+      continue
+    }
+
+    let key = pair.slice(0, eq_idx).trim().toLowerCase()
+    let val = pair.slice(eq_idx + 1).trim()
+
+    if (key && val) {
+      raw_params[key] = val
+    }
+  }
+
+  let pitch = App.parse_effect_rate(raw_params.pitch)
+  let speed = pitch !== null ? null : App.parse_effect_rate(raw_params.speed)
+  let reverb = App.parse_effect_reverb(raw_params.reverb)
+  let bass = App.parse_effect_eq(raw_params.bass)
+  let treble = App.parse_effect_eq(raw_params.treble)
+  let t = App.parse_effect_time(raw_params.t)
+  let live_parts = []
+  let label_parts = []
+
+  if (pitch !== null) {
+    let formatted = App.format_playback_rate(pitch)
+    live_parts.push(`pitch=${formatted}`)
+    label_parts.push(`Pitch ${formatted}x`)
+  }
+  else if (speed !== null) {
+    let formatted = App.format_playback_rate(speed)
+    live_parts.push(`speed=${formatted}`)
+    label_parts.push(`Speed ${formatted}x`)
+  }
+
+  if (reverb) {
+    live_parts.push(`reverb=${reverb}`)
+    label_parts.push(`Reverb ${App.capitalize(reverb)}`)
+  }
+
+  if (bass) {
+    live_parts.push(`bass=${bass}`)
+    label_parts.push(`Bass ${App.capitalize(bass)}`)
+  }
+
+  if (treble) {
+    live_parts.push(`treble=${treble}`)
+    label_parts.push(`Treble ${App.capitalize(treble)}`)
+  }
+
+  let all_parts = live_parts.slice(0)
+
+  if (t !== null) {
+    all_parts.push(`t=${t}`)
+    label_parts.push(`@ ${App.format_cmd_time(t)}`)
+  }
+
+  if (all_parts.length === 0) {
+    return null
+  }
+
+  return {
+    reset: false,
+    speed,
+    pitch,
+    reverb,
+    bass,
+    treble,
+    t,
+    canonical: all_parts.join(`&`),
+    live_key: live_parts.join(`&`),
+    label: label_parts.join(` · `),
+  }
+}
+
 App.replace_urls = (text) => {
   let here = window.location.origin
-  let re = new RegExp(`${here}/post/([0-9A-Za-z]+)/?(?:\\?.*)?$`, `gm`)
+  let escaped_here = App.escape_regex(here)
+
+  // Convert pasted effect URLs for the current media post into inline /cmd/ links.
+  if (App.post && App.post.name && App.multimedia_embed()) {
+    let escaped_name = App.escape_regex(App.post.name)
+    let cmd_url_re = new RegExp(`${escaped_here}/post/${escaped_name}/?\\?([^\\s]+)`, `g`)
+
+    text = text.replace(cmd_url_re, (match, raw_query) => {
+      let trailing = ``
+      let query = raw_query
+      let punct_match = query.match(/([).,!?;:]+)$/)
+
+      if (punct_match) {
+        trailing = punct_match[1]
+        query = query.slice(0, -trailing.length)
+      }
+
+      let parsed = App.parse_cmd_spec(query)
+
+      if (parsed) {
+        return `/cmd/${parsed.canonical}${trailing}`
+      }
+
+      return match
+    })
+  }
+
+  let re = new RegExp(`${escaped_here}/post/([0-9A-Za-z]+)/?(?:\\?.*)?$`, `gm`)
   text = text.replace(re, `/post/$1`)
   re = /https?:\/\/([a-z]{2,3})\.wikipedia\.org\/wiki\/([0-9A-Za-z_()#-]+)\/?$/gm
   text = text.replace(re, `/wiki/$2`)
@@ -566,7 +815,7 @@ App.safe_url = (url) => {
   return ``
 }
 
-App.text_html = (text, markdown = true) => {
+App.text_html = (text, markdown = true, opts = {}) => {
   // Remove < and > to prevent XSS
   text = App.safe_html(text)
 
@@ -605,6 +854,35 @@ App.text_html = (text, markdown = true) => {
   // :image_names:
   re = /(^|[^\w:]):(\w+):(?!\w)/gi
   text = text.replace(re, `$1<img src="/static/icons/$2.gif" class="reaction_icon" title="$2">`)
+
+  // Cmd filter links (rendered last so earlier link/icon regexes never touch generated HTML)
+  if (!App.is_post() || App.multimedia_embed()) {
+    re = /(^|[\s(>])\/cmd\/\??([a-z]+=[0-9a-z.]+(?:[&,][a-z]+=[0-9a-z.]+)*|reset|normal)(?=$|[\s)<.,!?;:])/gi
+
+    text = text.replace(re, (match, prefix, raw_spec) => {
+      let parsed = App.parse_cmd_spec(raw_spec)
+
+      if (!parsed) {
+        return match
+      }
+
+      let post_name = (opts && opts.post_name) || (App.post && App.post.name) || ``
+      let href
+
+      if (parsed.reset) {
+        href = post_name ? `/post/${post_name}` : `#`
+      }
+      else {
+        href = post_name ? `/post/${post_name}?${parsed.canonical}` : `?${parsed.canonical}`
+      }
+
+      let title = parsed.reset
+        ? `Click to reset Cmd filters`
+        : `Click to apply: ${parsed.label}`
+
+      return `${prefix}<a href="${href}" class="cmd_link" data-cmd="${parsed.canonical}" data-cmd-live="${parsed.live_key}" title="${title}"><span class="cmd_link_icon">🎛️</span><span class="cmd_link_label">${parsed.label}</span></a>`
+    })
+  }
 
   return text
 }

@@ -685,6 +685,9 @@
                 <div class="dialog_col">
                     <div id="video_more_opts_copy_url" class="aero_button" title="Copy the post URL with active effects">Copy URL</div>
                     <div id="video_more_opts_time" class="aero_button" title="Copy the post URL with active effects and the current timestamp">Current Time</div>
+                    {% if reactions_enabled %}
+                    <div id="video_more_opts_react" class="aero_button" title="Share active effects as a reaction">React</div>
+                    {% endif %}
                     <div id="video_more_opts_download" class="aero_button" title="Render and download the audio track with active effects">Download</div>
                     <div id="video_more_opts_reset_all" class="aero_button" title="Reset all effects to their defaults">Reset All</div>
                 </div>

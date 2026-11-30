@@ -6,6 +6,15 @@ App.setup_reactions = () => {
 
   if (reacts) {
     DOM.ev(reacts, `click`, (e) => {
+      let cmd_link = e.target.closest(`.cmd_link`)
+
+      if (cmd_link && App.multimedia_embed() && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+        e.preventDefault()
+        e.stopPropagation()
+        App.apply_cmd_spec(cmd_link.dataset.cmd)
+        return
+      }
+
       let el = e.target.closest(`.reaction_item`)
       App.active_item = el
 
@@ -307,7 +316,7 @@ App.get_reaction = (id) => {
   return item
 }
 
-App.react_prompt = (id) => {
+App.react_prompt = (id, initial_value = ``) => {
   let value
 
   if (id) {
@@ -315,7 +324,25 @@ App.react_prompt = (id) => {
     value = r.dataset.value
   }
   else {
-    value = ``
+    value = initial_value || ``
+  }
+
+  let buttons = [
+    {
+      text: `Icon`,
+      callback: () => {
+        App.react_icon()
+      },
+    },
+  ]
+
+  if (App.multimedia_embed()) {
+    buttons.push({
+      text: `Cmd`,
+      callback: () => {
+        App.insert_cmd_reaction()
+      },
+    })
   }
 
   let prompt_args = {
@@ -362,14 +389,7 @@ App.react_prompt = (id) => {
         App.send_reaction(text)
       }
     },
-    buttons: [
-      {
-        text: `Icon`,
-        callback: () => {
-          App.react_icon()
-        },
-      },
-    ],
+    buttons,
     on_input: () => {
       if (!App.can_react) {
         App.login_feedback()
@@ -461,6 +481,10 @@ App.modify_reaction = (reaction) => {
 
   let new_item = App.make_reaction(reaction)
   item.replaceWith(new_item)
+
+  if (App.sync_cmd_links) {
+    App.sync_cmd_links()
+  }
 }
 
 App.fill_reactions = () => {
@@ -478,6 +502,10 @@ App.fill_reactions = () => {
   }
 
   App.check_reactions()
+
+  if (App.sync_cmd_links) {
+    App.sync_cmd_links()
+  }
 }
 
 App.delete_reaction = (id) => {

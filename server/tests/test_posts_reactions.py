@@ -327,7 +327,7 @@ def test_post_commands_more_template_and_effect_params(
     make_user: Callable[..., user_procs.User],
     login_as: Callable[[FlaskClient, user_procs.User], None],
 ) -> None:
-    """Render the More command menu with Copy URL, Current Time, Download, and Reset All."""
+    """Render the More command menu with Copy URL, Current Time, React, Download, and Reset All."""
     alice = make_user("alice", "pass12345")
     login_as(client, alice)
     db_post = upload_sample_post(client, title="Effects Post")
@@ -349,6 +349,8 @@ def test_post_commands_more_template_and_effect_params(
     assert ">Copy URL<" in html
     assert 'id="video_more_opts_time"' in html
     assert "Current Time" in html
+    assert 'id="video_more_opts_react"' in html
+    assert ">React<" in html
     assert 'id="video_more_opts_download"' in html
     assert ">Download<" in html
     assert 'id="video_more_opts_reset_all"' in html
@@ -358,3 +360,43 @@ def test_post_commands_more_template_and_effect_params(
     assert "video_commands_opts_auto" not in html
     assert "Leave it to luck" not in html
     assert "auto_video_feedback" not in html
+
+    # When reactions are disabled, the More menu omits the React share button.
+    config.reactions_enabled = False
+    disabled_resp = client.get(f"/post/{db_post.name}")
+    assert disabled_resp.status_code == 200
+    assert 'id="video_more_opts_react"' not in disabled_resp.get_data(as_text=True)
+
+
+def test_cmd_link_reactions_allowed_by_validation(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Allow /cmd/... audio filter links inside reactions when creating and editing."""
+    alice = make_user("alice", "pass12345")
+    login_as(client, alice)
+    db_post = upload_sample_post(client, title="Audio Effects Target")
+
+    add_resp = client.post(
+        "/react",
+        json={
+            "post_id": db_post.id,
+            "text": "dreamy mix /cmd/pitch=0.85&reverb=high&bass=boost",
+        },
+    )
+
+    assert add_resp.status_code == 200
+    reaction = add_resp.get_json()["reaction"]
+    assert "/cmd/pitch=0.85&reverb=high&bass=boost" in reaction["value"]
+
+    edit_resp = client.post(
+        "/edit_reaction",
+        json={
+            "id": reaction["id"],
+            "text": "nightcore /cmd/speed=1.25&treble=cut or /cmd/reset",
+        },
+    )
+
+    assert edit_resp.status_code == 200
+    assert "/cmd/speed=1.25&treble=cut" in edit_resp.get_json()["reaction"]["value"]

@@ -1590,6 +1590,14 @@ App.setup_video_more_opts = (show = false, parent = ``) => {
       })
 
       App.bind_button({
+        what: `${name}_opts_react`,
+        func: () => {
+          App.share_effects_reaction()
+        },
+        icon: App.icon(`reactions`),
+      })
+
+      App.bind_button({
         what: `${name}_opts_download`,
         func: () => {
           App.download_effects_audio()

@@ -140,7 +140,10 @@ App.init = () => {
 
   for (let el of DOM.els(`.reaction_value`)) {
     let v = el.innerText
-    el.innerHTML = App.text_html(v, false)
+    let item = el.closest(`.item`)
+    let raw_post = (item && item.dataset.post) || ``
+    let post_name = raw_post !== `?` ? raw_post : ``
+    el.innerHTML = App.text_html(v, false, {post_name})
   }
 
   App.setup_sample()
