@@ -274,16 +274,29 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+
+/*
+  Fade the seekbar and panel directly instead of .pvp_controls so no ancestor
+  drops below opacity: 1 (which creates a backdrop root and snaps .pvp_panel's
+  backdrop-filter off/on mid-fade).
+*/
+.pvp_seek_zone,
+.pvp_panel {
   opacity: 1;
-  transition: opacity 0.25s ease;
+  visibility: visible;
+  transition: opacity 0.15s ease-out, visibility 0s linear 0s;
 }
 
-.pvp_idle .pvp_controls {
+.pvp_idle .pvp_seek_zone,
+.pvp_idle .pvp_panel {
   opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease-in-out, visibility 0s linear 0.3s;
 }
 
-.pvp_no_transition .pvp_controls,
-.pvp_no_transition .pvp_dock {
+.pvp_no_transition .pvp_seek_zone,
+.pvp_no_transition .pvp_panel {
   transition: none;
 }
 
@@ -301,11 +314,6 @@
   display: flex;
   flex-direction: column;
   pointer-events: none;
-  transition: transform 0.25s ease;
-}
-
-.pvp_idle .pvp_dock {
-  transform: translateY(8px);
 }
 
 /* ----------------------------------------------------------------------
@@ -1244,8 +1252,10 @@
     animation: none;
   }
 
-  .pvp_controls,
-  .pvp_dock,
+  .pvp_seek_zone,
+  .pvp_panel,
+  .pvp_idle .pvp_seek_zone,
+  .pvp_idle .pvp_panel,
   .pvp_info_popup {
     transition: none;
   }
