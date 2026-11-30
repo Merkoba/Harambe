@@ -1550,6 +1550,7 @@ App.clear_explore_overview = () => {
   App.overview_req_id = (App.overview_req_id || 0) + 1
   App.overview_loaded_key = ``
   App.overview_user_id = undefined
+  App.set_explore_highlight()
   let container = DOM.el(`#explore_overview`)
 
   if (container) {
@@ -1621,6 +1622,15 @@ App.save_explore_roll_type = (media_type) => {
   App.save_storage()
 }
 
+// Underline the Explore type button matching the active overview roll type.
+App.set_explore_highlight = (media_type = ``) => {
+  App.button_highlight(`explore_opts_any`, media_type === `any`)
+
+  for (let m_type of App.media_types) {
+    App.button_highlight(`explore_opts_${m_type}`, media_type === m_type)
+  }
+}
+
 App.load_explore_overview = async (media_type, user_id = App.explore_user_id, force = false, scroll = false) => {
   if (!App.show_overview) {
     return
@@ -1642,6 +1652,7 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id, fo
     return
   }
 
+  App.set_explore_highlight(media_type)
   let target_user_id = user_id || 0
   let cache_key = `${media_type}:${target_user_id}`
 

@@ -725,10 +725,13 @@ App.setup_next_buttons = () => {
 }
 
 App.setup_random_opts = (show = false, parent = ``, name = `explore`, title = ``, title_tooltip = ``) => {
+  // When overview is enabled, Explore underlines the active roll type instead of the current post type.
+  let use_post_highlight = (name !== `explore`) || !App.show_overview
+
   function make(type) {
     let cls = ``
 
-    if (App.post && (type === App.post.media_type)) {
+    if (use_post_highlight && App.post && (type === App.post.media_type)) {
       cls = `button_highlight`
     }
 
