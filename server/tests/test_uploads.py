@@ -630,6 +630,7 @@ def test_unsanitized_extensions_are_cleaned_and_deletable(
     login_as: Callable[[FlaskClient, user_procs.User], None],
 ) -> None:
     """Single-file and pastebin extensions must be sanitized so files stay valid and deletable."""
+    assert utils.clean_extension(".txt\\bad\nline") == "txtbadline"
     assert utils.fix_filename("notes") == "notes.txt"
     assert utils.fix_filename("bad.txt\\evil") == "bad.txtevil"
     assert utils.fix_filename(".hidden") == "paste.hidden"
@@ -640,22 +641,23 @@ def test_unsanitized_extensions_are_cleaned_and_deletable(
     resp = client.post(
         "/",
         data={
-            "file": (BytesIO(b"payload"), "weird.txt\\bad\nline"),
+            "file": (BytesIO(b"payload"), "weird.txt\\bad"),
             "title": "Weird Ext",
         },
         content_type="multipart/form-data",
     )
 
     assert resp.status_code == 302
+    assert resp.headers["Location"].startswith("/post/")
     name = extract_post_name(resp.headers["Location"])
     db_post = database.get_posts(name=name)[0]
     full_name = post_procs.get_full_name(db_post)
-    assert "\\" not in db_post.ext
-    assert "\n" not in db_post.ext
+    assert db_post.ext == "txtbad"
     assert utils.valid_file_name(full_name)
     saved_path = utils.files_dir() / full_name
     assert saved_path.is_file()
-    post_procs.delete_post(db_post.id, user=user)
+    del_resp = client.post("/delete_post", json={"post_id": db_post.id})
+    assert del_resp.status_code == 200
     assert not saved_path.exists()
 
 
