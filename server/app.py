@@ -2073,6 +2073,34 @@ def delete_normal_users() -> Any:
     return user_procs.delete_normal_users(user)
 
 
+@app.route("/delete_user_posts", methods=["POST"])
+@payload_check()
+@admin_required
+def delete_user_posts() -> Any:
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
+    user_id = data.get("user_id", None)
+
+    if not user_id:
+        return error_json
+
+    return post_procs.delete_user_posts(user_id)
+
+
+@app.route("/delete_user_reactions", methods=["POST"])
+@payload_check()
+@admin_required
+def delete_user_reactions() -> Any:
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
+    user_id = data.get("user_id", None)
+
+    if not user_id:
+        return error_json
+
+    return react_procs.delete_user_reactions(user_id)
+
+
 @app.route("/mod_user", methods=["POST"])
 @payload_check(max_post=16384)
 @login_required

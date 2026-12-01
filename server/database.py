@@ -886,6 +886,35 @@ def delete_posts(post_ids: list[int]) -> None:
         conn.close()
 
 
+def delete_user_posts_and_get_files(user_id: int) -> list[tuple[str, str]]:
+    """Atomically collect post files for one user and delete all of their posts in one transaction."""
+
+    if not user_id:
+        return []
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute("BEGIN IMMEDIATE")
+        c.execute("select name, ext from posts where user = ?", (user_id,))
+
+        files = [
+            (str(row["name"] or ""), str(row["ext"] or ""))
+            for row in c.fetchall()
+            if row and row["name"]
+        ]
+
+        c.execute("delete from posts where user = ?", (user_id,))
+        conn.commit()
+        return files
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 def increase_post_views(post_id: int, oconn: Connection | None = None) -> None:
     connection = get_conn(oconn)
     conn, c = connection.tuple()
@@ -2028,6 +2057,24 @@ def delete_reactions(reaction_ids: list[int]) -> None:
             c.execute(f"delete from reactions where id in ({placeholders})", chunk)
 
         conn.commit()
+    finally:
+        conn.close()
+
+
+def delete_user_reactions(user_id: int) -> int:
+    """Delete all reactions made by a user and return the number of rows removed."""
+
+    if not user_id:
+        return 0
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute("delete from reactions where user = ?", (user_id,))
+        deleted = max(0, c.rowcount)
+        conn.commit()
+        return deleted
     finally:
         conn.close()
 

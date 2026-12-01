@@ -395,11 +395,17 @@ def test_admin_deletion_guardrails_allow_delete_payload_size_and_templates(
     assert not (utils.samples_dir() / f"{post.name}.txt").exists()
     assert not extra_sample.exists()
 
-    # 4. /edit_user hides self-delete and omits the dead /delete_user/ href.
+    # 4. /edit_user shows Delete menu (hiding Delete User on self) and omits the dead /delete_user/ href.
     self_edit_html = client.get(f"/edit_user/{admin.id}").get_data(as_text=True)
     other_edit_html = client.get(f"/edit_user/{member.id}").get_data(as_text=True)
-    assert 'id="delete"' not in self_edit_html
+    assert 'id="delete"' in self_edit_html
+    assert 'id="user_delete_opts_posts"' in self_edit_html
+    assert 'id="user_delete_opts_reactions"' in self_edit_html
+    assert 'id="user_delete_opts_user"' not in self_edit_html
     assert 'id="delete"' in other_edit_html
+    assert 'id="user_delete_opts_posts"' in other_edit_html
+    assert 'id="user_delete_opts_reactions"' in other_edit_html
+    assert 'id="user_delete_opts_user"' in other_edit_html
     assert "/delete_user/" not in other_edit_html
 
     # 5. /list/reactions omits admin selection checkboxes while /admin/reactions renders them.
@@ -410,3 +416,64 @@ def test_admin_deletion_guardrails_allow_delete_payload_size_and_templates(
     admin_reacts_html = client.get("/admin/reactions").get_data(as_text=True)
     assert 'class="select_checkbox"' not in list_reacts_html
     assert 'class="select_checkbox"' in admin_reacts_html
+
+
+def test_delete_user_posts_and_reactions_endpoints(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Admins can delete a user's posts or reactions independently without deleting the user."""
+    admin = make_user("menuadmin", "pass12345", admin=True)
+    alice = make_user("menualice", "pass12345")
+    bob = make_user("menubob", "pass12345")
+    alice_p1 = seed_user_post(client, login_as, alice, content=b"a1", title="Alice 1")
+    alice_p2 = seed_user_post(client, login_as, alice, content=b"a2", title="Alice 2")
+    bob_p1 = seed_user_post(client, login_as, bob, content=b"b1", title="Bob 1")
+    database.add_reaction(bob_p1.id, alice.id, "alice on bob")
+    database.add_reaction(alice_p1.id, alice.id, "alice on self")
+    database.add_reaction(bob_p1.id, bob.id, "bob on bob")
+
+    # Non-admin is redirected to /login.
+    login_as(client, alice)
+    r_posts = client.post("/delete_user_posts", json={"user_id": alice.id})
+    r_reacts = client.post("/delete_user_reactions", json={"user_id": alice.id})
+    assert r_posts.status_code == 302
+    assert r_reacts.status_code == 302
+
+    login_as(client, admin)
+
+    # Non-dict JSON and unknown users return clean 400 errors.
+    for path in ("/delete_user_posts", "/delete_user_reactions"):
+        assert client.post(path, json=[1]).status_code == 400
+        assert client.post(path, json={"user_id": 999999}).status_code == 400
+
+    # Delete Alice's reactions: removes only Alice's reactions, keeps Bob's reaction and all posts.
+    del_reacts = client.post("/delete_user_reactions", json={"user_id": alice.id})
+    assert del_reacts.status_code == 200
+    assert del_reacts.get_json()["deleted"] == 2
+    assert database.get_reactions(user_id=alice.id) == []
+    assert len(database.get_reactions(user_id=bob.id)) == 1
+    assert len(database.get_posts(user_id=alice.id)) == 2
+
+    # allow_delete=False blocks /delete_user_posts and hides Delete Posts in /edit_user.
+    config.allow_delete = False
+    alice_edit_html = client.get(f"/edit_user/{alice.id}").get_data(as_text=True)
+    blocked_posts = client.post("/delete_user_posts", json={"user_id": alice.id})
+    assert 'id="user_delete_opts_posts"' not in alice_edit_html
+    assert blocked_posts.status_code == 400
+    assert len(database.get_posts(user_id=alice.id)) == 2
+    config.allow_delete = True
+
+    # Delete Alice's posts: removes Alice's posts/files/samples while preserving Alice's account and Bob's post.
+    del_posts = client.post("/delete_user_posts", json={"user_id": alice.id})
+    assert del_posts.status_code == 200
+    assert del_posts.get_json()["deleted"] == 2
+    assert database.get_posts(user_id=alice.id) == []
+    assert not (utils.files_dir() / f"{alice_p1.name}.txt").exists()
+    assert not (utils.files_dir() / f"{alice_p2.name}.txt").exists()
+    assert not (utils.samples_dir() / f"{alice_p1.name}.txt").exists()
+    assert not (utils.samples_dir() / f"{alice_p2.name}.txt").exists()
+    assert user_procs.get_user(alice.id) is not None
+    assert database.get_posts(post_id=bob_p1.id)
+    assert (utils.files_dir() / f"{bob_p1.name}.txt").is_file()

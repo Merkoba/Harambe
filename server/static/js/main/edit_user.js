@@ -9,14 +9,7 @@ App.init = () => {
 
   if (del) {
     DOM.ev(del, `click`, () => {
-      let confirm_args = {
-        message: `Delete ${App.user.username}`,
-        callback_yes: () => {
-          App.delete_user()
-        },
-      }
-
-      App.confirmbox(confirm_args)
+      App.setup_user_delete_opts(true)
     })
   }
 
@@ -44,6 +37,111 @@ App.init = () => {
   }
 }
 
+// Open the Delete submenu for the edited user (posts, reactions, or full user deletion).
+App.setup_user_delete_opts = (show = false) => {
+  let name = `user_delete`
+  let safe_username = App.safe_html(App.user.username)
+
+  App.make_opts({
+    name,
+    show,
+    title: `Delete`,
+    setup: () => {
+      App.bind_button({
+        what: `${name}_opts_posts`,
+        func: () => {
+          App.confirmbox({
+            message: `Delete all posts by ${safe_username}`,
+            callback_yes: () => {
+              App.delete_user_posts()
+            },
+          })
+        },
+        icon: App.icon(`posts`),
+        title: `Delete all posts made by this user`,
+      })
+
+      App.bind_button({
+        what: `${name}_opts_reactions`,
+        func: () => {
+          App.confirmbox({
+            message: `Delete all reactions by ${safe_username}`,
+            callback_yes: () => {
+              App.delete_user_reactions()
+            },
+          })
+        },
+        icon: App.icon(`reactions`),
+        title: `Delete all reactions made by this user`,
+      })
+
+      App.bind_button({
+        what: `${name}_opts_user`,
+        func: () => {
+          App.confirmbox({
+            message: `Delete user ${safe_username}`,
+            callback_yes: () => {
+              App.delete_user()
+            },
+          })
+        },
+        icon: App.icon(`delete`),
+        title: `Delete this user and all their posts and reactions`,
+      })
+    },
+  })
+}
+
+App.delete_user_posts = async () => {
+  let response = await fetch(`/delete_user_posts`, {
+    method: `POST`,
+    headers: {
+      "Content-Type": `application/json`,
+    },
+    body: JSON.stringify({user_id: App.user.id}),
+  })
+
+  if (response.redirected) {
+    App.location(response.url)
+    return
+  }
+
+  if (response.ok) {
+    let json = await App.json(response)
+    let count = parseInt(json.deleted, 10) || 0
+    let msg = count > 0 ? `Deleted ${count} ${App.singplural(`post`, count)}` : `No posts to delete`
+    App.popmsg(msg)
+  }
+  else {
+    App.feedback(response)
+  }
+}
+
+App.delete_user_reactions = async () => {
+  let response = await fetch(`/delete_user_reactions`, {
+    method: `POST`,
+    headers: {
+      "Content-Type": `application/json`,
+    },
+    body: JSON.stringify({user_id: App.user.id}),
+  })
+
+  if (response.redirected) {
+    App.location(response.url)
+    return
+  }
+
+  if (response.ok) {
+    let json = await App.json(response)
+    let count = parseInt(json.deleted, 10) || 0
+    let msg = count > 0 ? `Deleted ${count} ${App.singplural(`reaction`, count)}` : `No reactions to delete`
+    App.popmsg(msg)
+  }
+  else {
+    App.feedback(response)
+  }
+}
+
 App.delete_user = async () => {
   let ids = [App.user.id]
 
@@ -61,7 +159,7 @@ App.delete_user = async () => {
   }
 
   if (response.ok) {
-    App.popmsg(`Deleted`, () => {
+    App.popmsg(`User deleted`, () => {
       App.location(`/admin/users`)
     })
   }

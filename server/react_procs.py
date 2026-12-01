@@ -467,6 +467,26 @@ def do_delete_reaction(reaction_id: int) -> None:
     database.delete_reaction(reaction_id)
 
 
+def delete_user_reactions(user_id: Any) -> tuple[Any, int]:
+    """Delete all reactions made by a specific user."""
+    clean_ids = parse_reaction_ids([user_id])
+
+    if not clean_ids:
+        return utils.bad("User id was not provided")
+
+    uid = clean_ids[0]
+
+    if not database.get_users(user_id=uid):
+        return utils.bad("User not found")
+
+    deleted = database.delete_user_reactions(uid)
+
+    if deleted > 0:
+        utils.bump_cache_epoch()
+
+    return utils.ok("User reactions deleted", {"deleted": deleted})
+
+
 def delete_all_reactions() -> tuple[str, int]:
     database.delete_all_reactions()
     utils.bump_cache_epoch()

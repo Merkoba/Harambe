@@ -978,6 +978,36 @@ def try_delete_file(file_name: str, kind: str = "file") -> None:
         file.unlink(missing_ok=True)
 
 
+def delete_user_posts(user_id: Any) -> tuple[Any, int]:
+    """Delete all posts (and their files/samples) uploaded by a specific user."""
+
+    if not config.allow_delete:
+        return utils.bad("Post deletion is disabled")
+
+    clean_ids = parse_post_ids([user_id])
+
+    if not clean_ids:
+        return utils.bad("User id was not provided")
+
+    uid = clean_ids[0]
+
+    if not database.get_users(user_id=uid):
+        return utils.bad("User not found")
+
+    files = database.delete_user_posts_and_get_files(uid)
+
+    if files:
+        for name, ext in files:
+            full_name = f"{name}.{ext}" if ext else name
+            try_delete_file(full_name)
+            delete_sample(name, invalidate_cache=False)
+
+        utils.bump_cache_epoch()
+        invalidate_storage_cache()
+
+    return utils.ok("User posts deleted", {"deleted": len(files)})
+
+
 def delete_all_posts() -> tuple[str, int]:
     if not config.allow_delete:
         return utils.bad("Post deletion is disabled")

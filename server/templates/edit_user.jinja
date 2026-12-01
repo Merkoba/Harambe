@@ -7,6 +7,20 @@
 {% endblock %}
 
 {% block body %}
+{% if user and user.username %}
+<template id="template_user_delete_opts">
+    <div class="dialog_container">
+        {% if allow_delete %}
+        <div id="user_delete_opts_posts" class="aero_button">Delete Posts</div>
+        {% endif %}
+        <div id="user_delete_opts_reactions" class="aero_button">Delete Reactions</div>
+        {% if user.id != user_id %}
+        <div id="user_delete_opts_user" class="aero_button">Delete User</div>
+        {% endif %}
+    </div>
+</template>
+{% endif %}
+
 <div>
     <div id="title">{{title}}</div>
 
@@ -126,7 +140,7 @@
         <a href="/admin/users">Users</a>
         <a href="/edit_user">Add</a>
 
-        {% if user and user.username and (user.id != user_id) %}
+        {% if user and user.username %}
         <div id="delete" class="link">Delete</div>
         {% endif %}
     </div>
