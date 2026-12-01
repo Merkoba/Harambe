@@ -220,13 +220,15 @@ class Config:
         # Maximum page size allowed for the list pages
         self.list_max_page_size: int = 250
 
-        # Maximum posts allowed to be shown in the list page
+        # Maximum posts allowed to be shown in the public list page
+        # Only affects public listings (does not limit admins or a user's own history via You -> Browse)
         # If 0 it will allow showing all posts
-        self.list_max_posts: int = 250
+        self.list_max_posts: int = 0
 
-        # Maximum reactions allowed to be shown in the list page
+        # Maximum reactions allowed to be shown in the public list page
+        # Only affects public listings (does not limit admins or a user's own history via You -> Browse)
         # If 0 it will allow showing all reactions
-        self.list_max_reactions: int = 250
+        self.list_max_reactions: int = 0
 
         # Allow admins to delete posts using the admin page or endpoints
         self.allow_delete: bool = True

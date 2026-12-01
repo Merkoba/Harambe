@@ -294,3 +294,56 @@ def test_get_overview_returns_only_listed_items_and_respects_toggle(
     disabled = client.get("/get_overview?media_type=video")
     assert disabled.status_code == 200
     assert disabled.is_json is False
+
+
+def test_list_max_limits_apply_only_to_public_lists_not_user_history_or_admins(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """list_max_posts/list_max_reactions cap public listings but not own history or admins."""
+    author = make_user("capauthor", "pass12345", lister=True, reader=True)
+    viewer = make_user("capviewer", "pass12345", reader=True)
+    admin = make_user("capadmin", "pass12345", admin=True)
+    p1 = insert_post(author.id, "cap1", title="Cap Post 1", date=100)
+    p2 = insert_post(author.id, "cap2", title="Cap Post 2", date=200)
+    p3 = insert_post(author.id, "cap3", title="Cap Post 3", date=300)
+    database.add_reaction(p1.id, author.id, "CapReact1")
+    database.add_reaction(p2.id, author.id, "CapReact2")
+    database.add_reaction(p3.id, author.id, "CapReact3")
+    config.list_max_posts = 2
+    config.list_max_reactions = 2
+
+    # Public /list/posts and /list/reactions are capped for non-admin viewers.
+    login_as(client, viewer)
+    pub_posts = client.get("/list/posts").get_data(as_text=True)
+    assert "Cap Post 3" in pub_posts
+    assert "Cap Post 2" in pub_posts
+    assert "Cap Post 1" not in pub_posts
+    pub_reacts = client.get("/list/reactions").get_data(as_text=True)
+    assert "CapReact3" in pub_reacts
+    assert "CapReact2" in pub_reacts
+    assert "CapReact1" not in pub_reacts
+
+    # User's own history (You -> Browse) is uncapped for both posts and reactions.
+    login_as(client, author)
+    own_posts = client.get(f"/list/posts?user_id={author.id}").get_data(as_text=True)
+    assert "Cap Post 1" in own_posts
+    assert "Cap Post 2" in own_posts
+    assert "Cap Post 3" in own_posts
+    own_reacts_resp = client.get(f"/list/reactions?user_id={author.id}")
+    own_reacts = own_reacts_resp.get_data(as_text=True)
+    assert "CapReact1" in own_reacts
+    assert "CapReact2" in own_reacts
+    assert "CapReact3" in own_reacts
+
+    # Admins are also uncapped on public /list/posts and /list/reactions.
+    login_as(client, admin)
+    admin_posts = client.get("/list/posts").get_data(as_text=True)
+    assert "Cap Post 1" in admin_posts
+    assert "Cap Post 2" in admin_posts
+    assert "Cap Post 3" in admin_posts
+    admin_reacts = client.get("/list/reactions").get_data(as_text=True)
+    assert "CapReact1" in admin_reacts
+    assert "CapReact2" in admin_reacts
+    assert "CapReact3" in admin_reacts

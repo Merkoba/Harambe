@@ -1739,10 +1739,12 @@ def show_list(what: str) -> Any:
     post_items: list[Post] = []
     reaction_items: list[Reaction] = []
 
-    if admin:
+    if admin or history:
         max_posts = 0
+        max_reactions = 0
     else:
         max_posts = config.list_max_posts
+        max_reactions = config.list_max_reactions
 
     if what == "posts":
         post_items, total, next_page = post_procs.get_posts(
@@ -1761,7 +1763,7 @@ def show_list(what: str) -> Any:
         reaction_items, total, next_page = react_procs.get_reactions(
             page,
             page_size,
-            max_reactions=config.list_max_reactions,
+            max_reactions=max_reactions,
             only_listed=only_listed,
             user_id=user_id,
             query=query,
