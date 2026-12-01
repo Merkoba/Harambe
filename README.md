@@ -524,13 +524,15 @@ Run `venv/bin/python schema.py` to initialize the database or migrate schema upd
 
 ---
 
-## Upload Script
+## Upload Script & API Auth
 
-[upload.rb](upload.rb) is a Ruby CLI script for uploading files or pastebins via the API endpoint (and includes a commented KDE Dolphin service menu `.desktop` entry at the top). The account used must have both the `poster` and `apiuser` permissions enabled (and `api_upload_enabled = true` in `server/config.toml`).
+[upload.sh](upload.sh) provides a Fish shell function (`harambe_upload`) for uploading files or pastebins via `/api/<endpoint>`. The account used must have both the `poster` and `apiuser` permissions enabled (and `api_upload_enabled = true` in `server/config.toml`).
 
 Edit `url`, `username`, `password`, and `endpoint` (matching `api_upload_endpoint` in `config.toml`) at the top of the script.
 
-**Script dependencies**: Ruby, the `mime-types` gem (`gem install mime-types`), `zenity` (for `--prompt`), and `xclip` (Xorg) or `wl-copy` (Wayland) for copying the resulting post URL to the clipboard.
+**API authentication & size limits**: `/api/<endpoint>` supports **HTTP Basic Auth** (`Authorization: Basic ...`, used by `upload.sh` via `curl --user`), allowing the server to verify credentials and enforce the user's exact `max_size` quota before reading or spooling the multipart body. Legacy form-field credentials (`username` and `password` in `multipart/form-data`) remain supported for older scripts, capped pre-parse at `max_size_user`.
+
+**Script dependencies**: `fish`, `curl`, `file`, `zenity` (for `--prompt`), `notify-send`, and `xclip` (Xorg) or `wl-copy` (Wayland) for copying the resulting post URL to the clipboard.
 
 ### Options
 
@@ -538,7 +540,8 @@ Edit `url`, `username`, `password`, and `endpoint` (matching `api_upload_endpoin
 | --- | --- |
 | `--prompt` | Opens `zenity` dialogs to enter a title and description. |
 | `--zip` | Compresses uploaded file(s) into a zip archive on the server. |
-| `--private` | Creates a private (unlisted) post. |
+| `--private` | Creates a private (unlisted) post (default). |
+| `--public` | Creates a public post. |
 | `--image-magic` | Applies Image Magic if applicable. |
 | `--audio-magic` | Applies Audio Magic if applicable. |
 | `--video-magic` | Applies Video Magic if applicable. |

@@ -690,10 +690,31 @@ def api_upload() -> Any:
     if not config.api_upload_enabled:
         return "Error: API uploads are disabled", 403
 
-    # SECURITY: Reject oversized or unknown-length bodies before Werkzeug parses
-    # request.form and spools files to disk. Credentials live in the form body,
-    # so cap against the highest effective quota among API-enabled posters.
-    max_mb = database.get_max_api_upload_size(config.max_size_user)
+    user: User | None = None
+    auth_header = request.headers.get("Authorization", "").strip()
+
+    if auth_header:
+        # SECURITY: Authenticate HTTP Basic Auth headers before touching request.form
+        # so bad credentials are rejected and the user's exact max_size is enforced
+        # before Werkzeug reads or spools any upload bytes.
+        auth = request.authorization
+
+        if (not auth) or (auth.type != "basic"):
+            return "Error: Invalid authorization header", 400
+
+        ok_auth, auth_msg, user = upload_procs.authenticate_api_user(
+            auth.username or "", auth.password or ""
+        )
+
+        if (not ok_auth) or (not user):
+            return auth_msg, 400
+
+        max_mb = user.max_size if user.max_size > 0 else config.max_size_user
+    else:
+        # Legacy form-field auth cannot identify the user before parsing the body,
+        # so enforce the default user quota pre-parse without querying the DB.
+        max_mb = config.max_size_user
+
     max_body = max_upload_body_bytes(max_mb)
 
     if (
@@ -706,7 +727,7 @@ def api_upload() -> Any:
     request.max_content_length = max_body
 
     try:
-        ok, msg = upload_procs.api_upload(request)
+        ok, msg = upload_procs.api_upload(request, user=user)
     except RequestEntityTooLarge:
         return "Error: Upload too big", 413
 

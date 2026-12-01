@@ -600,25 +600,40 @@ def return_post(name: str, privacy: str) -> tuple[bool, str]:
     return True, name
 
 
-def api_upload(request: Request) -> tuple[bool, str]:
-    username = request.form.get("username", "")
-    password = request.form.get("password", "")
-
+def authenticate_api_user(
+    username: str, password: str
+) -> tuple[bool, str, User | None]:
+    """Validate API credentials and check that the user can upload via the API."""
     if (not username) or (not password):
-        return error("Missing username or password")
+        return False, "Error: Missing username or password", None
 
     if (len(username) > 255) or (len(password) > 255):
-        return error("Invalid username or password")
+        return False, "Error: Invalid username or password", None
 
     user, blocked = user_procs.check_auth_status(username, password)
 
     if blocked:
-        return error("Too many failed attempts, try again later")
+        return False, "Error: Too many failed attempts, try again later", None
 
     if not user:
-        return error("Invalid username or password")
+        return False, "Error: Invalid username or password", None
 
     if not user.apiuser:
-        return error("You are not allowed to upload through the API")
+        return False, "Error: You are not allowed to upload through the API", None
+
+    if not user.poster:
+        return False, "Error: You are not allowed to upload", None
+
+    return True, "", user
+
+
+def api_upload(request: Request, user: User | None = None) -> tuple[bool, str]:
+    if user is None:
+        username = request.form.get("username", "")
+        password = request.form.get("password", "")
+        ok, msg, user = authenticate_api_user(username, password)
+
+        if (not ok) or (not user):
+            return False, msg
 
     return upload(request, user, "api")

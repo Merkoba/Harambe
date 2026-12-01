@@ -160,10 +160,11 @@ function harambe_upload
         end
     end
 
+    # Authenticate via HTTP Basic Auth so the server checks credentials and
+    # per-user upload limits before reading the multipart body
+    set -a curl_args --user "$username:$password"
     set -a curl_args --form-string "title=$title"
     set -a curl_args --form-string "description=$description"
-    set -a curl_args --form-string "username=$username"
-    set -a curl_args --form-string "password=$password"
     set -a curl_args --form-string "zip=$zip"
     set -a curl_args --form-string "privacy=$privacy"
     set -a curl_args --form-string "image_magic=$image_magic"

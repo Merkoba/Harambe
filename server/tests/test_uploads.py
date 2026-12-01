@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 # Standard
+import base64
 import zipfile
 from collections.abc import Callable
 from io import BytesIO
@@ -223,49 +224,122 @@ def test_upload_size_limits_reject_oversized_requests(
     assert huge_body.status_code == 413
 
 
-def test_api_upload_enforces_early_body_size_limit(
+def basic_auth_header(username: str, password: str) -> dict[str, str]:
+    """Build an HTTP Basic Authorization header dict for API upload tests."""
+    token = base64.b64encode(f"{username}:{password}".encode()).decode("ascii")
+    return {"Authorization": f"Basic {token}"}
+
+
+def test_api_upload_basic_auth_and_early_body_size_limits(
     client: FlaskClient,
     make_user: Callable[..., user_procs.User],
     api_upload_url: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Reject oversized or unknown-length API upload bodies with 413 before parsing request.form."""
+    """Support HTTP Basic Auth pre-parse and enforce exact per-user or default body caps."""
     make_user("smallapi", "apipass123", poster=True, apiuser=True, max_size=1)
+    make_user("bigapi", "apipass123", poster=True, apiuser=True, max_size=5)
+
+    # 1. Valid HTTP Basic Auth uploads without form username/password fields.
+    ok_resp = client.post(
+        api_upload_url,
+        headers=basic_auth_header("smallapi", "apipass123"),
+        data={
+            "file": (BytesIO(b"via basic auth"), "basic.txt"),
+            "title": "Basic Auth Upload",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert ok_resp.status_code == 200
+    created_name = ok_resp.get_data(as_text=True).strip()
+    assert database.get_posts(name=created_name)
+
     orig_api_upload = upload_procs.api_upload
     called = False
 
-    def spy_api_upload(req: Any) -> tuple[bool, str]:
+    def spy_api_upload(
+        req: Any, user: user_procs.User | None = None
+    ) -> tuple[bool, str]:
         nonlocal called
         called = True
-        return orig_api_upload(req)
+        return orig_api_upload(req, user=user)
 
     monkeypatch.setattr(upload_procs, "api_upload", spy_api_upload)
 
-    # Exceeds max_body (1 MB + pastebin*4 + 2 MB overhead): rejected pre-parse with 413.
-    huge_resp = client.post(
+    # 2. Bad Basic Auth credentials are rejected before parsing or reading the body.
+    bad_auth = client.post(
+        api_upload_url,
+        headers=basic_auth_header("smallapi", "wrongpass"),
+        data=b"x" * 3_500_000,
+        content_type="application/octet-stream",
+    )
+
+    assert bad_auth.status_code == 400
+    assert called is False
+
+    # 3. Malformed Authorization header is rejected before parsing the body.
+    bad_scheme = client.post(
+        api_upload_url,
+        headers={"Authorization": "Bearer not-basic"},
+        data=b"x" * 100,
+        content_type="application/octet-stream",
+    )
+
+    assert bad_scheme.status_code == 400
+    assert called is False
+
+    # 4. Basic Auth enforces the authenticated user's exact max_size (1 MB) even when
+    # config.max_size_user is higher (10 MB).
+    config.max_size_user = 10
+
+    small_over = client.post(
+        api_upload_url,
+        headers=basic_auth_header("smallapi", "apipass123"),
+        data=b"x" * 3_500_000,
+        content_type="application/octet-stream",
+    )
+
+    assert small_over.status_code == 413
+    assert "Upload too big" in small_over.get_data(as_text=True)
+    assert called is False
+
+    # 5. Legacy form-field auth (no Authorization header) caps pre-parse at config.max_size_user.
+    config.max_size_user = 1
+
+    legacy_over = client.post(
         api_upload_url,
         data=b"x" * 3_500_000,
         content_type="application/octet-stream",
     )
 
-    assert huge_resp.status_code == 413
-    assert "Upload too big" in huge_resp.get_data(as_text=True)
+    assert legacy_over.status_code == 413
     assert called is False
 
-    # Missing Content-Length (e.g. chunked stream) is also rejected pre-parse with 413.
+    # 6. Missing Content-Length (chunked) is rejected pre-parse with 413.
     chunked_resp = client.post(
         api_upload_url,
+        headers={
+            **basic_auth_header("smallapi", "apipass123"),
+            "Transfer-Encoding": "chunked",
+        },
         input_stream=BytesIO(b"hello"),
-        headers={"Transfer-Encoding": "chunked"},
         content_type="application/octet-stream",
     )
 
     assert chunked_resp.status_code == 413
     assert called is False
 
-    # Adding an API user with a larger quota raises the pre-parse ceiling accordingly.
-    make_user("bigapi", "apipass123", poster=True, apiuser=True, max_size=5)
-    assert database.get_max_api_upload_size(config.max_size_user) == 5
+    # 7. Basic Auth honors a user's larger max_size (5 MB) even when config.max_size_user is 1 MB.
+    big_ok = client.post(
+        api_upload_url,
+        headers=basic_auth_header("bigapi", "apipass123"),
+        data={"file": (BytesIO(b"y" * 3_500_000), "big.bin")},
+        content_type="multipart/form-data",
+    )
+
+    assert big_ok.status_code == 200
+    assert called is True
 
 
 def test_hash_deduplication_reuses_public_but_never_leaks_private(
