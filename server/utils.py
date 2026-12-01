@@ -54,6 +54,8 @@ URL_CACHE_PREFIX = "url_cache:"
 MAX_CACHED_THUMBNAIL_BYTES = 2 * 1024 * 1024
 MAX_URL_INFO_BYTES = 256 * 1024
 MAX_URL_INFO_SECONDS = 5.0
+MAX_EXTENSION_LENGTH = 20
+METADATA_TIMEOUT = 30.0
 VIEW_PENDING_KEY = "post_views:pending"
 VIEW_DATE_KEY = "post_views:dates"
 VIEW_DELAY_PREFIX = "post_views:delay:"
@@ -459,6 +461,12 @@ def get_banner() -> str:
 
 def clean_filename(name: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "", name)[:50].strip()
+
+
+def clean_extension(ext: str) -> str:
+    """Return a safe lowercase file extension without leading dots or path characters."""
+    cleaned = re.sub(r"[^a-zA-Z0-9_-]", "", ext.lstrip("."))
+    return cleaned[:MAX_EXTENSION_LENGTH].lower()
 
 
 def ext_split(name: str) -> list[str]:
@@ -1413,9 +1421,18 @@ def is_gif_file(file: FileStorage) -> bool:
 
 
 def fix_filename(name: str) -> str:
-    split = name.split(".")
-    stem = clean_filename(".".join(split[:-1]))
-    ext = split[-1].lower().strip()
+    """Sanitize a pastebin filename and ensure it has a safe non-empty stem and extension."""
+    if "." not in name:
+        stem = clean_filename(name) or "paste"
+        return f"{stem}.txt"
+
+    split = name.rsplit(".", 1)
+    stem = clean_filename(split[0]) or "paste"
+    ext = clean_extension(split[1])
+
+    if not ext:
+        return f"{stem}.txt"
+
     return f"{stem}.{ext}"
 
 
@@ -1774,7 +1791,8 @@ def untab_string(s: str) -> str:
     return "\n".join(new_lines)
 
 
-def remove_metadata(path: Path) -> None:
+def remove_metadata(path: Path, timeout: float = METADATA_TIMEOUT) -> None:
+    """Strip embedded metadata from a file with exiftool using a bounded timeout."""
     cmd = [
         "exiftool",
         "-all=",  # Remove all metadata
@@ -1786,7 +1804,13 @@ def remove_metadata(path: Path) -> None:
         str(path),
     ]
 
-    result = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    try:
+        result = subprocess.run(
+            cmd, check=False, capture_output=True, text=True, timeout=timeout
+        )
+    except subprocess.TimeoutExpired:
+        error(f"Error: exiftool timed out after {timeout}s")
+        return
 
     if result.returncode != 0:
         stderr = result.stderr.strip()

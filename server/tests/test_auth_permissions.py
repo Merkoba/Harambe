@@ -42,7 +42,14 @@ def test_register_login_and_logout_flow(client: FlaskClient) -> None:
         assert sess.get("user_id") == created.id
         assert sess.get("pw_token")
 
-    out = client.get("/logout")
+    # GET /logout must be rejected so image tags cannot force-logout users.
+    get_out = client.get("/logout")
+    assert get_out.status_code == 405
+
+    with client.session_transaction() as sess:
+        assert sess.get("user_id") == created.id
+
+    out = client.post("/logout")
     assert out.status_code == 302
 
     with client.session_transaction() as sess:
@@ -172,7 +179,7 @@ def test_empty_menu_hides_menu_button_and_renders_fallback(
 
     assert up.status_code == 302
     post_name = up.headers["Location"].rsplit("/", 1)[-1]
-    client.get("/logout")
+    client.post("/logout")
     config.login_enabled = False
     config.register_enabled = False
     config.show_links = False
@@ -414,12 +421,14 @@ def test_auth_throttling_blocks_after_repeated_failures(
         ("https://evil.com", "/"),
         ("/welcome", "/"),
         ("/ok\r\nSet-Cookie: evil=1", "/"),
+        ("/\t/evil.com", "/"),
+        ("/\x00/evil.com", "/"),
         ("", "/"),
         (None, "/"),
     ],
 )
 def test_safe_next_url_blocks_open_redirects(raw: str | None, expected: str) -> None:
-    """Allow only safe relative paths and reject open-redirect or CRLF payloads."""
+    """Allow only safe relative paths and reject open-redirect or control-char payloads."""
 
     with app_module.app.test_request_context("/"):
         assert app_module.safe_next_url(raw) == expected

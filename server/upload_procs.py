@@ -2,6 +2,7 @@ from __future__ import annotations
 
 # Standard
 import contextlib
+import tempfile
 import zipfile
 import hashlib
 import mimetypes
@@ -101,6 +102,18 @@ def check_hash(content: bytes) -> tuple[str, str]:
             return file_hash, existing[0].name
 
     return file_hash, ""
+
+
+def strip_metadata_bytes(content: bytes, ext: str) -> bytes:
+    """Strip embedded metadata in a temp file before hashing and publishing."""
+    if not content:
+        return content
+
+    with tempfile.TemporaryDirectory(prefix="harambe_meta_") as tmp_dir:
+        tmp_path = Path(tmp_dir) / f"upload{ext}"
+        tmp_path.write_bytes(content)
+        utils.remove_metadata(tmp_path)
+        return tmp_path.read_bytes()
 
 
 def make_file(
@@ -477,7 +490,8 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
         file = files[0]
         content = file.read()
         filename = file.filename or ""
-        ext = Path(filename).suffix.lower()
+        clean_ext = utils.clean_extension(Path(filename).suffix)
+        ext = f".{clean_ext}" if clean_ext else ""
         archfiles = utils.read_archive(content, filename)
 
         if archfiles:
@@ -487,6 +501,18 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
             seen_files.clear()
             make_archive_files(archfiles, files, seen_files)
             content = original_content
+
+    # Strip metadata before hashing, quota checks, and publishing so raw EXIF
+    # never lands in files_dir and DB size/hash match the stored file on disk.
+    if config.remove_metadata and content:
+        try:
+            content = strip_metadata_bytes(content, ext)
+        except Exception as e:
+            utils.error(e)
+
+    # Re-check user quota on the final output size after zip, magic, or stripping.
+    if not user_procs.check_user_max(user, len(content)):
+        return error("Upload is too big")
 
     file_hash, existing = check_hash(content)
 
@@ -577,12 +603,6 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
 
     if (not post_name) or (path is None):
         return error("Failed to generate unique post name")
-
-    if config.remove_metadata:
-        try:
-            utils.remove_metadata(path)
-        except Exception as e:
-            utils.error(e)
 
     if config.samples_enabled:
         if presample:

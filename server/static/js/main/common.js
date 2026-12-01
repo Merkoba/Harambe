@@ -794,7 +794,7 @@ App.replace_urls = (text) => {
     })
   }
 
-  let re = new RegExp(`${escaped_here}/post/([0-9A-Za-z]+)/?(?:\\?.*)?$`, `gm`)
+  let re = new RegExp(`${escaped_here}/post/([0-9A-Za-z_]+)/?(?:\\?.*)?$`, `gm`)
   text = text.replace(re, `/post/$1`)
   re = /https?:\/\/([a-z]{2,3})\.wikipedia\.org\/wiki\/([0-9A-Za-z_()#-]+)\/?$/gm
   text = text.replace(re, `/wiki/$2`)
@@ -836,7 +836,7 @@ App.text_html = (text, markdown = true, opts = {}) => {
   }
 
   // Internal posts
-  let re = new RegExp(`/post/([0-9A-Za-z]+)`, `gi`)
+  let re = new RegExp(`/post/([0-9A-Za-z_]+)`, `gi`)
   text = text.replace(re, `<a href="/post/$1">Post: $1</a>`)
 
   // Wikipedia

@@ -163,7 +163,7 @@ def test_captcha_enforces_single_use_purpose_binding_and_expiry(
     )
 
     assert first_login.status_code == 302
-    client.get("/logout")
+    client.post("/logout")
 
     replay_login = client.post(
         "/login",

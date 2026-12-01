@@ -3,7 +3,7 @@
 {% block head %}
 <meta name="description" content="{{description}}">
 <title>{{main_title}}</title>
-<link rel="stylesheet" href="static/css/upload.css">
+<link rel="stylesheet" href="/static/css/upload.css">
 <script src="/static/js/main/captcha.js"></script>
 <script src="/static/js/main/upload.js"></script>
 {% endblock %}
@@ -53,13 +53,13 @@
         <input type="checkbox" id="audio_magic"  name="audio_magic" hidden>
         <input type="checkbox" id="video_magic"  name="video_magic" hidden>
         <input type="checkbox" id="album_magic"  name="album_magic" hidden>
-        <input type="checkbox" id="visual_magic" name="album_magic" hidden>
+        <input type="checkbox" id="visual_magic" name="visual_magic" hidden>
         <input type="checkbox" id="gif_magic"    name="gif_magic"   hidden>
 
         <div id="toprow">
             {% if show_privacy_select %}
             <select id="privacy" name="privacy" class="topbutton" title="Make it a public or private post">
-                {% if default_privacy == "public "%}
+                {% if default_privacy == "public" %}
                 <option value="public">Public</option>
                 <option value="private">Private</option>
                 {% else %}

@@ -118,7 +118,7 @@ App.validate = (args = {}) => {
     }
   }
 
-  if (title && description) {
+  if (description) {
     if (description.length > App.max_description_length) {
       App.popmsg(`Description is too long`)
       return false
@@ -207,14 +207,27 @@ App.reflect_file = (file) => {
   return true
 }
 
+App.revoke_media_url = () => {
+  if (App.media_object_url) {
+    URL.revokeObjectURL(App.media_object_url)
+    App.media_object_url = null
+  }
+}
+
 App.reset_file = (file) => {
   if (file) {
     file.value = null
   }
 
+  App.revoke_media_url()
   App.reset_image()
   App.reset_video()
-  DOM.show(`#image`)
+  let image = DOM.el(`#image`)
+
+  if (image) {
+    DOM.show(image)
+  }
+
   App.on_picker_change()
 }
 
@@ -249,7 +262,13 @@ App.reset_image = () => {
 
 App.reset_video = () => {
   let video = DOM.el(`#video`)
+
+  if (!video) {
+    return
+  }
+
   video.pause()
+  video.removeAttribute(`src`)
   DOM.hide(video)
 }
 
@@ -326,9 +345,11 @@ App.add_picker = (show = false) => {
 
   let remove = DOM.el(`.picker_remove`, el)
 
-  DOM.ev(remove, `click`, (e) => {
-    App.remove_picker(el)
-  })
+  if (remove) {
+    DOM.ev(remove, `click`, (e) => {
+      App.remove_picker(el)
+    })
+  }
 
   let c = DOM.el(`#pickers`)
   c.appendChild(el)
@@ -804,27 +825,30 @@ App.check_file_media = (file) => {
   let video = DOM.el(`#video`)
 
   if (App.is_image(the_file)) {
-    let reader = new FileReader()
-
-    reader.onload = (e) => {
-      image.src = e.target.result
-      DOM.show(image)
+    if (!image) {
+      return
     }
 
     App.reset_video()
-    reader.readAsDataURL(the_file)
+    App.revoke_media_url()
+    App.media_object_url = URL.createObjectURL(the_file)
+    image.src = App.media_object_url
+    DOM.show(image)
     App.media_picker = file
   }
   else if (App.is_audio(the_file) || App.is_video(the_file)) {
-    let reader = new FileReader()
-
-    reader.onload = (e) => {
-      video.src = URL.createObjectURL(the_file)
-      DOM.show(video)
+    if (!video) {
+      return
     }
 
-    DOM.hide(image)
-    reader.readAsDataURL(the_file)
+    if (image) {
+      DOM.hide(image)
+    }
+
+    App.revoke_media_url()
+    App.media_object_url = URL.createObjectURL(the_file)
+    video.src = App.media_object_url
+    DOM.show(video)
     App.media_picker = file
   }
 }
@@ -934,6 +958,11 @@ App.setup_dragdrop = () => {
 
   DOM.ev(document, `drop`, (e) => {
     e.preventDefault()
+
+    if (!App.is_user || !App.upload_enabled) {
+      return
+    }
+
     let input
     let files = e.dataTransfer.files
     let picker = e.target.closest(`.picker`)
@@ -945,6 +974,10 @@ App.setup_dragdrop = () => {
     if (files && (files.length > 0)) {
       if (!input) {
         input = App.get_empty_picker()
+      }
+
+      if (!input) {
+        return
       }
 
       let dataTransfer = new DataTransfer()
@@ -1222,11 +1255,13 @@ App.ask_make_file = () => {
 }
 
 App.get_title = () => {
-  return DOM.el(`#title`).value.trim()
+  let el = DOM.el(`#title`)
+  return el ? el.value.trim() : ``
 }
 
 App.get_description = () => {
-  return DOM.el(`#description`).value
+  let el = DOM.el(`#description`)
+  return el ? el.value : ``
 }
 
 App.clear_title = () => {

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 # Standard
 import base64
+import hashlib
 import zipfile
 from collections.abc import Callable
 from io import BytesIO
@@ -16,6 +17,7 @@ from werkzeug.datastructures import FileStorage
 
 # Modules
 import database
+import magic_procs
 import post_procs
 import upload_procs
 import user_procs
@@ -620,3 +622,128 @@ def test_add_post_rejects_duplicate_name_and_upload_never_overwrites_on_collisio
     assert not (utils.files_dir() / "taken12345.md").exists()
     assert (utils.files_dir() / "fresh22222.md").read_bytes() == b"new md data"
     assert existing_path.read_bytes() == b"original content"
+
+
+def test_unsanitized_extensions_are_cleaned_and_deletable(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Single-file and pastebin extensions must be sanitized so files stay valid and deletable."""
+    assert utils.fix_filename("notes") == "notes.txt"
+    assert utils.fix_filename("bad.txt\\evil") == "bad.txtevil"
+    assert utils.fix_filename(".hidden") == "paste.hidden"
+    assert utils.fix_filename("bad.!!!") == "bad.txt"
+    user = make_user("extuser", "pass12345", poster=True, lister=True)
+    login_as(client, user)
+
+    resp = client.post(
+        "/",
+        data={
+            "file": (BytesIO(b"payload"), "weird.txt\\bad\nline"),
+            "title": "Weird Ext",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 302
+    name = extract_post_name(resp.headers["Location"])
+    db_post = database.get_posts(name=name)[0]
+    full_name = post_procs.get_full_name(db_post)
+    assert "\\" not in db_post.ext
+    assert "\n" not in db_post.ext
+    assert utils.valid_file_name(full_name)
+    saved_path = utils.files_dir() / full_name
+    assert saved_path.is_file()
+    post_procs.delete_post(db_post.id, user=user)
+    assert not saved_path.exists()
+
+
+def test_metadata_stripping_runs_before_hashing_and_db_insert(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Strip metadata before DB insert so stored size and file_hash match the file on disk."""
+    config.remove_metadata = True
+    stripped_bytes = b"clean-image-bytes"
+
+    def fake_remove_metadata(path: Path, timeout: float = 30.0) -> None:
+        del timeout
+        path.write_bytes(stripped_bytes)
+
+    monkeypatch.setattr(utils, "remove_metadata", fake_remove_metadata)
+    user = make_user("metauser", "pass12345", poster=True, lister=True)
+    login_as(client, user)
+
+    resp = client.post(
+        "/",
+        data={
+            "file": (BytesIO(b"raw-image-with-exif-gps-data"), "photo.jpg"),
+            "title": "Photo",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 302
+    name = extract_post_name(resp.headers["Location"])
+    db_post = database.get_posts(name=name)[0]
+    saved_path = utils.files_dir() / post_procs.get_full_name(db_post)
+    assert saved_path.read_bytes() == stripped_bytes
+    assert db_post.size == len(stripped_bytes)
+    assert db_post.file_hash == hashlib.sha256(stripped_bytes).hexdigest()
+
+
+def test_magic_output_enforces_user_quota_before_saving(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reject magic conversion outputs that exceed the user's max_size quota."""
+    config.magic_enabled = True
+    config.image_magic_enabled = True
+    user = make_user("mageuser", "pass12345", poster=True, lister=True, max_size=1)
+    login_as(client, user)
+    monkeypatch.setattr(magic_procs, "is_image_magic", lambda req, f: True)
+
+    monkeypatch.setattr(
+        magic_procs,
+        "do_magic",
+        lambda what, files: (b"x" * 1_500_000, ".jpg"),
+    )
+
+    resp = client.post(
+        "/",
+        data={
+            "file": (BytesIO(b"tiny"), "tiny.png"),
+            "image_magic": "on",
+            "title": "Big Magic",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 302
+    assert resp.headers["Location"].endswith("/message")
+    assert database.get_posts() == []
+
+
+def test_upload_template_renders_visual_magic_name_and_default_privacy(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Upload form binds visual_magic to its own field name and honors public default privacy."""
+    config.show_privacy_select = True
+    config.default_privacy_lister = "public"
+    user = make_user("tpluser", "pass12345", poster=True, lister=True)
+    login_as(client, user)
+    resp = client.get("/")
+    assert resp.status_code == 200
+    html = resp.data.decode("utf-8")
+    assert 'id="visual_magic" name="visual_magic"' in html
+    assert 'href="/static/css/upload.css"' in html
+    pub_idx = html.index('<option value="public">Public</option>')
+    priv_idx = html.index('<option value="private">Private</option>')
+    assert pub_idx < priv_idx

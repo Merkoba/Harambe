@@ -314,7 +314,11 @@ App.setup_you_opts = (show = false, parent = ``) => {
           let confirm_args = {
             message: `Visne profecto discedere`,
             callback_yes: () => {
-              App.location(`/logout`)
+              let form = DOM.create(`form`)
+              form.method = `POST`
+              form.action = `/logout`
+              document.body.appendChild(form)
+              form.submit()
             },
           }
 

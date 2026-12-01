@@ -96,7 +96,7 @@ def test_otp_setup_two_step_login_replay_and_api_upload(
     assert b"Error:" not in api_resp.data
 
     # Log out and perform two-step login.
-    client.get("/logout")
+    client.post("/logout")
 
     step1 = client.post(
         "/login",
@@ -122,7 +122,7 @@ def test_otp_setup_two_step_login_replay_and_api_upload(
     assert client.get("/get_icons").status_code == 200
 
     # Replaying the exact same TOTP code within the same 30s window must fail.
-    client.get("/logout")
+    client.post("/logout")
     client.post("/login", data={"username": "alice", "password": "pass12345"})
     replay = client.post("/login/otp", data={"otp_code": live_code})
     assert replay.status_code == 200
@@ -136,7 +136,7 @@ def test_otp_setup_two_step_login_replay_and_api_upload(
     status_used = client.get("/otp/status").get_json()
     assert status_used["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT - 1
 
-    client.get("/logout")
+    client.post("/logout")
     client.post("/login", data={"username": "alice", "password": "pass12345"})
     backup_reuse = client.post("/login/otp", data={"otp_code": used_backup})
     assert backup_reuse.status_code == 200
@@ -156,12 +156,12 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
     login_as(other_client, user)
     login_as(client, user)
     secret, backup_codes = enable_otp_for_user(client, "oldpass123")
-    client.get("/logout")
+    client.post("/logout")
 
     # Enable OTP on admin too so we can verify admins are blocked from /recover.
     login_as(admin_client, admin)
     _, admin_backup_codes = enable_otp_for_user(admin_client, "bosspass123")
-    admin_client.get("/logout")
+    admin_client.post("/logout")
 
     # Start a pending /login/otp challenge with the old password before recovery to verify invalidation.
     stale_client = app_module.app.test_client()
@@ -291,7 +291,7 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
     assert client.get("/get_icons").status_code == 200
 
     # 6. Subsequent logins require Step 2 OTP again (skip marker was single-use).
-    client.get("/logout")
+    client.post("/logout")
 
     step1 = client.post(
         "/login", data={"username": "bob", "password": "brandnewpass456"}
@@ -304,7 +304,7 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
     assert client.get("/get_icons").status_code == 200
 
     # 7. Expired (> 2 min) skip marker does not bypass OTP.
-    client.get("/logout")
+    client.post("/logout")
 
     with client.session_transaction() as sess:
         refreshed_bob = user_procs.get_user(user.id)
@@ -499,7 +499,7 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
 
     # Login remains single-step (no OTP redirect) when only backup codes exist.
     config.captcha_enabled = False
-    client.get("/logout")
+    client.post("/logout")
 
     single_step = client.post(
         "/login", data={"username": "erin", "password": "erinpass123"}
@@ -510,7 +510,7 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
     assert client.get("/get_icons").status_code == 200
 
     # Password recovery works with a standalone backup code and invalidates other sessions.
-    client.get("/logout")
+    client.post("/logout")
     config.captcha_enabled = True
     config.recover_captcha_enabled = True
     cap = client.post("/captcha", json={"purpose": "recover"}).get_json()
@@ -559,7 +559,7 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
         ).get_json()["backup_codes"]
     )
 
-    admin_client.get("/logout")
+    admin_client.post("/logout")
 
     admin_rec = admin_client.post(
         "/recover",
@@ -588,7 +588,7 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
     assert confirm_data["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT - 1
 
     # Preserved standalone backup code works as step-2 OTP fallback.
-    client.get("/logout")
+    client.post("/logout")
 
     step1 = client.post(
         "/login", data={"username": "erin", "password": "erinnewpass456"}
@@ -627,7 +627,7 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
     assert client.get("/otp/status").get_json()["backup_remaining"] == 0
 
     # Cleared backup code can no longer recover the account.
-    client.get("/logout")
+    client.post("/logout")
 
     cleared_rec = client.post(
         "/recover",
@@ -653,7 +653,7 @@ def test_distributed_otp_brute_force_blocked_globally_per_user(
     setup_client = app_module.app.test_client()
     login_as(setup_client, user)
     secret, _ = enable_otp_for_user(setup_client, "frankpass123")
-    setup_client.get("/logout")
+    setup_client.post("/logout")
 
     # Exhaust the global per-user OTP budget (auth_fails_per_user * 2 = 4) using a new IP each time.
     for i in range(4):

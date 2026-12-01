@@ -50,16 +50,18 @@ MEDIA_TYPES = tuple(database.POST_TYPES)
 app = Flask(__name__)
 app.url_map.strict_slashes = False
 
-# SECURITY: Only trust X-Forwarded-* headers when explicitly behind a reverse proxy.
+# SECURITY: Only trust X-Forwarded-For/Proto when explicitly behind a reverse proxy.
 # Set proxy_count = 1 in config.toml when behind Apache/Nginx so rate limiting and
-# login-failure throttling see the real client IP instead of 127.0.0.1.
+# login-failure throttling see the real client IP instead of 127.0.0.1. Leave
+# x_host/x_prefix disabled so client-sent X-Forwarded-Prefix/Host cannot turn
+# redirects or url_for() into open redirects.
 if config.proxy_count > 0:
     app.wsgi_app = ProxyFix(  # type: ignore[method-assign]
         app.wsgi_app,
         x_for=config.proxy_count,
         x_proto=config.proxy_count,
-        x_host=config.proxy_count,
-        x_prefix=config.proxy_count,
+        x_host=0,
+        x_prefix=0,
     )
 
 
@@ -393,15 +395,21 @@ def safe_next_url(raw: str | None) -> str:
 
     cleaned = raw.strip()
 
+    # SECURITY: Reject all ASCII control chars (including tabs, CR, LF) because
+    # browsers strip tabs when parsing URLs (e.g. "/\t/evil.com" -> "//evil.com").
+    if any((ord(c) < 32) or (ord(c) == 127) for c in cleaned):
+        return url_for("upload")
+
     if (
         cleaned.startswith("/")
         and (not cleaned.startswith("//"))
         and (not cleaned.startswith("/\\"))
         and (not cleaned.startswith("/welcome"))
-        and ("\r" not in cleaned)
-        and ("\n" not in cleaned)
     ):
-        return cleaned
+        parsed = urllib.parse.urlsplit(cleaned)
+
+        if (not parsed.scheme) and (not parsed.netloc):
+            return cleaned
 
     return url_for("upload")
 
@@ -1777,7 +1785,7 @@ def welcome() -> Any:
     )
 
 
-@app.route("/logout", methods=["GET"])
+@app.route("/logout", methods=["POST"])
 @limiter.limit(rate_limit(5))
 @payload_check()
 def logout() -> Any:

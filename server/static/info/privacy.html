@@ -150,15 +150,17 @@
                 <li>
                     <strong>Uploaded Files and Posts:</strong> When you upload files, text pastes, URL posts, or
                     talk posts, we store the file data on the server along with associated post metadata: the
-                    uploader account ID, generated post identifier, upload timestamp, optional title and
-                    description, sanitized filename, file size, MIME type, SHA-256 content hash (used for optional
-                    public duplicate detection), privacy setting (public or private/unlisted), and any automatically
+                    uploader account ID, generated post identifier, upload timestamp, uploader IP address (visible
+                    only to administrators for moderation and abuse prevention), optional title and description,
+                    sanitized filename, file size, MIME type, SHA-256 content hash (used for optional public
+                    duplicate detection), privacy setting (public or private/unlisted), and any automatically
                     generated preview sample (such as an image/video thumbnail, short audio preview, text excerpt,
                     or archive listing).
                 </li>
                 <li>
                     <strong>Reactions:</strong> If you post a text or icon reaction on a post, we store the
-                    reaction content, timestamp, post reference, and your user ID.
+                    reaction content, timestamp, post reference, your user ID, and the submitting IP address
+                    (visible only to administrators for moderation and abuse prevention).
                 </li>
                 <li>
                     <strong>Aggregate View Counts:</strong> Each post maintains a simple numeric view count and
@@ -178,9 +180,11 @@
             <h2>3. Temporary Technical Data (Rate Limiting, CAPTCHAs, and Caching)</h2>
             <ul>
                 <li>
-                    <strong>Transient IP Processing:</strong> The application database does not store IP addresses
-                    on user accounts, posts, or reactions. Client IP addresses are processed temporarily in Redis
-                    solely for short-lived request rate limiting and failed-login brute-force protection, and are
+                    <strong>IP Address Processing:</strong> Client IP addresses are recorded on uploaded posts and
+                    reactions for moderation and abuse prevention (accessible only to administrators and never
+                    displayed publicly). User accounts, contact messages, and post view counts do not store IP
+                    addresses in the application database. Client IP addresses are also processed temporarily in
+                    Redis for short-lived request rate limiting and failed-login brute-force protection, and are
                     automatically cleared once those brief rate-limit windows expire. Underlying web server or
                     reverse-proxy access and error logs, if enabled by the host environment, may transiently
                     record standard connection metadata for security and troubleshooting.
