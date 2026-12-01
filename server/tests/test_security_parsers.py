@@ -245,8 +245,8 @@ def test_private_talk_does_not_block_public_talk_dedup(
         content_type="multipart/form-data",
     )
 
-    assert priv.status_code == 200
-    assert b"Same talk already exists" not in priv.data
+    assert priv.status_code == 302
+    assert "/post/" in priv.headers["Location"]
 
     login_as(client, bob)
 
@@ -260,8 +260,23 @@ def test_private_talk_does_not_block_public_talk_dedup(
         content_type="multipart/form-data",
     )
 
-    assert pub.status_code == 200
-    assert b"Same talk already exists" not in pub.data
+    assert pub.status_code == 302
+    assert "/post/" in pub.headers["Location"]
+
+    # A second public talk with the same title and body is still blocked.
+    dup = client.post(
+        "/",
+        data={
+            "title": "Secret Topic",
+            "description": "Same secret body",
+            "privacy": "public",
+        },
+        content_type="multipart/form-data",
+        follow_redirects=True,
+    )
+
+    assert dup.status_code == 200
+    assert b"Same talk already exists" in dup.data
 
 
 def test_config_reload_ignores_empty_watcher_read_and_bad_types(
