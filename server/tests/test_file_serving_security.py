@@ -327,25 +327,15 @@ def test_custom_favicon_path_serves_external_file_and_falls_back(
 def test_custom_links_position_orders_custom_links_relative_to_defaults(
     tmp_path: Path,
 ) -> None:
-    """Place custom links at the bottom by default, at the top when configured, or replace them."""
+    """Place custom links at the top by default, at the bottom when configured, or replace them."""
     cfg = Config()
     cfg.path = tmp_path / "config.toml"
     default_names = [link.name for link in cfg.links]
     assert default_names
 
-    # Default ("bottom") appends custom links after the built-in defaults.
+    # Default ("top") prepends custom links before the built-in defaults.
     cfg.path.write_text(
         '[[links]]\nname = "FAQ"\nurl = "/faq"\n',
-        encoding="utf-8",
-    )
-
-    cfg.read()
-    assert cfg.custom_links_position == "bottom"
-    assert [link.name for link in cfg.links] == [*default_names, "FAQ"]
-
-    # "top" prepends custom links before the built-in defaults.
-    cfg.path.write_text(
-        'custom_links_position = "top"\n\n[[links]]\nname = "FAQ"\nurl = "/faq"\n',
         encoding="utf-8",
     )
 
@@ -353,9 +343,9 @@ def test_custom_links_position_orders_custom_links_relative_to_defaults(
     assert cfg.custom_links_position == "top"
     assert [link.name for link in cfg.links] == ["FAQ", *default_names]
 
-    # Invalid value falls back to "bottom".
+    # "bottom" appends custom links after the built-in defaults.
     cfg.path.write_text(
-        'custom_links_position = "middle"\n\n[[links]]\nname = "FAQ"\nurl = "/faq"\n',
+        'custom_links_position = "bottom"\n\n[[links]]\nname = "FAQ"\nurl = "/faq"\n',
         encoding="utf-8",
     )
 
@@ -363,9 +353,19 @@ def test_custom_links_position_orders_custom_links_relative_to_defaults(
     assert cfg.custom_links_position == "bottom"
     assert [link.name for link in cfg.links] == [*default_names, "FAQ"]
 
+    # Invalid value falls back to the default ("top").
+    cfg.path.write_text(
+        'custom_links_position = "middle"\n\n[[links]]\nname = "FAQ"\nurl = "/faq"\n',
+        encoding="utf-8",
+    )
+
+    cfg.read()
+    assert cfg.custom_links_position == "top"
+    assert [link.name for link in cfg.links] == ["FAQ", *default_names]
+
     # replace_links = true still replaces defaults regardless of custom_links_position.
     cfg.path.write_text(
-        'replace_links = true\ncustom_links_position = "top"\n\n'
+        'replace_links = true\ncustom_links_position = "bottom"\n\n'
         '[[links]]\nname = "FAQ"\nurl = "/faq"\n',
         encoding="utf-8",
     )

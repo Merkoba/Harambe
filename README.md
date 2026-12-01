@@ -506,7 +506,7 @@ target = "_blank"
 info = "Collection of favorite recipes"
 ```
 
-`icon`, `target`, and `info` are optional (`target = "_blank"` opens in a new tab; `info` sets the tooltip shown in the Links menu, falling back to `url` when omitted). By default, custom links are appended to the bottom of the built-in default links (`custom_links_position = "bottom"`). Set `custom_links_position = "top"` to prepend them above the default links, or set `replace_links = true` in `server/config.toml` to replace the default links entirely when custom links are defined.
+`icon`, `target`, and `info` are optional (`target = "_blank"` opens in a new tab; `info` sets the tooltip shown in the Links menu, falling back to `url` when omitted). By default, custom links are prepended above the built-in default links (`custom_links_position = "top"`). Set `custom_links_position = "bottom"` to append them below the default links, or set `replace_links = true` in `server/config.toml` to replace the default links entirely when custom links are defined.
 
 ### Static Assets & Pages
 - `server/static/info/` contains the built-in default/demo pages (`about.html`, `memorial.html`, `terms.html`, `privacy.html`, and `robots.txt`). Avoid editing these directly if you want clean git pulls.
