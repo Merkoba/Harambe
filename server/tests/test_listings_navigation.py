@@ -175,15 +175,24 @@ def test_fresh_next_and_media_type_navigation_and_json_mode(
     assert fresh_img.status_code == 200
     assert fresh_img.get_json()["name"] == p2.name
 
-    # /next steps chronologically backward from p3 -> p2 -> p1 -> 204 stay.
+    # /next steps chronologically backward from p3 -> p2 -> p1 and wraps back to p3.
     nxt1 = client.get(f"/next?post_id={p3.id}&json=true")
     assert nxt1.status_code == 200
     assert nxt1.get_json()["name"] == p2.name
     nxt2 = client.get(f"/next/text?post_id={p3.id}&json=true")
     assert nxt2.status_code == 200
     assert nxt2.get_json()["name"] == p1.name
-    nxt_end = client.get(f"/next?post_id={p1.id}")
-    assert nxt_end.status_code == 204
+    nxt_wrap = client.get(f"/next?post_id={p1.id}&json=true")
+    assert nxt_wrap.status_code == 200
+    assert nxt_wrap.get_json()["name"] == p3.name
+
+    # Staying on the sole matching post for a media type returns 204 instead of reloading itself.
+    nxt_solo = client.get(f"/next/image?post_id={p2.id}")
+    assert nxt_solo.status_code == 204
+
+    # A media type with zero matching posts returns 204 stay.
+    nxt_empty = client.get(f"/next/flash?post_id={p3.id}")
+    assert nxt_empty.status_code == 204
 
     # Unknown post_type returns over.jinja (200 HTML, not JSON or redirect).
     bad_type = client.get("/fresh/nonexistent_type?json=true")
@@ -369,5 +378,51 @@ def test_next_and_fresh_do_not_skip_same_second_posts(
     nxt2 = client.get(f"/next?post_id={p2.id}&json=true")
     assert nxt2.status_code == 200
     assert nxt2.get_json()["name"] == p1.name
-    nxt_end = client.get(f"/next?post_id={p1.id}")
-    assert nxt_end.status_code == 204
+    nxt_wrap = client.get(f"/next?post_id={p1.id}&json=true")
+    assert nxt_wrap.status_code == 200
+    assert nxt_wrap.get_json()["name"] == p3.name
+
+
+def test_next_respects_list_max_posts_and_wraps_to_newest(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Public /next stays within the newest list_max_posts and wraps to newest; own history and admins stay uncapped."""
+    author = make_user("nextcapauthor", "pass12345", lister=True, reader=True)
+    viewer = make_user("nextcapviewer", "pass12345", reader=True)
+    admin = make_user("nextcapadmin", "pass12345", admin=True)
+    p1 = insert_post(author.id, "ncap1", ext="txt", mtype="text/plain", date=100)
+    p2 = insert_post(author.id, "ncap2", ext="txt", mtype="text/plain", date=200)
+    p3 = insert_post(author.id, "ncap3", ext="txt", mtype="text/plain", date=300)
+    p4 = insert_post(author.id, "ncap4", ext="txt", mtype="text/plain", date=400)
+    config.list_max_posts = 2
+
+    # Public viewer can only step through the newest 2 posts (p4 -> p3 -> p4).
+    login_as(client, viewer)
+    step1 = client.get(f"/next?post_id={p4.id}&json=true")
+    assert step1.status_code == 200
+    assert step1.get_json()["name"] == p3.name
+    step2 = client.get(f"/next?post_id={p3.id}&json=true")
+    assert step2.status_code == 200
+    assert step2.get_json()["name"] == p4.name
+
+    # Clicking /next from an older post outside the cap wraps straight to the newest post instead of walking further back.
+    from_old = client.get(f"/next?post_id={p2.id}&json=true")
+    assert from_old.status_code == 200
+    assert from_old.get_json()["name"] == p4.name
+    from_oldest = client.get(f"/next/text?post_id={p1.id}&json=true")
+    assert from_oldest.status_code == 200
+    assert from_oldest.get_json()["name"] == p4.name
+
+    # User's own history (You -> Explore) is not capped by list_max_posts.
+    login_as(client, author)
+    own_step = client.get(f"/next?post_id={p3.id}&user_id={author.id}&json=true")
+    assert own_step.status_code == 200
+    assert own_step.get_json()["name"] == p2.name
+
+    # Admins are also uncapped on public /next.
+    login_as(client, admin)
+    admin_step = client.get(f"/next?post_id={p3.id}&json=true")
+    assert admin_step.status_code == 200
+    assert admin_step.get_json()["name"] == p2.name

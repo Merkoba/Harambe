@@ -1083,10 +1083,6 @@ App.encode_uri = (uri) => {
   return encodeURIComponent(uri)
 }
 
-App.next_post = (new_tab = false) => {
-  App.next_action(`any`, new_tab)
-}
-
 App.random_post = (user_id = 0) => {
   let url = new URL(`/random`, window.location.origin)
 
@@ -1739,6 +1735,15 @@ App.next_action = (what, new_tab = false, user_id = 0) => {
     post_id = App.post.id
   }
 
+  let next_base = what === `any` ? `/next` : `/next/${what}`
+  let next_url = new URL(next_base, window.location.origin)
+
+  if (user_id) {
+    next_url.searchParams.set(`user_id`, user_id)
+  }
+
+  let target_path
+
   if (!post_id) {
     let fresh_base = what === `any` ? `/fresh` : `/fresh/${what}`
     let fresh_url = new URL(fresh_base, window.location.origin)
@@ -1747,35 +1752,22 @@ App.next_action = (what, new_tab = false, user_id = 0) => {
       fresh_url.searchParams.set(`user_id`, user_id)
     }
 
-    let fresh_path = fresh_url.pathname + fresh_url.search
-    App.goto_url(fresh_path, new_tab)
-    return
+    target_path = fresh_url.pathname + fresh_url.search
+  }
+  else {
+    next_url.searchParams.set(`post_id`, post_id)
+    target_path = next_url.pathname + next_url.search
   }
 
-  let base_path = what === `any` ? `/next` : `/next/${what}`
-  let url = new URL(base_path, window.location.origin)
-  url.searchParams.set(`post_id`, post_id)
-
-  if (user_id) {
-    url.searchParams.set(`user_id`, user_id)
-  }
-
-  let path = url.pathname + url.search
-
+  // Always save the /next path so the corner pill steps forward even after starting via /fresh.
   App.storage.cmd = {
     kind: `next`,
-    value: path,
+    value: next_url.pathname + next_url.search,
     date: Date.now(),
   }
 
   App.save_storage()
-
-  if (new_tab) {
-    App.open_tab(path)
-  }
-  else {
-    App.location(path)
-  }
+  App.goto_url(target_path, new_tab)
 }
 
 App.explore_overview_status = (text) => {
@@ -2154,6 +2146,10 @@ App.close_corner_msg = () => {
 
 App.check_cmd = () => {
   if (!App.storage.cmd) {
+    return false
+  }
+
+  if ((App.storage.cmd.kind === `next`) && !App.post) {
     return false
   }
 

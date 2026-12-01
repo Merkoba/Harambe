@@ -864,8 +864,15 @@ def next_post(post_type: str | None = None) -> Any:
     if pid <= 0:
         return stay()
 
+    user = get_user()
+    admin = bool(user and user.admin)
+    max_posts = 0 if (admin or target_user_id) else config.list_max_posts
+
     db_post = database.get_next_post(
-        post_id=pid, user_id=target_user_id, post_type=post_type
+        post_id=pid,
+        user_id=target_user_id,
+        post_type=post_type,
+        max_posts=max_posts,
     )
 
     if db_post:

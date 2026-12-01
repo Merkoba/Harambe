@@ -248,8 +248,8 @@ class Config:
         # Maximum page size allowed for the list pages
         self.list_max_page_size: int = 250
 
-        # Maximum posts allowed to be shown in the public list page
-        # Only affects public listings (does not limit admins or a user's own history via You -> Browse)
+        # Maximum posts allowed in the public list page and /next navigation
+        # Only affects public browsing (does not limit admins or a user's own history via You -> Browse/Explore)
         # If 0 it will allow showing all posts
         self.list_max_posts: int = 0
 

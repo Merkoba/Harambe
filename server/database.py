@@ -1551,7 +1551,9 @@ def get_next_post(
     post_id: int,
     user_id: int | None = None,
     post_type: str | None = None,
+    max_posts: int = 0,
 ) -> Post | None:
+    """Return the next older post in scope, wrapping to the newest post at the end of the window."""
     type_filter = build_post_type_filter(post_type)
 
     if type_filter is None:
@@ -1570,12 +1572,45 @@ def get_next_post(
         type_clauses, type_params = type_filter
         where_parts.extend(type_clauses)
         params.extend(type_params)
-        where_parts.append("(p.date < ? or (p.date = ? and p.id < ?))")
-        params.extend([post.date, post.date, post.id])
-        where_sql = " and ".join(where_parts)
-        query = f"select p.* from {from_clause} where {where_sql} order by p.date desc, p.id desc limit 1"
-        c.execute(query, params)
+        base_where = " and ".join(where_parts)
+
+        if max_posts > 0:
+            # Restrict stepping to the newest `max_posts` posts in scope.
+            next_query = (
+                "select * from ("
+                f"select p.* from {from_clause} where {base_where}"
+                " order by p.date desc, p.id desc limit ?"
+                ") as recent"
+                " where (recent.date < ? or (recent.date = ? and recent.id < ?))"
+                " order by recent.date desc, recent.id desc limit 1"
+            )
+
+            next_params = [*params, max_posts, post.date, post.date, post.id]
+        else:
+            next_query = (
+                f"select p.* from {from_clause} where {base_where}"
+                " and (p.date < ? or (p.date = ? and p.id < ?))"
+                " order by p.date desc, p.id desc limit 1"
+            )
+
+            next_params = [*params, post.date, post.date, post.id]
+
+        c.execute(next_query, next_params)
         row = c.fetchone()
+
+        # Wrap back to the newest post in scope when no older post remains in the window.
+        if not row:
+            wrap_query = (
+                f"select p.* from {from_clause} where {base_where}"
+                " order by p.date desc, p.id desc limit 1"
+            )
+
+            c.execute(wrap_query, params)
+            row = c.fetchone()
+
+            # Stay put instead of reloading the same post if it is the only option.
+            if row and (int(row["id"]) == post_id):
+                row = None
     finally:
         conn.close()
 

@@ -820,32 +820,6 @@ def get_file_info(name: str) -> tuple[int, str, str] | None:
     return info
 
 
-def get_next_post(
-    post_id: int,
-    user_id: int | None = None,
-    post_type: str | None = None,
-) -> Post | None:
-    db_post = database.get_next_post(post_id, user_id=user_id, post_type=post_type)
-
-    if db_post:
-        return make_post(db_post, utils.now())
-
-    return None
-
-
-def get_random_post(
-    used_ids: list[int],
-    user_id: int | None = None,
-    post_type: str | None = None,
-) -> Post | None:
-    db_post = database.get_random_post(used_ids, user_id=user_id, post_type=post_type)
-
-    if db_post:
-        return make_post(db_post, utils.now())
-
-    return None
-
-
 def parse_post_ids(ids: Any) -> list[int]:
     if not isinstance(ids, list):
         return []
