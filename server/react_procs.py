@@ -106,7 +106,7 @@ def make_reaction(reaction: DbReaction, now: int, include_ip: bool = False) -> R
         uname = reaction.author.name or "Anon"
         listed = reaction.author.lister
     else:
-        username = "?"
+        username = "Anon"
         uname = "Anon"
         listed = False
 
@@ -257,7 +257,7 @@ REACTION_SQL_SORT_COLS = {
     "ip": "coalesce(r.ip, '') collate nocase",
     "pname": "coalesce(nullif(p.title, ''), nullif(p.original, ''), p.name, '?') collate nocase",
     "ptitle": "coalesce(nullif(p.title, ''), nullif(p.original, ''), p.name, '?') collate nocase",
-    "username": "case when u.username is not null and u.username != '' then u.username else '?' end collate nocase",
+    "username": "case when u.username is not null and u.username != '' then u.username else 'Anon' end collate nocase",
     "uname": "case when u.name is not null and u.name != '' then u.name else 'Anon' end collate nocase",
 }
 

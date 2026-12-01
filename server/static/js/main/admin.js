@@ -832,21 +832,38 @@ App.update_mod_user_ui = (items, what, value) => {
       }
     }
     else if (what === `name`) {
-      let name_str = String(value).trim() || `Anon`
-      item.dataset.name = name_str
-      let btn = DOM.el(`.admin_user`, item)
-
-      if (btn) {
-        btn.textContent = name_str
-      }
-    }
-    else if ((what === `username`) || (what === `mark`)) {
-      item.dataset[what] = String(value).trim()
+      let raw_name = String(value).trim()
+      item.dataset.name = raw_name
       let cell = DOM.el(`.user_name_cell`, item)
 
       if (cell) {
-        let uname = item.dataset.username || ``
+        let display_name = raw_name || `-`
+        cell.textContent = display_name
+        cell.title = display_name
+      }
+    }
+    else if (what === `username`) {
+      let uname = String(value).trim()
+      item.dataset.username = uname
+      let cell = DOM.el(`.user_username_cell`, item)
+
+      if (cell) {
         let mark = item.dataset.mark || ``
+        cell.title = mark ? `${uname} | ${mark}` : uname
+        let btn = DOM.el(`.admin_user`, cell)
+
+        if (btn) {
+          btn.textContent = uname
+        }
+      }
+    }
+    else if (what === `mark`) {
+      let mark = String(value).trim()
+      item.dataset.mark = mark
+      let cell = DOM.el(`.user_username_cell`, item)
+
+      if (cell) {
+        let uname = item.dataset.username || ``
         cell.title = mark ? `${uname} | ${mark}` : uname
       }
     }
@@ -1639,13 +1656,23 @@ App.doc_click = (e, mode) => {
     App.on_checkbox_click(e)
   }
   else if (e.target.classList.contains(`admin_user`)) {
-    let name = item.dataset.uploader || item.dataset.uname || item.dataset.name
+    let display_name = item.dataset.uploader || item.dataset.uname || item.dataset.name
+    let username = item.dataset.username
+    let name = display_name
+    let tooltip = ``
 
-    if (!name && App.is_admin) {
-      name = item.dataset.username
+    if (App.mode && App.mode.includes(`admin`) && username) {
+      name = username
+
+      if (display_name && (display_name !== username)) {
+        tooltip = `${username} (${display_name})`
+      }
+    }
+    else if (!name && App.is_admin) {
+      name = username
     }
 
-    App.show_user_opts(item.dataset.user_id, name)
+    App.show_user_opts(item.dataset.user_id, name, tooltip)
   }
   else if (e.target.classList.contains(`admin_ip`)) {
     let ip = item.dataset.ip

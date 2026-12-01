@@ -86,9 +86,15 @@
             <div class="header_text" data-sort="size">Size</div>
         </div>
 
+        {% if mode == "admin_posts" %}
+        <div id="uploader" class="table_cell" title="The username of the user that uploaded this">
+            <div class="header_text" data-sort="username">User</div>
+        </div>
+        {% else %}
         <div id="uploader" class="table_cell" title="The name of the user that uploaded this">
             <div class="header_text" data-sort="uploader">User</div>
         </div>
+        {% endif %}
 
         <div id="date" class="table_cell" title="The date when this post was created">
             <div class="header_text" data-sort="date">Date</div>
@@ -150,8 +156,8 @@
 
             <!-- User -->
             {% if mode == "admin_posts" %}
-            <div class="table_cell" title="{{item.username}}">
-                <div class="uploader admin_user button">{{item.uploader_str}}</div>
+            <div class="table_cell" title="{{item.username}}{% if item.uploader_str and item.uploader_str != item.username %} ({{item.uploader_str}}){% endif %}">
+                <div class="uploader admin_user button">{{item.username}}</div>
             </div>
             {% else %}
             <div class="table_cell" title="{{item.uploader_str}}">

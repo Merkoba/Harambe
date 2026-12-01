@@ -375,7 +375,8 @@ App.setup_sort_opts = (show = false) => {
 
 App.setup_user_opts = (show = false, parent = ``) => {
   let name = `user`
-  let [title, title_tooltip] = App.format_user_menu_name(App.user_opts_name)
+  let [title, full_name] = App.format_user_menu_name(App.user_opts_name)
+  let title_tooltip = App.user_opts_tooltip || full_name
 
   App.make_opts({
     name,
@@ -511,14 +512,16 @@ App.format_user_menu_name = (name) => {
 
 App.update_user_opts_title = (name, prefix = ``) => {
   let [short_name, full_name] = App.format_user_menu_name(App.user_opts_name)
+  let base_tooltip = App.user_opts_tooltip || full_name
   let title = prefix ? `${prefix}: ${short_name}` : short_name
-  let tooltip = prefix ? `${prefix}: ${full_name}` : full_name
+  let tooltip = prefix ? `${prefix}: ${base_tooltip}` : base_tooltip
   App.set_msg_title(name, title, tooltip)
 }
 
-App.show_user_opts = (user_id, name = ``) => {
+App.show_user_opts = (user_id, name = ``, tooltip = ``) => {
   App.user_opts_user_id = user_id
   App.user_opts_name = name
+  App.user_opts_tooltip = tooltip
   App.setup_user_opts()
   App.update_user_opts_title(`user`)
   App.msg_show(`user`)
@@ -531,8 +534,9 @@ App.setup_user_admin_opts = (show = false, parent = ``) => {
 
   let name = `user_admin`
   let [short_name, full_name] = App.format_user_menu_name(App.user_opts_name)
+  let base_tooltip = App.user_opts_tooltip || full_name
   let title = `Admin: ${short_name}`
-  let title_tooltip = `Admin: ${full_name}`
+  let title_tooltip = `Admin: ${base_tooltip}`
 
   App.make_opts({
     name,

@@ -48,7 +48,11 @@
     <div class="table_row table_header">
         <div class="table_cell checkbox"><input id="checkbox" type="checkbox" title="Select or Unselect All"></div>
 
-        <div id="username" class="table_cell" title="The name of the user">
+        <div id="username" class="table_cell" title="The login username of the user">
+            <div class="header_text" data-sort="username">Username</div>
+        </div>
+
+        <div id="name" class="table_cell" title="The public display name of the user">
             <div class="header_text" data-sort="name">Name</div>
         </div>
 
@@ -128,14 +132,17 @@
                 <input class="select_checkbox" type="checkbox">
             </div>
 
-            <!-- Name -->
+            <!-- Username -->
             {% if item.mark %}
-            <div class="table_cell user_name_cell" title="{{item.username}} | {{item.mark}}">
+            <div class="table_cell user_username_cell" title="{{item.username}} | {{item.mark}}">
             {% else %}
-            <div class="table_cell user_name_cell" title="{{item.username}}">
-            {% endif%}
-                <div class="admin_user button">{{item.name or "-"}}</div>
+            <div class="table_cell user_username_cell" title="{{item.username}}">
+            {% endif %}
+                <div class="admin_user button">{{item.username}}</div>
             </div>
+
+            <!-- Name -->
+            <div class="table_cell user_name_cell" title="{{item.name or '-'}}">{{item.name or "-"}}</div>
 
             <!-- RPM -->
             <div class="table_cell small user_rpm_cell">{{item.rpm_fill}}</div>
