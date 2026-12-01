@@ -33,7 +33,8 @@ def error(s: str) -> tuple[bool, str]:
 
 def get_name(user: User) -> str:
     u = ulid.new()
-    name = str(u.str)[: config.get_post_name_length()].strip()
+    raw = f"{u.str[3:8]}{u.str[10:]}"
+    name = raw[: config.get_post_name_length()].strip()
 
     if user.mark:
         name = f"{name}_{user.mark}".strip()

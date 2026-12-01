@@ -183,7 +183,7 @@ class Config:
 
         # Length of the post name
         # Minimum is 10, maximum is 26
-        self.post_name_length: int = 10
+        self.post_name_length: int = 11
 
         # Requests per minute limit for most endpoints
         self.rate_limit: int = 60
