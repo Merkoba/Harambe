@@ -137,7 +137,7 @@ class Config:
 
         # Position of custom links relative to default links when replace_links is False
         # Accepted values: "top" or "bottom"
-        self.custom_links_position: str = "bottom"
+        self.custom_links_position: str = "top"
 
         # Read the theme files
         self.themes: dict[str, dict[str, Any]] = {}
