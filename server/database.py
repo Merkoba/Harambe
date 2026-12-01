@@ -201,7 +201,8 @@ class PostTypeSpec:
     no_mode: bool = False
 
 
-db_path = "database.sqlite3"
+SERVER_DIR = Path(__file__).resolve().parent
+db_path = str(SERVER_DIR / "database.sqlite3")
 
 POST_TYPES: dict[str, PostTypeSpec] = {
     "video": PostTypeSpec(exts=("mp4", "webm")),

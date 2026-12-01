@@ -329,10 +329,14 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
         if not description:
             return error("No file or description")
 
-        if not config.allow_same_talk:
-            exists = database.get_posts(title=title, description=description)
+        if (not config.allow_same_talk) and (privacy == "public"):
+            # SECURITY: Only dedupe against public talks so private talks cannot
+            # block public submissions or be probed for existence.
+            exists = database.get_posts(
+                title=title, description=description, only_public=True
+            )
 
-            if exists and (privacy == "public"):
+            if exists:
                 return error("Same talk already exists")
 
         make_empty_file(files, seen_files)

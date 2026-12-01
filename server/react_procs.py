@@ -156,7 +156,9 @@ def can_react_to_post(post: database.Post, user: User, post_name: str = "") -> b
         return True
 
     # Holding the unguessable post slug matches /post/<name> link-sharing access.
-    if post_name and hmac.compare_digest(post_name, post.name):
+    if post_name and hmac.compare_digest(
+        post_name.encode("utf-8"), post.name.encode("utf-8")
+    ):
         return True
 
     # Without the slug, only allow posts publicly listed and visible to this caller.
@@ -392,25 +394,56 @@ def get_reactions(
     return reactions, total_str, has_next_page
 
 
-def delete_reactions(ids: list[int]) -> tuple[str, int]:
-    if not ids:
+def parse_reaction_ids(ids: Any) -> list[int]:
+    """Parse a JSON list of positive reaction IDs within SQLite's 64-bit range."""
+
+    if not isinstance(ids, list):
+        return []
+
+    clean: list[int] = []
+    seen: set[int] = set()
+
+    for raw_id in ids:
+        if isinstance(raw_id, bool):
+            continue
+
+        try:
+            rid = int(raw_id)
+        except (TypeError, ValueError):
+            continue
+
+        if (0 < rid <= utils.SQLITE_MAX_INT) and (rid not in seen):
+            seen.add(rid)
+            clean.append(rid)
+
+    return clean
+
+
+def delete_reactions(ids: Any) -> tuple[str, int]:
+    clean_ids = parse_reaction_ids(ids)
+
+    if not clean_ids:
         return utils.bad("Ids were not provided")
 
-    for reaction_id in ids:
+    for reaction_id in clean_ids:
         do_delete_reaction(reaction_id)
 
     utils.bump_cache_epoch()
     return utils.ok("Reaction deleted successfully")
 
 
-def delete_reaction(reaction_id: int, user: User) -> tuple[str, int]:
-    if not reaction_id:
+def delete_reaction(reaction_id: Any, user: User) -> tuple[str, int]:
+    clean_ids = parse_reaction_ids([reaction_id])
+
+    if not clean_ids:
         return utils.bad("Id was not provided")
+
+    rid = clean_ids[0]
 
     if not user:
         return utils.bad("You are not logged in")
 
-    reaction = get_reaction(reaction_id)
+    reaction = get_reaction(rid)
 
     if not reaction:
         return utils.bad("Reaction not found")
@@ -423,7 +456,7 @@ def delete_reaction(reaction_id: int, user: User) -> tuple[str, int]:
             if not user.admin:
                 return utils.bad("You can't delete this reaction")
 
-    do_delete_reaction(reaction_id)
+    do_delete_reaction(rid)
     pname = reaction.pname if reaction.pname != "?" else None
     post_procs.invalidate_post_cache(post_id=reaction.post_id, name=pname)
     return utils.ok("Reaction deleted successfully")

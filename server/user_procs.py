@@ -144,7 +144,7 @@ def parse_user_ids(ids: Any) -> list[int] | None:
         except (TypeError, ValueError):
             return None
 
-        if uid <= 0:
+        if (uid <= 0) or (uid > utils.SQLITE_MAX_INT):
             return None
 
         if uid not in seen:
@@ -712,6 +712,53 @@ def refund_auth_attempt(username: str) -> None:
         utils.error(e)
 
 
+def otp_user_limit(user_id: int) -> tuple[RateLimitItemPerMinute, str]:
+    """Return the global per-user OTP failure limit independent of client IP."""
+    window = max(1, config.auth_fail_window)
+    max_attempts = max(1, config.auth_fails_per_user * 2)
+
+    return (
+        RateLimitItemPerMinute(max_attempts, window),
+        f"otpfail:user:{user_id}",
+    )
+
+
+def consume_otp_attempt(user_id: int, username: str) -> bool:
+    """Reserve both per-IP auth slots and a global per-user OTP attempt slot."""
+
+    if not consume_auth_attempt(username):
+        return False
+
+    try:
+        limiter = get_auth_limiter()
+        otp_item, otp_key = otp_user_limit(user_id)
+
+        if (not limiter.test(otp_item, otp_key)) or (not limiter.hit(otp_item, otp_key)):
+            # Refund the per-IP slots reserved above when the global OTP cap blocks.
+            user_limit, ip_limit = auth_limits(username)
+            decr_limit(limiter, user_limit[0], user_limit[1])
+            decr_limit(limiter, ip_limit[0], ip_limit[1])
+            return False
+
+        return True
+    except Exception as e:
+        # Fail closed: if redis is down, don't allow unlimited OTP guessing.
+        utils.error(e)
+        return False
+
+
+def refund_otp_attempt(user_id: int, username: str) -> None:
+    """Clear per-user and per-IP OTP/auth failure counters after a valid code."""
+    refund_auth_attempt(username)
+
+    try:
+        limiter = get_auth_limiter()
+        otp_item, otp_key = otp_user_limit(user_id)
+        limiter.clear(otp_item, otp_key)
+    except Exception as e:
+        utils.error(e)
+
+
 def register_auth_fail(username: str) -> None:
     try:
         limiter = get_auth_limiter()
@@ -1031,7 +1078,9 @@ def register(request: Request) -> tuple[bool, str, User | None]:
     if config.register_code:
         code = request.form.get("code", "")
 
-        if not hmac.compare_digest(code, config.register_code):
+        if not hmac.compare_digest(
+            code.encode("utf-8"), config.register_code.encode("utf-8")
+        ):
             return False, "Invalid code", None
 
     # Captcha

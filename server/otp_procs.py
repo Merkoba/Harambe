@@ -253,7 +253,7 @@ def confirm_setup(user: User, raw_code: str) -> tuple[bool, str, list[str]]:
     if (not isinstance(raw_code, str)) or (not raw_code.strip()):
         return False, "Missing authentication code", []
 
-    if not user_procs.consume_auth_attempt(user.username):
+    if not user_procs.consume_otp_attempt(user.id, user.username):
         return False, "Too many failed attempts, try again later", []
 
     key = f"{OTP_SETUP_PREFIX}{user.id}"
@@ -300,7 +300,7 @@ def confirm_setup(user: User, raw_code: str) -> tuple[bool, str, list[str]]:
     with contextlib.suppress(Exception):
         utils.redis_delete(key)
 
-    user_procs.refund_auth_attempt(user.username)
+    user_procs.refund_otp_attempt(user.id, user.username)
     return True, "Two-factor authentication enabled", plain_codes
 
 
@@ -446,13 +446,13 @@ def verify_login_challenge(
     if (not isinstance(raw_code, str)) or (not raw_code.strip()):
         return False, "Missing authentication code", None, False
 
-    if not user_procs.consume_auth_attempt(user.username):
+    if not user_procs.consume_otp_attempt(user.id, user.username):
         return False, "Too many failed attempts, try again later", None, False
 
     ok, _ = verify_otp_or_backup(user, raw_code)
 
     if ok:
-        user_procs.refund_auth_attempt(user.username)
+        user_procs.refund_otp_attempt(user.id, user.username)
         clear_login_challenge(token)
         return True, "User logged in successfully", user, True
 

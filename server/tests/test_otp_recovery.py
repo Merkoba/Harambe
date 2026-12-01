@@ -27,10 +27,14 @@ def read_captcha_answer(captcha_key: str) -> int:
 
 def enable_otp_for_user(
     client: FlaskClient,
+    current_password: str,
     expect_new_codes: bool = True,
 ) -> tuple[str, list[str]]:
     """Run the /otp/setup + /otp/confirm flow for the currently logged-in client."""
-    setup_resp = client.post("/otp/setup", json={})
+    setup_resp = client.post(
+        "/otp/setup", json={"current_password": current_password}
+    )
+
     assert setup_resp.status_code == 200
     assert setup_resp.headers.get("Cache-Control") == "no-store"
     setup_data = setup_resp.get_json()
@@ -68,7 +72,7 @@ def test_otp_setup_two_step_login_replay_and_api_upload(
     status_before = client.get("/otp/status").get_json()
     assert status_before["enabled"] is False
     assert status_before["backup_remaining"] == 0
-    secret, backup_codes = enable_otp_for_user(client)
+    secret, backup_codes = enable_otp_for_user(client, "pass12345")
     status_after = client.get("/otp/status").get_json()
     assert status_after["enabled"] is True
     assert status_after["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT
@@ -153,12 +157,12 @@ def test_otp_password_recovery_with_captcha_and_session_invalidation(
     admin_client = app_module.app.test_client()
     login_as(other_client, user)
     login_as(client, user)
-    secret, backup_codes = enable_otp_for_user(client)
+    secret, backup_codes = enable_otp_for_user(client, "oldpass123")
     client.get("/logout")
 
     # Enable OTP on admin too so we can verify admins are blocked from /recover.
     login_as(admin_client, admin)
-    _, admin_backup_codes = enable_otp_for_user(admin_client)
+    _, admin_backup_codes = enable_otp_for_user(admin_client, "bosspass123")
     admin_client.get("/logout")
 
     # Start a pending /login/otp challenge with the old password before recovery to verify invalidation.
@@ -339,14 +343,33 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
     make_user: Callable[..., user_procs.User],
     login_as: Callable[[FlaskClient, user_procs.User], None],
 ) -> None:
-    """Logged-in users can regenerate/disable OTP without OTP; admins see OTP column and can disable it."""
+    """Logged-in users must re-enter current password for OTP mutations; admins can disable OTP."""
     admin = make_user("admin", "adminpass123", admin=True)
     target = make_user("dave", "davepass123")
     login_as(client, target)
-    _, old_codes = enable_otp_for_user(client)
 
-    # Regenerate backup codes replaces previous codes without requiring OTP.
-    regen = client.post("/otp/backup_codes", json={})
+    # Sensitive OTP endpoints reject missing or wrong current_password (stolen session protection).
+    assert client.post("/otp/setup", json={}).status_code == 400
+    assert (
+        client.post("/otp/setup", json={"current_password": "wrong"}).status_code
+        == 400
+    )
+
+    _, old_codes = enable_otp_for_user(client, "davepass123")
+
+    assert client.post("/otp/backup_codes", json={}).status_code == 400
+    assert (
+        client.post(
+            "/otp/backup_codes", json={"current_password": "wrong"}
+        ).status_code
+        == 400
+    )
+
+    # Regenerate backup codes replaces previous codes after verifying current password.
+    regen = client.post(
+        "/otp/backup_codes", json={"current_password": "davepass123"}
+    )
+
     assert regen.status_code == 200
     new_codes = list(regen.get_json()["backup_codes"])
     assert len(new_codes) == otp_procs.BACKUP_CODE_COUNT
@@ -388,7 +411,7 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
 
     # Re-enable OTP on target (preserving existing codes), then verify admin can disable via /edit_user/<id>.
     login_as(client, target)
-    enable_otp_for_user(client, expect_new_codes=False)
+    enable_otp_for_user(client, "davepass123", expect_new_codes=False)
     login_as(client, admin)
     edit_page = client.get(f"/edit_user/{target.id}").get_data(as_text=True)
     assert 'name="otp"' in edit_page
@@ -420,12 +443,15 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
         == otp_procs.BACKUP_CODE_COUNT
     )
 
-    # Re-enable and verify user can disable their own OTP directly via /otp/disable.
+    # Re-enable and verify user can disable their own OTP directly via /otp/disable with current password.
     login_as(client, target)
-    enable_otp_for_user(client, expect_new_codes=False)
+    enable_otp_for_user(client, "davepass123", expect_new_codes=False)
 
     # Clearing backup codes must be blocked while OTP is enabled.
-    clear_blocked = client.post("/otp/backup_codes/clear", json={})
+    clear_blocked = client.post(
+        "/otp/backup_codes/clear", json={"current_password": "davepass123"}
+    )
+
     assert clear_blocked.status_code == 400
 
     assert (
@@ -433,7 +459,16 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
         == otp_procs.BACKUP_CODE_COUNT
     )
 
-    self_disable = client.post("/otp/disable", json={})
+    assert client.post("/otp/disable", json={}).status_code == 400
+    assert (
+        client.post("/otp/disable", json={"current_password": "wrong"}).status_code
+        == 400
+    )
+
+    self_disable = client.post(
+        "/otp/disable", json={"current_password": "davepass123"}
+    )
+
     assert self_disable.status_code == 200
     assert self_disable.get_json()["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT
     refreshed_self = user_procs.get_user(target.id)
@@ -456,7 +491,10 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
     login_as(client, user)
 
     # Generate backup codes without enabling OTP.
-    gen_resp = client.post("/otp/backup_codes", json={})
+    gen_resp = client.post(
+        "/otp/backup_codes", json={"current_password": "erinpass123"}
+    )
+
     assert gen_resp.status_code == 200
     assert gen_resp.headers.get("Cache-Control") == "no-store"
     gen_data = gen_resp.get_json()
@@ -523,7 +561,9 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
     login_as(admin_client, admin)
 
     admin_codes = list(
-        admin_client.post("/otp/backup_codes", json={}).get_json()["backup_codes"]
+        admin_client.post(
+            "/otp/backup_codes", json={"current_password": "chiefpass123"}
+        ).get_json()["backup_codes"]
     )
 
     admin_client.get("/logout")
@@ -542,7 +582,10 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
     assert b"Invalid username or backup code" in admin_rec.data
 
     # Enabling OTP preserves existing standalone backup codes instead of overwriting them.
-    setup_data = client.post("/otp/setup", json={}).get_json()
+    setup_data = client.post(
+        "/otp/setup", json={"current_password": "erinnewpass456"}
+    ).get_json()
+
     secret = str(setup_data["secret"])
     totp_code = pyotp.TOTP(secret).at((utils.now() // 30 - 1) * 30)
     confirm_resp = client.post("/otp/confirm", json={"code": totp_code})
@@ -570,14 +613,22 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
     )
 
     # Disabling OTP keeps remaining backup codes; clearing then removes them completely.
-    disable_resp = client.post("/otp/disable", json={})
+    disable_resp = client.post(
+        "/otp/disable", json={"current_password": "erinnewpass456"}
+    )
+
     assert disable_resp.status_code == 200
 
     assert (
         disable_resp.get_json()["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT - 2
     )
 
-    clear_resp = client.post("/otp/backup_codes/clear", json={})
+    assert client.post("/otp/backup_codes/clear", json={}).status_code == 400
+
+    clear_resp = client.post(
+        "/otp/backup_codes/clear", json={"current_password": "erinnewpass456"}
+    )
+
     assert clear_resp.status_code == 200
     assert clear_resp.get_json()["backup_remaining"] == 0
     assert client.get("/otp/status").get_json()["backup_remaining"] == 0
@@ -597,3 +648,61 @@ def test_standalone_backup_codes_recovery_clear_and_otp_preservation(
 
     assert cleared_rec.status_code == 200
     assert b"Invalid username or backup code" in cleared_rec.data
+
+
+def test_distributed_otp_brute_force_blocked_globally_per_user(
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Global per-user OTP cap blocks distributed guesses across distinct IPs and fresh challenges."""
+    config.auth_fails_per_user = 2
+    user = make_user("frank", "frankpass123")
+    setup_client = app_module.app.test_client()
+    login_as(setup_client, user)
+    secret, _ = enable_otp_for_user(setup_client, "frankpass123")
+    setup_client.get("/logout")
+
+    # Exhaust the global per-user OTP budget (auth_fails_per_user * 2 = 4) using a new IP each time.
+    for i in range(4):
+        attacker = app_module.app.test_client()
+        ip = f"198.51.100.{i + 1}"
+
+        step1 = attacker.post(
+            "/login",
+            data={"username": "frank", "password": "frankpass123"},
+            environ_base={"REMOTE_ADDR": ip},
+        )
+
+        assert step1.status_code == 302
+        assert "/login/otp" in step1.headers["Location"]
+
+        bad = attacker.post(
+            "/login/otp",
+            data={"otp_code": "000000"},
+            environ_base={"REMOTE_ADDR": ip},
+        )
+
+        assert bad.status_code == 200
+        assert b"Invalid authentication code" in bad.data
+
+    # A 5th distinct IP with a fresh challenge is blocked even with a valid code.
+    blocked_client = app_module.app.test_client()
+
+    blocked_step1 = blocked_client.post(
+        "/login",
+        data={"username": "frank", "password": "frankpass123"},
+        environ_base={"REMOTE_ADDR": "198.51.100.99"},
+    )
+
+    assert blocked_step1.status_code == 302
+    live_code = pyotp.TOTP(secret).now()
+
+    blocked_step2 = blocked_client.post(
+        "/login/otp",
+        data={"otp_code": live_code},
+        environ_base={"REMOTE_ADDR": "198.51.100.99"},
+    )
+
+    assert blocked_step2.status_code == 200
+    assert b"Too many failed attempts" in blocked_step2.data
+    assert blocked_client.get("/get_icons").status_code == 302

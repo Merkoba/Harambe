@@ -44,6 +44,9 @@ from user_procs import User
 if TYPE_CHECKING:
     from contact_procs import ContactMessage
 
+SERVER_DIR = Path(__file__).resolve().parent
+SQLITE_MAX_INT = (1 << 63) - 1
+SQLITE_MIN_INT = -(1 << 63)
 Items = list[Post] | list[Reaction] | list[User] | list["ContactMessage"]
 CAPTCHA_KEY_PREFIX = "captcha_"
 CAPTCHA_KEY_RE = re.compile(r"^captcha_[0-9a-f]{32}$")
@@ -268,11 +271,13 @@ def time_ago(start_time: int, end_time: int) -> str:
 
 
 def files_dir() -> Path:
-    return Path(config.files_dir)
+    path = Path(config.files_dir)
+    return path if path.is_absolute() else (SERVER_DIR / path)
 
 
 def samples_dir() -> Path:
-    return Path(config.samples_dir)
+    path = Path(config.samples_dir)
+    return path if path.is_absolute() else (SERVER_DIR / path)
 
 
 def log(s: str) -> None:
@@ -327,7 +332,7 @@ def clean_title(title: str) -> str:
 
 
 def load_icons() -> list[str]:
-    icons = [icon.stem for icon in Path("static/icons").glob("*.gif")]
+    icons = [icon.stem for icon in (SERVER_DIR / "static" / "icons").glob("*.gif")]
     icons.sort()
     return icons
 
@@ -420,7 +425,7 @@ def get_banners() -> list[str]:
 
     if (not items) or ((now_mono - ts) > STATIC_ASSET_CACHE_TTL):
         fresh: list[str] = []
-        custom_path = Path("static/img/custom_banners")
+        custom_path = SERVER_DIR / "static" / "img" / "custom_banners"
 
         if custom_path.exists():
             fresh = sorted(
@@ -432,7 +437,7 @@ def get_banners() -> list[str]:
         if not fresh:
             fresh = sorted(
                 f"banners/{f.name}"
-                for f in Path("static/img/banners").glob("*")
+                for f in (SERVER_DIR / "static" / "img" / "banners").glob("*")
                 if not f.name.startswith(".")
             )
 
@@ -1974,7 +1979,7 @@ def get_favicon() -> str:
     ts: float = FAVICON_CACHE["ts"]
 
     if (ts <= 0.0) or ((now_mono - ts) > STATIC_ASSET_CACHE_TTL):
-        custom_path = Path("static/img/custom_favicon.png")
+        custom_path = SERVER_DIR / "static" / "img" / "custom_favicon.png"
 
         FAVICON_CACHE["value"] = (
             "custom_favicon.png" if custom_path.exists() else "favicon.png"

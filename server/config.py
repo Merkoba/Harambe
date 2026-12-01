@@ -18,10 +18,17 @@ import utils
 import icons
 
 
+SERVER_DIR = Path(__file__).resolve().parent
+RELOAD_DEBOUNCE_SECONDS = 0.15
+config_lock = threading.RLock()
+
+
 class FileChangeHandler(FileSystemEventHandler):
     def __init__(self, target_config: Config) -> None:
         self.config: Config = target_config
         self.path: Path = target_config.path.resolve()
+        self.timer_lock: threading.Lock = threading.Lock()
+        self.reload_timer: threading.Timer | None = None
 
     def matches(self, path: str | bytes) -> bool:
         """Return True if an event path refers to the watched config file."""
@@ -33,11 +40,27 @@ class FileChangeHandler(FileSystemEventHandler):
 
         return Path(path_str).resolve() == self.path
 
+    def do_reload(self) -> None:
+        """Execute a debounced hot reload of the watched config file."""
+        self.config.read(from_watcher=True)
+
+    def schedule_reload(self) -> None:
+        """Debounce rapid editor save events (truncate -> write -> close)."""
+
+        with self.timer_lock:
+            if self.reload_timer is not None:
+                self.reload_timer.cancel()
+
+            timer = threading.Timer(RELOAD_DEBOUNCE_SECONDS, self.do_reload)
+            timer.daemon = True
+            self.reload_timer = timer
+            timer.start()
+
     def handle_path(self, event: Any, path: str | bytes) -> None:
         """Reload config when a file event targets the watched config path."""
 
-        if not event.is_directory and self.matches(path):
-            self.config.read()
+        if (not event.is_directory) and self.matches(path):
+            self.schedule_reload()
 
     def on_modified(self, event: Any) -> None:
         self.handle_path(event, event.src_path)
@@ -71,7 +94,7 @@ class Config:
         else:
             self.reference = None
 
-        self.path: Path = Path("config.toml")
+        self.path: Path = SERVER_DIR / "config.toml"
         self.version: int = 0
 
         # List of links to show in the index page
@@ -695,66 +718,134 @@ class Config:
     def get_post_name_length(self) -> int:
         return max(min(self.post_name_length, 26), 10)
 
-    def read(self) -> None:
+    def get_active_theme(self) -> tuple[str, dict[str, Any]]:
+        """Return the active theme key and dict, falling back to default if missing."""
+
+        if self.theme in self.themes:
+            return self.theme, self.themes[self.theme]
+
+        default_theme = self.reference.theme if self.reference else "blossom"
+
+        if default_theme in self.themes:
+            return default_theme, self.themes[default_theme]
+
+        if self.themes:
+            first_key = next(iter(self.themes))
+            return first_key, self.themes[first_key]
+
+        return self.theme, {}
+
+    def read(self, *, from_watcher: bool = False) -> None:
         def defvalue(name: str) -> Any:
             return copy.deepcopy(getattr(self.reference, name))
 
         def set_value(c: dict[str, Any], name: str) -> None:
-            setattr(self, name, c.get(name, defvalue(name)))
+            default_val = defvalue(name)
 
-        try:
-            with self.path.open("rb") as f:
-                c = tomllib.load(f)
-        except Exception as e:
-            utils.error(e)
-            return
+            if name not in c:
+                setattr(self, name, default_val)
+                return
 
-        # Get all instance attributes that don't start with underscore and aren't methods/properties
-        config_attrs = [
-            attr
-            for attr in dir(self)
-            if not attr.startswith("_")
-            and not callable(getattr(self, attr))
-            and attr
-            not in (
-                "links",
-                "reference",
-                "path",
-                "themes",
-                "icons",
-                "media_icons",
-                "version",
-            )
-        ]
+            val = c[name]
 
-        # Automatically set values for all config attributes
-        for attr in config_attrs:
-            set_value(c, attr)
+            # Validate TOML value type against the default (bool is a subclass of int).
+            if isinstance(default_val, bool):
+                valid = isinstance(val, bool)
+            elif isinstance(default_val, int):
+                valid = isinstance(val, int) and (not isinstance(val, bool))
+            elif isinstance(default_val, float):
+                valid = isinstance(val, (int, float)) and (not isinstance(val, bool))
 
-        # Links
-        try:
-            custom_links = [
-                Link(
-                    name=link["name"],
-                    url=link["url"],
-                    icon=link.get("icon", ""),
-                    target=link.get("target", "_self"),
-                    info=link.get("info", ""),
+                if valid:
+                    val = float(val)
+            elif isinstance(default_val, list):
+                valid = isinstance(val, list) and all(
+                    isinstance(item, str) for item in val
                 )
-                for link in c.get("links", [])
-            ]
-        except Exception as e:
-            utils.error(f"Invalid links config: {e}")
-        else:
-            if custom_links:
-                if self.replace_links:
-                    self.links = custom_links
-                else:
-                    self.links = defvalue("links") + custom_links
             else:
-                self.links = defvalue("links")
+                valid = isinstance(val, type(default_val))
 
-        self.version += 1
+            if valid:
+                setattr(self, name, val)
+            else:
+                utils.error(
+                    f"Invalid config value type for '{name}': expected {type(default_val).__name__}"
+                )
+
+                setattr(self, name, default_val)
+
+        with config_lock:
+            if not self.path.is_file():
+                return
+
+            try:
+                raw = self.path.read_bytes()
+            except Exception as e:
+                utils.error(e)
+                return
+
+            # Editors that truncate in place briefly produce a 0-byte file;
+            # keep current settings instead of resetting everything to defaults.
+            if from_watcher and (not raw.strip()):
+                return
+
+            try:
+                c = tomllib.loads(raw.decode("utf-8"))
+            except Exception as e:
+                utils.error(e)
+                return
+
+            # Get all instance attributes that don't start with underscore and aren't methods/properties
+            config_attrs = [
+                attr
+                for attr in dir(self)
+                if not attr.startswith("_")
+                and not callable(getattr(self, attr))
+                and attr
+                not in (
+                    "links",
+                    "reference",
+                    "path",
+                    "themes",
+                    "icons",
+                    "media_icons",
+                    "version",
+                )
+            ]
+
+            # Automatically set values for all config attributes
+            for attr in config_attrs:
+                set_value(c, attr)
+
+            # Links
+            raw_links = c.get("links", [])
+
+            if not isinstance(raw_links, list):
+                utils.error("Invalid links config: links must be a list")
+            else:
+                try:
+                    custom_links = [
+                        Link(
+                            name=str(link["name"]),
+                            url=str(link["url"]),
+                            icon=str(link.get("icon", "")),
+                            target=str(link.get("target", "_self")),
+                            info=str(link.get("info", "")),
+                        )
+                        for link in raw_links
+                    ]
+                except Exception as e:
+                    utils.error(f"Invalid links config: {e}")
+                else:
+                    if custom_links:
+                        if self.replace_links:
+                            self.links = custom_links
+                        else:
+                            self.links = defvalue("links") + custom_links
+                    else:
+                        self.links = defvalue("links")
+
+            self.version += 1
 
     def read_themes(self) -> None:
         themes_dir = Path(__file__).parent / "themes"

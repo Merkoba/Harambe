@@ -105,7 +105,7 @@ App.edit_name = () => {
   })
 }
 
-App.edit_password = () => {
+App.prompt_current_password = (callback) => {
   App.prompt_text({
     placeholder: `Type your current password`,
     max: App.max_password_length,
@@ -115,12 +115,18 @@ App.edit_password = () => {
         return
       }
 
-      App.user_mod_input(`password`, ``, `password`, (what, value, vtype) => {
-        App.do_user_edit(what, value, vtype, `Password`, null, {
-          current_password,
-        })
-      })
+      callback(current_password)
     },
+  })
+}
+
+App.edit_password = () => {
+  App.prompt_current_password((current_password) => {
+    App.user_mod_input(`password`, ``, `password`, (what, value, vtype) => {
+      App.do_user_edit(what, value, vtype, `Password`, null, {
+        current_password,
+      })
+    })
   })
 }
 
@@ -274,7 +280,9 @@ App.setup_otp_modal_events = () => {
   }
 
   DOM.ev(`#otp_enable_btn`, `click`, () => {
-    App.start_otp_setup()
+    App.prompt_current_password((current_password) => {
+      App.start_otp_setup(current_password)
+    })
   })
 
   DOM.ev(`#otp_setup_back_btn`, `click`, () => {
@@ -292,7 +300,9 @@ App.setup_otp_modal_events = () => {
       App.confirmbox({
         message: `Generate new backup codes?\nYour previous unused codes will stop working`,
         callback_yes: () => {
-          App.regenerate_otp_codes()
+          App.prompt_current_password((current_password) => {
+            App.regenerate_otp_codes(current_password)
+          })
         },
         question: false,
       })
@@ -300,14 +310,18 @@ App.setup_otp_modal_events = () => {
       return
     }
 
-    App.regenerate_otp_codes()
+    App.prompt_current_password((current_password) => {
+      App.regenerate_otp_codes(current_password)
+    })
   })
 
   DOM.ev(`#otp_clear_btn`, `click`, () => {
     App.confirmbox({
       message: `Clear all backup codes?\nYou will not be able to recover your password with them`,
       callback_yes: () => {
-        App.clear_otp_codes()
+        App.prompt_current_password((current_password) => {
+          App.clear_otp_codes(current_password)
+        })
       },
       question: false,
     })
@@ -321,7 +335,9 @@ App.setup_otp_modal_events = () => {
     App.confirmbox({
       message: msg,
       callback_yes: () => {
-        App.disable_otp()
+        App.prompt_current_password((current_password) => {
+          App.disable_otp(current_password)
+        })
       },
       question: false,
     })
@@ -392,7 +408,7 @@ App.load_otp_modal = async () => {
   App.set_otp_view(`manage`)
 }
 
-App.start_otp_setup = async () => {
+App.start_otp_setup = async (current_password) => {
   App.set_otp_view(`loading`)
 
   let response
@@ -403,15 +419,17 @@ App.start_otp_setup = async () => {
       headers: {
         "Content-Type": `application/json`,
       },
-      body: JSON.stringify({}),
+      body: JSON.stringify({current_password}),
     })
   }
   catch (err) {
+    App.set_otp_view(`manage`)
     App.popmsg(`Could not start OTP setup`)
     return
   }
 
   if (!response.ok) {
+    App.set_otp_view(`manage`)
     App.feedback(response)
     return
   }
@@ -496,7 +514,7 @@ App.confirm_otp_setup = async () => {
   }
 }
 
-App.regenerate_otp_codes = async () => {
+App.regenerate_otp_codes = async (current_password) => {
   if (App.otp_busy) {
     return
   }
@@ -510,7 +528,7 @@ App.regenerate_otp_codes = async () => {
       headers: {
         "Content-Type": `application/json`,
       },
-      body: JSON.stringify({}),
+      body: JSON.stringify({current_password}),
     })
   }
   catch (err) {
@@ -532,7 +550,7 @@ App.regenerate_otp_codes = async () => {
   App.show_otp_backup_codes(codes)
 }
 
-App.clear_otp_codes = async () => {
+App.clear_otp_codes = async (current_password) => {
   if (App.otp_busy) {
     return
   }
@@ -546,7 +564,7 @@ App.clear_otp_codes = async () => {
       headers: {
         "Content-Type": `application/json`,
       },
-      body: JSON.stringify({}),
+      body: JSON.stringify({current_password}),
     })
   }
   catch (err) {
@@ -569,7 +587,7 @@ App.clear_otp_codes = async () => {
   App.popmsg(`Backup codes cleared`)
 }
 
-App.disable_otp = async () => {
+App.disable_otp = async (current_password) => {
   if (App.otp_busy) {
     return
   }
@@ -583,7 +601,7 @@ App.disable_otp = async () => {
       headers: {
         "Content-Type": `application/json`,
       },
-      body: JSON.stringify({}),
+      body: JSON.stringify({current_password}),
     })
   }
   catch (err) {

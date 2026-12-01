@@ -73,7 +73,7 @@ def get_secret_key() -> str:
     if key and (key != "fixthis"):
         return key
 
-    path = Path(".secret_key")
+    path = utils.SERVER_DIR / ".secret_key"
 
     if path.exists():
         saved = path.read_text("utf-8").strip()
@@ -278,7 +278,7 @@ def resolve_explore_user() -> tuple[bool, int | None]:
         except ValueError:
             return False, None
 
-        if (target_id <= 0) or (not user):
+        if (target_id <= 0) or (target_id > utils.SQLITE_MAX_INT) or (not user):
             return False, None
 
         if (user.id != target_id) and (not user.admin):
@@ -430,6 +430,9 @@ def parse_int_arg(raw: Any, default: int = 0, min_val: int | None = None) -> int
     except (TypeError, ValueError):
         return default
 
+    if (value < utils.SQLITE_MIN_INT) or (value > utils.SQLITE_MAX_INT):
+        return default
+
     if (min_val is not None) and (value < min_val):
         return min_val
 
@@ -476,7 +479,7 @@ def common_configs(
     login_enabled: bool | None = None,
     register_enabled: bool | None = None,
 ) -> dict[str, Any]:
-    theme = config.themes.get(config.theme, {})
+    theme_key, theme = config.get_active_theme()
     colors = theme.get("colors", {})
     magics, themes, theme_colors = get_static_configs()
     font_family = str(config.font_family)
@@ -538,7 +541,7 @@ def common_configs(
         "media_icons": config.media_icons,
         "themes": themes,
         "theme_colors": theme_colors,
-        "theme": config.theme,
+        "theme": theme_key,
         "max_title_length": config.max_title_length,
         "max_name_length": config.max_user_name_length,
         "max_username_length": config.max_user_username_length,
@@ -846,9 +849,9 @@ def next_post(post_type: str | None = None) -> Any:
     if not post_id:
         return stay()
 
-    try:
-        pid = int(post_id)
-    except ValueError:
+    pid = parse_int_arg(post_id, default=0)
+
+    if pid <= 0:
         return stay()
 
     db_post = database.get_next_post(
@@ -1539,6 +1542,20 @@ def otp_status() -> Any:
     )
 
 
+def verify_current_password(user: User, raw_body: Any) -> tuple[bool, str]:
+    """Validate current_password from a JSON body for sensitive account actions."""
+    data = raw_body if isinstance(raw_body, dict) else {}
+    current_password = data.get("current_password", "")
+
+    if (not isinstance(current_password, str)) or (not current_password):
+        return False, "Current password required"
+
+    if not user_procs.verify_user_password(user, current_password):
+        return False, "Invalid current password"
+
+    return True, ""
+
+
 @app.route("/otp/setup", methods=["POST"])
 @limiter.limit(rate_limit(10))
 @payload_check()
@@ -1548,6 +1565,11 @@ def otp_setup() -> Any:
 
     if not user:
         return error_json
+
+    ok_pw, pw_msg = verify_current_password(user, request.get_json(silent=True))
+
+    if not ok_pw:
+        return utils.bad(pw_msg)
 
     ok, msg, data = otp_procs.start_setup(user)
 
@@ -1567,7 +1589,8 @@ def otp_confirm() -> Any:
     if not user:
         return error_json
 
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     raw_code = data.get("code", "")
     code = raw_code if isinstance(raw_code, str) else ""
     ok, msg, codes = otp_procs.confirm_setup(user, code)
@@ -1595,6 +1618,11 @@ def otp_backup_codes() -> Any:
     if not user:
         return error_json
 
+    ok_pw, pw_msg = verify_current_password(user, request.get_json(silent=True))
+
+    if not ok_pw:
+        return utils.bad(pw_msg)
+
     ok, msg, codes = otp_procs.regenerate_backup_codes(user)
 
     if not ok:
@@ -1620,6 +1648,11 @@ def otp_backup_codes_clear() -> Any:
     if not user:
         return error_json
 
+    ok_pw, pw_msg = verify_current_password(user, request.get_json(silent=True))
+
+    if not ok_pw:
+        return utils.bad(pw_msg)
+
     ok, msg = otp_procs.clear_backup_codes(user)
 
     if not ok:
@@ -1637,6 +1670,11 @@ def otp_disable() -> Any:
 
     if not user:
         return error_json
+
+    ok_pw, pw_msg = verify_current_password(user, request.get_json(silent=True))
+
+    if not ok_pw:
+        return utils.bad(pw_msg)
 
     ok, msg = otp_procs.disable_otp(user)
 
@@ -1702,7 +1740,7 @@ def welcome() -> Any:
         return redirect(url_for("login"))
 
     next_url = safe_next_url(request.args.get("next", ""))
-    current_theme = config.theme
+    current_theme, _ = config.get_active_theme()
     theme_items: list[dict[str, Any]] = []
 
     for key, data in config.themes.items():
@@ -1717,7 +1755,7 @@ def welcome() -> Any:
                 "description": data.get("description", ""),
                 "colors": colors,
                 "tone": tone,
-                "is_default": key == config.theme,
+                "is_default": key == current_theme,
             }
         )
 
@@ -2073,10 +2111,11 @@ def add_reaction() -> Any:
 @payload_check()
 @admin_required
 def delete_reactions() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
 
-    if not ids:
+    if (not isinstance(ids, list)) or (not ids):
         return error_json
 
     return react_procs.delete_reactions(ids)
@@ -2091,10 +2130,11 @@ def delete_reaction() -> Any:
     if not user:
         return error_json
 
-    data = request.get_json(silent=True) or {}
-    id_ = data.get("id", None)
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
+    id_ = parse_int_arg(data.get("id", 0), default=0)
 
-    if not id_:
+    if id_ <= 0:
         return error_json
 
     return react_procs.delete_reaction(id_, user)

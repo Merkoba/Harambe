@@ -3,7 +3,9 @@ from __future__ import annotations
 # Standard
 import socket
 import zipfile
+from collections.abc import Callable
 from io import BytesIO
+from pathlib import Path
 from typing import Any
 
 # Libraries
@@ -11,9 +13,11 @@ import pytest
 from flask.testing import FlaskClient
 
 # Modules
+import app as app_module
 import post_procs
+import user_procs
 import utils
-from config import config
+from config import Config, config
 
 
 def build_zip_bytes(entries: list[tuple[str, bytes]]) -> bytes:
@@ -180,3 +184,116 @@ def test_payload_check_returns_413_for_large_post_and_414_for_long_get(
     # /terms uses @payload_check() with default max_get=2048.
     oversized_get = client.get(f"/terms?pad={'a' * 2200}")
     assert oversized_get.status_code == 414
+
+
+def test_non_ascii_register_code_and_malformed_ids_do_not_500(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Non-ASCII register codes, >int64 values, and wrong JSON types return clean errors, not 500."""
+    config.register_code = "secret123"
+
+    reg = client.post(
+        "/register",
+        data={
+            "username": "unicodeuser",
+            "password": "password123",
+            "password_2": "password123",
+            "code": "🔥badcode",
+        },
+    )
+
+    assert reg.status_code == 200
+    assert b"Invalid code" in reg.data
+
+    huge = str(utils.SQLITE_MAX_INT + 10)
+    assert app_module.parse_int_arg(huge, default=0) == 0
+    assert post_procs.parse_post_ids([huge, 1, "bad"]) == [1]
+    assert post_procs.parse_post_ids("12") == []
+    assert user_procs.parse_user_ids([huge]) is None
+
+    # /next with overflow post_id returns 204 stay instead of SQLite OverflowError.
+    assert client.get(f"/next?post_id={huge}").status_code == 204
+
+    admin = make_user("secadmin", "adminpass123", admin=True)
+    login_as(client, admin)
+    assert client.post("/delete_reaction", json={"id": [1]}).status_code == 400
+    assert client.post("/delete_reaction", json={"id": huge}).status_code == 400
+    assert client.post("/delete_reactions", json={"ids": {"a": 1}}).status_code == 400
+    assert client.post("/delete_reactions", json={"ids": [[1]]}).status_code == 400
+
+
+def test_private_talk_does_not_block_public_talk_dedup(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Private talk posts must not block or leak via public talk deduplication."""
+    config.allow_same_talk = False
+    alice = make_user("talkalice", "pass12345")
+    bob = make_user("talkbob", "pass12345")
+    login_as(client, alice)
+
+    priv = client.post(
+        "/",
+        data={
+            "title": "Secret Topic",
+            "description": "Same secret body",
+            "privacy": "private",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert priv.status_code == 200
+    assert b"Same talk already exists" not in priv.data
+
+    login_as(client, bob)
+
+    pub = client.post(
+        "/",
+        data={
+            "title": "Secret Topic",
+            "description": "Same secret body",
+            "privacy": "public",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert pub.status_code == 200
+    assert b"Same talk already exists" not in pub.data
+
+
+def test_config_reload_ignores_empty_watcher_read_and_bad_types(
+    tmp_path: Path,
+) -> None:
+    """Hot reload ignores 0-byte editor truncations and rejects mismatched TOML value types."""
+    cfg = Config()
+    cfg.path = tmp_path / "config.toml"
+    cfg.path.write_text('main_title = "Custom"\nmax_posts = 42\n', encoding="utf-8")
+    cfg.read()
+    assert cfg.main_title == "Custom"
+    assert cfg.max_posts == 42
+
+    # Simulate an editor truncating config.toml in place before writing new bytes.
+    cfg.path.write_bytes(b"")
+    cfg.read(from_watcher=True)
+    assert cfg.main_title == "Custom"
+    assert cfg.max_posts == 42
+
+    # Mismatched TOML types fall back to defaults instead of poisoning runtime state.
+    cfg.path.write_text('max_posts = "not_an_int"\nsecure_cookies = 1\n', encoding="utf-8")
+    cfg.read()
+    assert cfg.max_posts == 100_000
+    assert cfg.secure_cookies is False
+
+
+def test_missing_theme_falls_back_to_default_theme(client: FlaskClient) -> None:
+    """A deleted or unknown config.theme falls back cleanly instead of producing broken CSS."""
+    config.theme = "deleted_light_theme"
+    key, theme_data = config.get_active_theme()
+    assert key in config.themes
+    assert theme_data.get("colors")
+    resp = client.get("/login")
+    assert resp.status_code == 200
+    assert b"rgb(0)" not in resp.data

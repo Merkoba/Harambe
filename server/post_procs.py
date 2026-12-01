@@ -846,7 +846,10 @@ def get_random_post(
     return None
 
 
-def parse_post_ids(ids: list[Any]) -> list[int]:
+def parse_post_ids(ids: Any) -> list[int]:
+    if not isinstance(ids, list):
+        return []
+
     clean: list[int] = []
     seen: set[int] = set()
 
@@ -859,7 +862,7 @@ def parse_post_ids(ids: list[Any]) -> list[int]:
         except (TypeError, ValueError):
             continue
 
-        if (pid > 0) and (pid not in seen):
+        if (0 < pid <= utils.SQLITE_MAX_INT) and (pid not in seen):
             seen.add(pid)
             clean.append(pid)
 
