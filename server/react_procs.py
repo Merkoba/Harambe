@@ -150,9 +150,7 @@ def make_reaction(reaction: DbReaction, now: int, include_ip: bool = False) -> R
     )
 
 
-def can_react_to_post(
-    post: database.Post, user: User, post_name: str = ""
-) -> bool:
+def can_react_to_post(post: database.Post, user: User, post_name: str = "") -> bool:
     """Return True if the caller may react to this post without leaking unlisted posts."""
     if user.admin or (post.user == user.id):
         return True

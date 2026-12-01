@@ -495,19 +495,19 @@ def test_get_name_uses_sortable_prefix_with_random_suffix_and_skips_existing_nam
     make_user: Callable[..., user_procs.User],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """get_name combines ULID timestamp[1:8] + random tail and retries on DB collisions."""
+    """get_name combines ULID timestamp[2:8] + random tail and retries on DB collisions."""
     user = make_user("namer", "pass12345", poster=True)
     config.post_name_length = 10
     config.uppercase_names = False
 
-    # Identical timestamp prefix, distinct random tails (7 timestamp + 3 random chars at len 10).
+    # Identical timestamp prefix, distinct random tails (6 timestamp + 4 random chars at len 10).
     ulid_a = SimpleNamespace(str="01M8RSB2GVAAAAAAAAAAAAAAAA")
     ulid_b = SimpleNamespace(str="01M8RSB2GVBBBBBBBBBBBBBBBB")
 
     seq = iter([ulid_a, ulid_a, ulid_b])
     monkeypatch.setattr(upload_procs.ulid, "new", lambda: next(seq))
     first = upload_procs.get_name(user)
-    assert first == "1m8rsb2aaa"
+    assert first == "m8rsb2aaaa"
 
     inserted = database.add_post(
         user_id=user.id,
@@ -528,7 +528,7 @@ def test_get_name_uses_sortable_prefix_with_random_suffix_and_skips_existing_nam
 
     # Next call collides on ulid_a and must automatically retry to ulid_b.
     second = upload_procs.get_name(user)
-    assert second == "1m8rsb2bbb"
+    assert second == "m8rsb2bbbb"
 
     # Exhausting all retries raises RuntimeError.
     monkeypatch.setattr(upload_procs.ulid, "new", lambda: ulid_a)
