@@ -749,3 +749,51 @@ def test_upload_template_renders_visual_magic_name_and_default_privacy(
     pub_idx = html.index('<option value="public">Public</option>')
     priv_idx = html.index('<option value="private">Private</option>')
     assert pub_idx < priv_idx
+
+
+def test_titles_collapse_whitespace_on_upload_and_edit(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Titles normalize internal/outer whitespace on upload and edit, and blank titles fall back."""
+    config.allow_edit = True
+    config.default_title = "Untitled"
+    user = make_user("titleuser", "pass12345", poster=True, lister=True)
+    login_as(client, user)
+
+    resp = client.post(
+        "/",
+        data={
+            "file": (BytesIO(b"hello"), "hello.txt"),
+            "title": "  Hello   world\t\n  again  ",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 302
+    name = extract_post_name(resp.headers["Location"])
+    db_post = database.get_posts(name=name)[0]
+    assert db_post.title == "Hello world again"
+
+    edit_resp = client.post(
+        "/edit_title",
+        json={"ids": [db_post.id], "title": "  New\t\tTitle   Here  "},
+    )
+
+    assert edit_resp.status_code == 200
+    assert edit_resp.get_json()["title"] == "New Title Here"
+    assert database.get_posts(name=name)[0].title == "New Title Here"
+
+    blank_resp = client.post(
+        "/",
+        data={
+            "file": (BytesIO(b"other"), "other.txt"),
+            "title": "   \t  ",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert blank_resp.status_code == 302
+    blank_name = extract_post_name(blank_resp.headers["Location"])
+    assert database.get_posts(name=blank_name)[0].title == "Untitled"

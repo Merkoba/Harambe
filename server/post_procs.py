@@ -250,7 +250,7 @@ def make_post(
     name = post.name
     ext = post.ext
     full = get_full_name(post)
-    title = utils.unescape_html(post.title)
+    title = post.title
     date = post.date
     size = post.size
     views = post.views
@@ -1192,7 +1192,7 @@ def edit_post_title(ids: list[int], title: str, user: User) -> tuple[str, int]:
     if not ids:
         return utils.bad("Missing ids")
 
-    title = utils.unescape_html(title).strip()
+    title = utils.single_line(title)
 
     if not title:
         return utils.bad("Missing title")
@@ -1388,7 +1388,7 @@ def get_overview(
     files_dir = utils.files_dir()
 
     for info in posts:
-        title = utils.unescape_html(info.title) or info.original or info.name
+        title = info.title or info.original or info.name
         full = get_full_name(info)
         file_path = str(files_dir / full) if full else None
         post_media_type, _, _ = Post.check_media(info.mtype, file_path=file_path)

@@ -265,10 +265,10 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     if not u_ok:
         return error(u_msg)
 
-    title = request.form.get("title", "")
+    title = utils.single_line(request.form.get("title", ""))
 
     if not title:
-        title = config.default_title
+        title = utils.single_line(config.default_title)
 
     files: list[FileStorage] = []
     seen_files: set[str] = set()
@@ -303,7 +303,7 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
             value = title
 
             if ans[0]:
-                title = ans[0][: config.max_title_length].strip()
+                title = utils.clean_title(ans[0])
 
             if ans[1]:
                 if not description:
