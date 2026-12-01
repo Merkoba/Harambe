@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 # Standard
+import subprocess
 import threading
 import time
 import zipfile
@@ -17,6 +18,7 @@ from werkzeug.datastructures import FileStorage
 import app as app_module
 import database
 import magic_procs
+import sample_procs
 import user_procs
 import utils
 from config import config
@@ -245,3 +247,94 @@ def test_ffmpeg_input_whitelists_block_playlist_and_network_demuxers() -> None:
     fmt_idx = args.index("-format_whitelist")
     assert "hls" not in args[fmt_idx + 1].split(",")
     assert "concat" not in args[fmt_idx + 1].split(",")
+
+
+def test_sample_procs_hardens_ffmpeg_and_ffprobe_commands(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify sample generation passes protocol/format whitelists, max_pixels, threads, and timeout."""
+    config.sample_timeout = 17
+    config.sample_threads = 2
+    config.sample_max_pixels = 12_345_678
+    recorded: list[tuple[list[str], float | None]] = []
+
+    def fake_run_cmd(
+        command: list[str], timeout: float | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        recorded.append((command, timeout))
+
+        if command[0] == "ffprobe":
+            return subprocess.CompletedProcess(command, 0, stdout="4.0\n", stderr="")
+
+        out_path = Path(command[-1])
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"sample-bytes")
+        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(utils, "run_cmd", fake_run_cmd)
+    vid = tmp_path / "clip.mp4"
+    img = tmp_path / "pic.png"
+    gif = tmp_path / "anim.gif"
+    aud = tmp_path / "song.mp3"
+
+    for p in (vid, img, gif, aud):
+        p.write_bytes(b"dummy")
+
+    sample_procs.get_video_sample(vid)
+    sample_procs.get_image_sample(img)
+    sample_procs.get_gif_sample(gif)
+    sample_procs.get_audio_sample(aud)
+    assert len(recorded) == 6
+
+    for cmd, timeout in recorded:
+        assert timeout == 17
+        proto_idx = cmd.index("-protocol_whitelist")
+        assert cmd[proto_idx + 1] == "file"
+        fmt_idx = cmd.index("-format_whitelist")
+        fmts = set(cmd[fmt_idx + 1].split(","))
+        assert {"hls", "concat", "dash", "http", "https"}.isdisjoint(fmts)
+
+        if cmd[0] == "ffmpeg":
+            assert "-nostdin" in cmd
+            px_idx = cmd.index("-max_pixels")
+            assert cmd[px_idx + 1] == "12345678"
+            th_idx = cmd.index("-threads")
+            assert cmd[th_idx + 1] == "2"
+
+
+def test_video_sample_breaks_retry_loop_on_timeout_and_uses_lavfi_fallback(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """When ffmpeg times out on a hung video, stop retrying the upload and fall back to lavfi."""
+    config.sample_timeout = 5
+    calls: list[list[str]] = []
+
+    def fake_run_cmd(
+        command: list[str], timeout: float | None = None
+    ) -> subprocess.CompletedProcess[str]:
+        calls.append(command)
+
+        if command[0] == "ffprobe":
+            return subprocess.CompletedProcess(command, 0, stdout="10.0\n", stderr="")
+
+        if "-f" in command and "lavfi" in command:
+            Path(command[-1]).write_bytes(b"fallback-color")
+            return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+        raise subprocess.TimeoutExpired(command, timeout or 5)
+
+    monkeypatch.setattr(utils, "run_cmd", fake_run_cmd)
+    vid = tmp_path / "hung.mp4"
+    vid.write_bytes(b"hung")
+    sample_procs.get_video_sample(vid)
+
+    # Expect exactly 1 ffprobe + 1 timed-out input ffmpeg + 1 lavfi fallback (not 4 input retries).
+    assert len(calls) == 3
+    assert calls[0][0] == "ffprobe"
+    assert calls[1][0] == "ffmpeg"
+    assert str(vid) in calls[1]
+    assert "lavfi" in calls[2]
+    assert str(vid) not in calls[2]
+    assert (utils.samples_dir() / "hung.jpg").read_bytes() == b"fallback-color"

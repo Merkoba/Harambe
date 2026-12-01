@@ -400,3 +400,87 @@ def test_cmd_link_reactions_allowed_by_validation(
 
     assert edit_resp.status_code == 200
     assert "/cmd/speed=1.25&treble=cut" in edit_resp.get_json()["reaction"]["value"]
+
+
+def test_react_blocks_private_post_id_enumeration_and_missing_posts(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """POST /react rejects nonexistent IDs cleanly and blocks probing private/unlisted posts by ID."""
+    alice = make_user("alice", "pass12345", lister=True)
+    quiet = make_user("quiet", "pass12345", lister=False)
+    bob = make_user("bob", "pass12345", reacter=True, reader=False)
+    admin = make_user("admin", "pass12345", admin=True)
+
+    # Alice uploads one private post and one public post.
+    login_as(client, alice)
+
+    priv_post = upload_sample_post(
+        client, content=b"secret body", title="Top Secret", privacy="private"
+    )
+
+    pub_post = upload_sample_post(
+        client, content=b"public body", title="Public Post", privacy="public"
+    )
+
+    # Non-lister uploads a post marked public (still unlisted from public listings).
+    login_as(client, quiet)
+
+    unlisted_post = upload_sample_post(
+        client, content=b"quiet body", title="Quiet Upload", privacy="public"
+    )
+
+    # Bob probes a nonexistent ID: must get 400 "Post not found" (not 500 IntegrityError).
+    login_as(client, bob)
+    missing = client.post("/react", json={"post_id": 999999, "text": "probe"})
+    assert missing.status_code == 400
+    assert missing.get_json()["message"] == "Post not found"
+
+    # Bob probes Alice's private post by sequential ID alone: identical 400 response, zero leak.
+    priv_probe = client.post("/react", json={"post_id": priv_post.id, "text": "probe"})
+    assert priv_probe.status_code == 400
+    assert priv_probe.get_json()["message"] == "Post not found"
+    assert priv_post.name not in priv_probe.get_data(as_text=True)
+    assert "Top Secret" not in priv_probe.get_data(as_text=True)
+    assert not database.get_reactions(post_id=priv_post.id)
+
+    # Wrong post_name also fails identically.
+    wrong_slug = client.post(
+        "/react",
+        json={"post_id": priv_post.id, "post_name": "wrongslug0", "text": "probe"},
+    )
+
+    assert wrong_slug.status_code == 400
+    assert wrong_slug.get_json()["message"] == "Post not found"
+
+    # Non-lister's unlisted post also cannot be probed by sequential ID alone.
+    unlisted_probe = client.post(
+        "/react", json={"post_id": unlisted_post.id, "text": "probe"}
+    )
+
+    assert unlisted_probe.status_code == 400
+    assert unlisted_probe.get_json()["message"] == "Post not found"
+
+    # When list_private is True and Bob is not a reader, even public posts require post_name.
+    config.list_private = True
+    pub_probe = client.post("/react", json={"post_id": pub_post.id, "text": "probe"})
+    assert pub_probe.status_code == 400
+    assert pub_probe.get_json()["message"] == "Post not found"
+
+    # When Bob actually has the shared private link (matching post_name), reacting works.
+    shared_ok = client.post(
+        "/react",
+        json={"post_id": priv_post.id, "post_name": priv_post.name, "text": "nice"},
+    )
+
+    assert shared_ok.status_code == 200
+    assert shared_ok.get_json()["reaction"]["pname"] == priv_post.name
+
+    # Owner and admin can react to the private post by post_id alone.
+    login_as(client, alice)
+    owner_ok = client.post("/react", json={"post_id": priv_post.id, "text": "mine"})
+    assert owner_ok.status_code == 200
+    login_as(client, admin)
+    admin_ok = client.post("/react", json={"post_id": priv_post.id, "text": "mod"})
+    assert admin_ok.status_code == 200

@@ -1306,6 +1306,28 @@ def get_users_page(
         conn.close()
 
 
+def get_max_api_upload_size(default_max_size: int) -> int:
+    """Return the largest effective upload limit (MB) among API-enabled posters."""
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(
+            "select max(case when cast(max_size as integer) > 0 then cast(max_size as integer) else ? end) "
+            "from users where cast(apiuser as integer) != 0 and cast(poster as integer) != 0",
+            (default_max_size,),
+        )
+
+        row = c.fetchone()
+
+        if (not row) or (row[0] is None):
+            return 0
+
+        return max(0, int(row[0]))
+    finally:
+        conn.close()
+
+
 def get_user_post_files(user_id: int) -> list[tuple[str, str]]:
     connection = get_conn()
     conn, c = connection.tuple()
@@ -1644,6 +1666,8 @@ def add_reaction(post_id: int, user_id: int, value: str, ip: str = "") -> int | 
         reaction_id = c.fetchone()[0]
         conn.commit()
         return int(reaction_id) if reaction_id is not None else None
+    except sqlite3.IntegrityError:
+        return None
     finally:
         conn.close()
 

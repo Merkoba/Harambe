@@ -525,13 +525,14 @@ App.send_reaction = async (text) => {
 
   App.flash(`Sending`)
   let post_id = App.post.id
+  let post_name = App.post.name
 
   let response = await fetch(`/react`, {
     method: `POST`,
     headers: {
       "Content-Type": `application/json`,
     },
-    body: JSON.stringify({post_id, text}),
+    body: JSON.stringify({post_id, post_name, text}),
   })
 
   if (response.ok) {

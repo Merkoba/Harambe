@@ -381,6 +381,15 @@ class Config:
         # Max chars for zip samples
         self.sample_zip_chars: int = 1000
 
+        # Max seconds a single sample ffmpeg/ffprobe command may run
+        self.sample_timeout: int = 30
+
+        # Threads each sample ffmpeg process may use (0 = all cores)
+        self.sample_threads: int = 2
+
+        # Max pixels (width * height) of a decoded frame for sample inputs
+        self.sample_max_pixels: int = 50_000_000
+
         # Lifetime of a user login session in days
         self.session_days: int = 365 * 5
 

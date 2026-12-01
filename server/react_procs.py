@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 # Standard
+import hmac
 from dataclasses import dataclass, asdict, InitVar
 from typing import Any
 
@@ -149,18 +150,57 @@ def make_reaction(reaction: DbReaction, now: int, include_ip: bool = False) -> R
     )
 
 
+def can_react_to_post(
+    post: database.Post, user: User, post_name: str = ""
+) -> bool:
+    """Return True if the caller may react to this post without leaking unlisted posts."""
+    if user.admin or (post.user == user.id):
+        return True
+
+    # Holding the unguessable post slug matches /post/<name> link-sharing access.
+    if post_name and hmac.compare_digest(post_name, post.name):
+        return True
+
+    # Without the slug, only allow posts publicly listed and visible to this caller.
+    if post.privacy != "public":
+        return False
+
+    if (not post.author) or (not post.author.lister):
+        return False
+
+    return config.list_enabled and ((not config.list_private) or user.reader)
+
+
 def add_reaction(
-    post_id: int, text: str, user: User, ip: str | None = None
+    post_id: int,
+    text: str,
+    user: User,
+    ip: str | None = None,
+    post_name: str = "",
 ) -> tuple[str, int]:
     if not user:
         return utils.bad("You are not logged in")
 
-    if not post_id:
+    if post_id <= 0:
         return utils.bad("Missing values")
 
     # SECURITY: These were only checked in the UI (can_react), not on the endpoint
     if (not config.reactions_enabled) or (not user.reacter):
         return utils.bad("You can't react")
+
+    # SECURITY: Verify the post exists and is visible to this caller before
+    # reading reaction counts or inserting, so sequential post_id probing
+    # cannot harvest private/unlisted posts or trigger FK IntegrityError 500s.
+    posts = database.get_posts(
+        post_id=post_id,
+        include_reactions=False,
+        include_pending_views=False,
+    )
+
+    post = posts[0] if posts else None
+
+    if (not post) or (not can_react_to_post(post, user, post_name)):
+        return utils.bad("Post not found")
 
     total_count, user_count = database.get_reaction_counts_for_post(post_id, user.id)
 

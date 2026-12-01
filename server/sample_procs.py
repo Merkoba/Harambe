@@ -1,7 +1,7 @@
 # Standard
 from pathlib import Path
 from collections.abc import Callable
-from subprocess import CompletedProcess
+from subprocess import CompletedProcess, TimeoutExpired
 
 # Libraries
 from werkzeug.datastructures import FileStorage
@@ -9,9 +9,72 @@ from werkzeug.datastructures import FileStorage
 # Modules
 import utils
 from config import config
+from magic_procs import AUDIO_FORMATS, IMAGE_FORMATS, VIDEO_FORMATS
 
 
 SAMPLE_EXTS = ("jpg", "mp3", "txt", "png", "webp", "gif")
+
+
+def input_args(
+    path: Path,
+    formats: tuple[str, ...],
+    extra: list[str] | None = None,
+) -> list[str]:
+    """Build hardened ffmpeg input options restricting protocol, demuxer, and frame size."""
+    return [
+        "-protocol_whitelist",
+        "file",
+        "-format_whitelist",
+        ",".join(formats),
+        "-max_pixels",
+        str(config.sample_max_pixels),
+        *(extra or []),
+        "-i",
+        str(path),
+    ]
+
+
+def probe_duration(path: Path, formats: tuple[str, ...]) -> float:
+    """Probe media duration with restricted protocol/demuxer whitelists and timeout."""
+    result = utils.run_cmd(
+        [
+            "ffprobe",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-protocol_whitelist",
+            "file",
+            "-format_whitelist",
+            ",".join(formats),
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(path),
+        ],
+        timeout=config.sample_timeout,
+    )
+
+    return float(result.stdout.strip())
+
+
+def run_ffmpeg(args: list[str], output: Path) -> CompletedProcess[str]:
+    """Run ffmpeg non-interactively with bounded threads and timeout."""
+    return utils.run_cmd(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-y",
+            *args,
+            "-threads",
+            str(config.sample_threads),
+            str(output),
+        ],
+        timeout=config.sample_timeout,
+    )
 
 
 def sample_exists(path: Path) -> bool:
@@ -57,24 +120,16 @@ def get_video_sample(path: Path) -> None:
     # Ensure the samples directory exists
     utils.samples_dir().mkdir(parents=True, exist_ok=True)
 
-    try:
-        result = utils.run_cmd(
-            [
-                "ffprobe",
-                "-v",
-                "error",
-                "-show_entries",
-                "format=duration",
-                "-of",
-                "default=noprint_wrappers=1:nokey=1",
-                str(path),
-            ],
-        )
+    probe_timed_out = False
 
-        duration = float(result.stdout.strip())
+    try:
+        duration = probe_duration(path, VIDEO_FORMATS)
 
         # For very short videos or single-frame videos, use the first frame
         time_str = "0" if duration < 0.1 else str(duration / 2)
+    except TimeoutExpired:
+        probe_timed_out = True
+        time_str = "0"
     except Exception:
         # If duration can't be determined, default to the first frame
         time_str = "0"
@@ -88,14 +143,9 @@ def get_video_sample(path: Path) -> None:
     # Try multiple strategies to extract a frame, starting with the most likely to succeed
     methods: list[Callable[[], CompletedProcess[str]]] = [
         # Standard approach with timestamp
-        lambda: utils.run_cmd(
+        lambda: run_ffmpeg(
             [
-                "ffmpeg",
-                "-y",
-                "-ss",
-                time_str,
-                "-i",
-                str(path),
+                *input_args(path, VIDEO_FORMATS, ["-ss", time_str]),
                 "-vframes",
                 "1",
                 "-vf",
@@ -103,18 +153,13 @@ def get_video_sample(path: Path) -> None:
                 "-q:v",
                 quality,
                 "-an",
-                "-threads",
-                "0",
-                str(sample_path),
-            ]
+            ],
+            sample_path,
         ),
         # First frame without timestamp
-        lambda: utils.run_cmd(
+        lambda: run_ffmpeg(
             [
-                "ffmpeg",
-                "-y",
-                "-i",
-                str(path),
+                *input_args(path, VIDEO_FORMATS),
                 "-vframes",
                 "1",
                 "-vf",
@@ -122,166 +167,151 @@ def get_video_sample(path: Path) -> None:
                 "-q:v",
                 quality,
                 "-an",
-                "-threads",
-                "0",
-                str(sample_path),
-            ]
+            ],
+            sample_path,
         ),
         # Simplest approach - first frame with minimal options
-        lambda: utils.run_cmd(
+        lambda: run_ffmpeg(
             [
-                "ffmpeg",
-                "-y",
-                "-ss",
-                "0",
-                "-i",
-                str(path),
+                *input_args(path, VIDEO_FORMATS, ["-ss", "0"]),
                 "-vframes",
                 "1",
                 "-f",
                 "image2",
-                str(sample_path),
-            ]
+            ],
+            sample_path,
         ),
         # More robust approach for problematic videos
-        lambda: utils.run_cmd(
+        lambda: run_ffmpeg(
             [
-                "ffmpeg",
-                "-y",
-                "-i",
-                str(path),
+                *input_args(path, VIDEO_FORMATS),
                 "-vf",
                 f"thumbnail,{scale}",
                 "-q:v",
                 quality,
                 "-frames:v",
                 "1",
-                "-threads",
-                "0",
-                str(sample_path),
-            ]
+            ],
+            sample_path,
         ),
-        # Ultimate fallback - create a color image
-        lambda: utils.run_cmd(
+    ]
+
+    if not probe_timed_out:
+        for method in methods:
+            try:
+                method()
+            except TimeoutExpired:
+                # Avoid stacking repeated timeouts on a single hung file
+                sample_path.unlink(missing_ok=True)
+                break
+            except Exception:
+                sample_path.unlink(missing_ok=True)
+                continue
+
+            # Check if file was actually created
+            if sample_path.exists() and (sample_path.stat().st_size > 0):
+                return
+
+            sample_path.unlink(missing_ok=True)
+
+    # Ultimate fallback - create a solid color image without reading the upload
+    try:
+        run_ffmpeg(
             [
-                "ffmpeg",
-                "-y",
                 "-f",
                 "lavfi",
                 "-i",
                 f"color=c={tc}:s={tw}x{th}",
                 "-frames:v",
                 "1",
-                str(sample_path),
-            ]
-        ),
-    ]
-
-    for method in methods:
-        try:
-            method()
-        except Exception:
-            continue
-
-        # Check if file was actually created
-        if sample_path.exists() and sample_path.stat().st_size > 0:
-            return  # Success!
+            ],
+            sample_path,
+        )
+    except Exception:
+        sample_path.unlink(missing_ok=True)
 
 
 def get_image_sample(path: Path) -> None:
     sample_name = f"{path.stem}.jpg"
     sample_path = utils.samples_dir() / Path(sample_name)
+    utils.samples_dir().mkdir(parents=True, exist_ok=True)
     tw = config.sample_width
     th = config.sample_height
     tc = config.sample_color or "black"
     scale = f"scale={tw}:{th}:force_original_aspect_ratio=decrease,pad={tw}:{th}:({tw}-iw)/2:({th}-ih)/2:color={tc}"
     quality = str(config.sample_quality_image)
 
-    utils.run_cmd(
-        [
-            "ffmpeg",
-            "-y",
-            "-i",
-            str(path),
-            "-vf",
-            scale,
-            "-q:v",
-            quality,
-            "-threads",
-            "0",
-            str(sample_path),
-        ],
-    )
+    try:
+        run_ffmpeg(
+            [
+                *input_args(path, IMAGE_FORMATS),
+                "-frames:v",
+                "1",
+                "-vf",
+                scale,
+                "-q:v",
+                quality,
+            ],
+            sample_path,
+        )
+    except Exception:
+        sample_path.unlink(missing_ok=True)
+        raise
 
 
 def get_gif_sample(path: Path) -> None:
     sample_name = f"{path.stem}.jpg"
     sample_path = utils.samples_dir() / Path(sample_name)
+    utils.samples_dir().mkdir(parents=True, exist_ok=True)
     tw = config.sample_width
     th = config.sample_height
     tc = config.sample_color or "black"
     scale = f"scale={tw}:{th}:force_original_aspect_ratio=decrease,pad={tw}:{th}:({tw}-iw)/2:({th}-ih)/2:color={tc}"
     quality = str(config.sample_quality_image)
 
-    utils.run_cmd(
-        [
-            "ffmpeg",
-            "-y",
-            "-i",
-            str(path),
-            "-vframes",
-            "1",
-            "-vf",
-            scale,
-            "-q:v",
-            quality,
-            "-threads",
-            "0",
-            str(sample_path),
-        ],
-    )
+    try:
+        run_ffmpeg(
+            [
+                *input_args(path, IMAGE_FORMATS),
+                "-vframes",
+                "1",
+                "-vf",
+                scale,
+                "-q:v",
+                quality,
+            ],
+            sample_path,
+        )
+    except Exception:
+        sample_path.unlink(missing_ok=True)
+        raise
 
 
 def get_audio_sample(path: Path) -> None:
-    sample_name = f"{path.stem}.jpg"
-    sample_path = utils.samples_dir() / Path(sample_name)
     sample_name = f"{path.stem}.mp3"
     sample_path = utils.samples_dir() / Path(sample_name)
-
-    result = utils.run_cmd(
-        [
-            "ffprobe",
-            "-v",
-            "error",
-            "-show_entries",
-            "format=duration",
-            "-of",
-            "default=noprint_wrappers=1:nokey=1",
-            str(path),
-        ],
-    )
-
-    duration = float(result.stdout.strip())
+    utils.samples_dir().mkdir(parents=True, exist_ok=True)
+    duration = probe_duration(path, AUDIO_FORMATS)
     sample_duration = min(10.0, duration)
     quality = str(config.sample_quality_audio)
 
-    utils.run_cmd(
-        [
-            "ffmpeg",
-            "-y",
-            "-i",
-            str(path),
-            "-t",
-            str(sample_duration),
-            "-acodec",
-            "libmp3lame",
-            "-q:a",
-            quality,
-            "-threads",
-            "0",
-            str(sample_path),
-        ],
-    )
+    try:
+        run_ffmpeg(
+            [
+                *input_args(path, AUDIO_FORMATS),
+                "-vn",
+                "-t",
+                str(sample_duration),
+                "-acodec",
+                "libmp3lame",
+                "-q:a",
+                quality,
+            ],
+            sample_path,
+        )
+    except Exception:
+        sample_path.unlink(missing_ok=True)
+        raise
 
 
 def get_text_sample(path: Path) -> None:

@@ -20,6 +20,7 @@ from flask import redirect, url_for, session, abort, make_response
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
+from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 # Modules
@@ -569,6 +570,11 @@ text_mtype = "text/plain"
 # INDEX / UPLOAD
 
 
+def max_upload_body_bytes(max_mb: int) -> int:
+    """Return the maximum raw HTTP body size (in bytes) allowed for an upload quota in MB."""
+    return (max(0, max_mb) * 1_000_000) + (config.max_pastebin_length * 4) + 2_000_000
+
+
 @app.route("/", methods=["POST", "GET"])
 def upload() -> Any:
     user = get_user()
@@ -586,10 +592,16 @@ def upload() -> Any:
         # Werkzeug spooled the full upload to disk first and only afterwards
         # check_user_max() rejected it (disk/bandwidth DoS). +2MB for form overhead.
         max_mb = user.max_size if user.max_size > 0 else config.max_size_user
-        max_body = (max_mb * 1_000_000) + (config.max_pastebin_length * 4) + 2_000_000
+        max_body = max_upload_body_bytes(max_mb)
 
-        if (request.content_length is None) or (request.content_length > max_body):
+        if (
+            (request.content_length is None)
+            or (request.content_length < 0)
+            or (request.content_length > max_body)
+        ):
             return "Upload too big", 413
+
+        request.max_content_length = max_body
 
         try:
             ok, ans = upload_procs.upload(request, user)
@@ -604,7 +616,8 @@ def upload() -> Any:
                 return redirect(url_for("message"))
 
             return redirect(f"/post/{ans}")
-
+        except RequestEntityTooLarge:
+            return "Upload too big", 413
         except Exception as e:
             utils.error(e)
             return over()
@@ -677,7 +690,25 @@ def api_upload() -> Any:
     if not config.api_upload_enabled:
         return "Error: API uploads are disabled", 403
 
-    ok, msg = upload_procs.api_upload(request)
+    # SECURITY: Reject oversized or unknown-length bodies before Werkzeug parses
+    # request.form and spools files to disk. Credentials live in the form body,
+    # so cap against the highest effective quota among API-enabled posters.
+    max_mb = database.get_max_api_upload_size(config.max_size_user)
+    max_body = max_upload_body_bytes(max_mb)
+
+    if (
+        (request.content_length is None)
+        or (request.content_length < 0)
+        or (request.content_length > max_body)
+    ):
+        return "Error: Upload too big", 413
+
+    request.max_content_length = max_body
+
+    try:
+        ok, msg = upload_procs.api_upload(request)
+    except RequestEntityTooLarge:
+        return "Error: Upload too big", 413
 
     if not ok:
         return msg, 400
@@ -2010,9 +2041,11 @@ def add_reaction() -> Any:
     if post_id <= 0:
         return error_json
 
+    raw_post_name = data.get("post_name", "")
+    post_name = raw_post_name.strip() if isinstance(raw_post_name, str) else ""
     text = str(data.get("text", ""))
     ip = utils.get_client_ip(request)
-    return react_procs.add_reaction(post_id, text, user, ip=ip)
+    return react_procs.add_reaction(post_id, text, user, ip=ip, post_name=post_name)
 
 
 @app.route("/delete_reactions", methods=["POST"])
