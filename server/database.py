@@ -1460,7 +1460,16 @@ def delete_normal_users_and_get_post_files() -> list[tuple[str, str]]:
 MOD_USER_COLUMNS = {
     col
     for col in schemas["users"]
-    if (col not in ("id", "otp_secret", "otp_backup_codes"))
+    if (
+        col
+        not in (
+            "id",
+            "otp_secret",
+            "otp_backup_codes",
+            "register_date",
+            "last_date",
+        )
+    )
     and (not col.startswith("foreign"))
 }
 

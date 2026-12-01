@@ -165,7 +165,7 @@ App.setup_keyboard = () => {
         let dialog = DOM.el(`.dialog_container`, content)
 
         if (dialog) {
-          let buttons = DOM.els(`.aero_button`, dialog)
+          let buttons = DOM.els(`.aero_button`, dialog).filter(b => !b.closest(`.hidden`))
 
           if ((n >= 1) && (n <= buttons.length)) {
             e.preventDefault()
@@ -1119,6 +1119,37 @@ App.bind_button = (args = {}) => {
       args.func()
     }
   })
+}
+
+// Recompute shortcut labels (1-9, a-z) for currently visible menu buttons.
+App.renumber_menu_buttons = (dialog) => {
+  if (!dialog) {
+    return
+  }
+
+  let buttons = DOM.els(`.aero_button`, dialog).filter(b => !b.closest(`.hidden`))
+  let show_numbers = buttons.length <= 30
+
+  for (let [index, btn] of buttons.entries()) {
+    let text_num = DOM.el(`.button_text_number`, btn)
+
+    if (!text_num) {
+      continue
+    }
+
+    if (!show_numbers) {
+      text_num.textContent = ``
+      continue
+    }
+
+    if (index <= 8) {
+      text_num.textContent = `${index + 1}.`
+    }
+    else {
+      let letter = App.LETTERS[index - 9]
+      text_num.textContent = letter ? `${letter}.` : ``
+    }
+  }
 }
 
 App.encode_uri = (uri) => {

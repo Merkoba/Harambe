@@ -779,6 +779,36 @@ App.do_sort = (what) => {
   App.setup_sort_opts(true)
 }
 
+// Format a human-readable field/action label for user edit confirmation dialogs.
+App.mod_user_label = (what, value, vtype) => {
+  let labels = {
+    rpm: `RPM`,
+    max_size: `Max Size`,
+    apiuser: `API`,
+    otp: `OTP`,
+  }
+
+  let label = labels[what] || App.capitalize(what)
+
+  if (what === `otp`) {
+    return `Disable OTP`
+  }
+
+  if (vtype === `bool`) {
+    return `${label}: ${value ? `Yes` : `No`}`
+  }
+
+  if ((what === `mark`) && !value) {
+    return `Clear Mark`
+  }
+
+  if (((what === `rpm`) || (what === `max_size`)) && (parseInt(value, 10) <= 0)) {
+    return `Reset ${label}`
+  }
+
+  return label
+}
+
 App.mod_user = (what, value, vtype) => {
   let items = App.get_selected()
 
@@ -786,13 +816,37 @@ App.mod_user = (what, value, vtype) => {
     return
   }
 
+  if (what === `admin`) {
+    items = items.filter(x => parseInt(x.dataset.user_id, 10) !== App.user_id)
+
+    if (!items.length) {
+      App.popmsg(`You can't change your own admin status`)
+      return
+    }
+  }
+  else if (what === `otp`) {
+    items = items.filter(x => x.dataset.otp === `Yes`)
+
+    if (!items.length) {
+      App.popmsg(`No selected users have OTP enabled`)
+      return
+    }
+  }
+  else if (((what === `username`) || (what === `password`)) && (items.length > 1)) {
+    App.popmsg(`Only one user can be changed at a time`)
+    return
+  }
+
   let s = App.singplural(`user`, items.length)
-  let w = App.capitalize(what)
+  let w = App.mod_user_label(what, value, vtype)
 
   let confirm_args = {
     message: `Modify ${items.length} ${s} (${w})`,
     callback_yes: () => {
-      App.msg_user_edit.close()
+      if (App.msg_user_edit) {
+        App.msg_user_edit.close()
+      }
+
       App.do_mod_user(items, what, value, vtype)
     },
   }
@@ -809,7 +863,9 @@ App.update_mod_user_ui = (items, what, value) => {
   let bool_fields = [`admin`, `poster`, `reacter`, `lister`, `reader`, `mage`, `apiuser`, `otp`]
 
   for (let item of items) {
-    if ((what === `admin`) && (parseInt(item.dataset.user_id, 10) === App.user_id)) {
+    let is_self = parseInt(item.dataset.user_id, 10) === App.user_id
+
+    if ((what === `admin`) && is_self) {
       continue
     }
 
@@ -821,9 +877,14 @@ App.update_mod_user_ui = (items, what, value) => {
       if (cell) {
         cell.textContent = str
       }
+
+      if ((what === `otp`) && is_self) {
+        App.otp_enabled = Boolean(value)
+      }
     }
     else if ((what === `rpm`) || (what === `max_size`)) {
-      let num_str = String(parseInt(value, 10))
+      let num = Math.min(9_000_000, parseInt(value, 10))
+      let num_str = String(num)
       item.dataset[what] = num_str
       let cell = DOM.el(`.user_${what}_cell`, item)
 
@@ -832,7 +893,7 @@ App.update_mod_user_ui = (items, what, value) => {
       }
     }
     else if (what === `name`) {
-      let raw_name = String(value).trim()
+      let raw_name = String(value).replace(/\s+/g, ` `).trim()
       item.dataset.name = raw_name
       let cell = DOM.el(`.user_name_cell`, item)
 
@@ -840,6 +901,14 @@ App.update_mod_user_ui = (items, what, value) => {
         let display_name = raw_name || `-`
         cell.textContent = display_name
         cell.title = display_name
+      }
+
+      if (is_self) {
+        App.user_name = raw_name
+
+        if (App.update_you_title) {
+          App.update_you_title()
+        }
       }
     }
     else if (what === `username`) {
@@ -854,6 +923,14 @@ App.update_mod_user_ui = (items, what, value) => {
 
         if (btn) {
           btn.textContent = uname
+        }
+      }
+
+      if (is_self) {
+        App.username = uname
+
+        if (App.update_you_title) {
+          App.update_you_title()
         }
       }
     }
@@ -1116,6 +1193,64 @@ App.focus_filter = () => {
   filter.focus()
 }
 
+// Toggle Edit menu options that don't apply to the current selection (e.g. bulk edits).
+App.prepare_user_edit_opts = (items) => {
+  let msg = App.msg_user_edit
+
+  if (!msg) {
+    return
+  }
+
+  let dialog = DOM.el(`.dialog_container`, msg.content)
+
+  if (!dialog) {
+    return
+  }
+
+  let is_bulk = items.length > 1
+  let has_other_users = items.some(x => parseInt(x.dataset.user_id, 10) !== App.user_id)
+  let has_otp_users = items.some(x => x.dataset.otp === `Yes`)
+
+  let visibility = {
+    user_edit_opts_admin_no: has_other_users,
+    user_edit_opts_admin_yes: has_other_users,
+    user_edit_opts_name: !is_bulk,
+    user_edit_opts_username: !is_bulk,
+    user_edit_opts_password: !is_bulk,
+    user_edit_opts_otp_no: has_otp_users,
+  }
+
+  for (let [id, visible] of Object.entries(visibility)) {
+    let el = DOM.el(`#${id}`, dialog)
+
+    if (!el) {
+      continue
+    }
+
+    if (visible) {
+      DOM.show(el)
+    }
+    else {
+      DOM.hide(el)
+    }
+  }
+
+  // Hide any dialog row whose buttons are all hidden so flex gaps don't leave blank rows.
+  for (let row of DOM.els(`.dialog_row`, dialog)) {
+    let btns = DOM.els(`.aero_button`, row)
+    let any_visible = btns.some(b => !DOM.is_hidden(b))
+
+    if (any_visible) {
+      DOM.show(row)
+    }
+    else {
+      DOM.hide(row)
+    }
+  }
+
+  App.renumber_menu_buttons(dialog)
+}
+
 App.setup_edit = () => {
   let edit = DOM.el(`#edit`)
 
@@ -1127,8 +1262,25 @@ App.setup_edit = () => {
     App.setup_user_edit_opts()
 
     DOM.ev(edit, `click`, () => {
-      if (App.get_selected().length > 0) {
-        App.msg_show(`user_edit`)
+      let items = App.get_selected()
+
+      if (items.length > 0) {
+        App.prepare_user_edit_opts(items)
+        let title
+        let tooltip
+
+        if (items.length === 1) {
+          let raw = items[0].dataset.username || items[0].dataset.name || `User`
+          let [short_name, full_name] = App.format_user_menu_name(raw)
+          title = `Edit: ${short_name}`
+          tooltip = `Edit: ${full_name}`
+        }
+        else {
+          title = `Edit ${items.length} Users`
+          tooltip = title
+        }
+
+        App.msg_show(`user_edit`, true, title, tooltip)
       }
       else {
         App.popmsg(`No users are selected`)

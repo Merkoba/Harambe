@@ -1000,15 +1000,16 @@ def mod_user(
         if not clean_ids:
             return utils.bad("You can't change your own admin status")
 
+    if what in ("username", "password"):
+        if len(clean_ids) != 1:
+            return utils.bad("Only one user can be changed at a time")
+
     ok, checked_value = check_value(None, what, new_value)
 
     if not ok:
         return utils.bad("Invalid value")
 
     if what == "username":
-        if len(clean_ids) != 1:
-            return utils.bad("Only one user can be changed at a time")
-
         target = get_user(clean_ids[0])
 
         if (

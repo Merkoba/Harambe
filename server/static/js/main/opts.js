@@ -982,6 +982,7 @@ App.setup_user_edit_opts = (show = false) => {
   App.make_opts({
     name,
     show,
+    title: `Edit Users`,
     setup: () => {
       App.bind_button({
         what: `${name}_opts_poster_no`,
@@ -1098,21 +1099,27 @@ App.setup_user_edit_opts = (show = false) => {
       App.bind_button({
         what: `${name}_opts_mark`,
         func: () => {
-          App.user_mod_input(`mark`, ``, `string`)
+          let items = App.get_selected()
+          let cur = items.length === 1 ? items[0].dataset.mark || `` : ``
+          App.user_mod_input(`mark`, cur, `string`)
         },
       })
 
       App.bind_button({
         what: `${name}_opts_name`,
         func: () => {
-          App.user_mod_input(`name`, ``, `string`)
+          let items = App.get_selected()
+          let cur = items.length === 1 ? items[0].dataset.name || `` : ``
+          App.user_mod_input(`name`, cur, `string`)
         },
       })
 
       App.bind_button({
         what: `${name}_opts_username`,
         func: () => {
-          App.user_mod_input(`username`, ``, `string`)
+          let items = App.get_selected()
+          let cur = items.length === 1 ? items[0].dataset.username || `` : ``
+          App.user_mod_input(`username`, cur, `string`)
         },
       })
 

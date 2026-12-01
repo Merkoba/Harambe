@@ -27,17 +27,21 @@ App.user_mod_input = (what, o_value, vtype, callback) => {
 
   function send(value) {
     let is_password = vtype === `password`
+    let send_vtype = is_password ? `string` : vtype
 
-    if (is_password) {
-      vtype = `string`
-    }
+    if (send_vtype === `number`) {
+      let raw = String(value).trim()
 
-    if (vtype === `number`) {
-      value = parseInt(value)
-
-      if (isNaN(value)) {
-        value = 0
+      if (!raw) {
+        return
       }
+
+      if (!/^\d+$/.test(raw)) {
+        App.popmsg(`Enter a valid number (0 for default)`)
+        return
+      }
+
+      value = parseInt(raw, 10)
     }
     else if (!is_password && (typeof value === `string`)) {
       value = value.trim()
@@ -54,24 +58,36 @@ App.user_mod_input = (what, o_value, vtype, callback) => {
     }
 
     if (callback) {
-      callback(what, value, vtype)
+      callback(what, value, send_vtype)
     }
     else {
-      App.mod_user(what, value, vtype)
+      App.mod_user(what, value, send_vtype)
     }
   }
 
   let name = what.split(`_`).join(` `)
   let max = App.user_mod_max(what)
+  let placeholder = `Type the new ${name}`
+
+  if (vtype === `number`) {
+    placeholder = `Type the new ${name} (0 for default)`
+  }
+  else if (what === `mark`) {
+    placeholder = `Type the new mark (empty to clear)`
+  }
 
   let prompt_args = {
     value: o_value,
-    placeholder: `Type the new ${name}`,
+    placeholder,
     max,
     password: vtype === `password`,
     callback: (value_1) => {
       if (!repeat) {
         send(value_1)
+        return
+      }
+
+      if (!value_1) {
         return
       }
 
