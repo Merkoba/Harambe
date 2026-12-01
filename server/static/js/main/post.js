@@ -268,6 +268,11 @@ App.edit_title = () => {
 
       App.close_flash()
 
+      if (response.redirected) {
+        App.location(response.url)
+        return
+      }
+
       if (response.ok) {
         let json = await App.json(response)
         App.post.title = json.title
@@ -323,6 +328,11 @@ App.edit_description = () => {
 
       App.close_flash()
 
+      if (response.redirected) {
+        App.location(response.url)
+        return
+      }
+
       if (response.ok) {
         let json = await App.json(response)
         App.post.description = json.description
@@ -366,6 +376,11 @@ App.edit_filename = () => {
       })
 
       App.close_flash()
+
+      if (response.redirected) {
+        App.location(response.url)
+        return
+      }
 
       if (response.ok) {
         let json = await App.json(response)
@@ -1196,14 +1211,17 @@ App.edit_privacy = async (privacy) => {
     body: JSON.stringify({ids, privacy}),
   })
 
-  let json = await App.json(response)
+  if (response.redirected) {
+    App.location(response.url)
+    return
+  }
 
   if (response.ok) {
     App.post.privacy = privacy
     App.update_privacy()
   }
   else {
-    App.popmsg(json.message)
+    App.feedback(response)
   }
 }
 

@@ -141,6 +141,11 @@ App.do_user_edit = async (what, value, vtype, title, callback, extra = {}) => {
     body: JSON.stringify({ids, what, value, vtype, ...extra}),
   })
 
+  if (response.redirected) {
+    App.location(response.url)
+    return
+  }
+
   if (response.ok) {
     App.popmsg(`${title} updated`, () => {
       if (callback) {

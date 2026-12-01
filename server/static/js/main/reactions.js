@@ -535,6 +535,12 @@ App.send_reaction = async (text) => {
     body: JSON.stringify({post_id, post_name, text}),
   })
 
+  if (response.redirected) {
+    App.close_flash()
+    App.location(response.url)
+    return
+  }
+
   if (response.ok) {
     let json = await App.json(response)
 
@@ -575,6 +581,11 @@ App.edit_reaction = async (id, text) => {
     body: JSON.stringify({id, text}),
   })
 
+  if (response.redirected) {
+    App.location(response.url)
+    return
+  }
+
   if (response.ok) {
     let json = await App.json(response)
     App.modify_reaction(json.reaction)
@@ -585,6 +596,14 @@ App.edit_reaction = async (id, text) => {
 }
 
 App.modify_reaction = (reaction) => {
+  if (App.post && Array.isArray(App.post.reactions)) {
+    let idx = App.post.reactions.findIndex(r => r.id === reaction.id)
+
+    if (idx !== -1) {
+      App.post.reactions[idx] = reaction
+    }
+  }
+
   let item = App.get_reaction(reaction.id)
 
   if (!item) {

@@ -34,13 +34,7 @@ App.init = () => {
   let del_sel = DOM.el(`#delete_selected`)
 
   if (del_sel) {
-    DOM.ev(del_sel, `click`, () => {
-      App.delete_selected()
-    })
-
-    DOM.ev(del_sel, `middle_click`, (e) => {
-      App.delete_all()
-    })
+    App.setup_delete_button(del_sel)
   }
 
   App.setup_edit()
@@ -206,6 +200,96 @@ App.on_page_select_change = () => {
   App.do_search()
 }
 
+// Bind Delete button: click deletes selected, middle-click (or long-press on mobile) deletes all.
+App.setup_delete_button = (del_sel) => {
+  let lp_timer = null
+  let lp_start_x = 0
+  let lp_start_y = 0
+  let lp_suppress_click = false
+  let lp_fired_until = 0
+  let lp_delay = 650
+  let lp_move_limit = 12
+
+  function clear_longpress() {
+    if (lp_timer) {
+      clearTimeout(lp_timer)
+      lp_timer = null
+    }
+  }
+
+  DOM.ev(del_sel, `click`, () => {
+    if (lp_suppress_click || (Date.now() < lp_fired_until)) {
+      lp_suppress_click = false
+      lp_fired_until = 0
+      return
+    }
+
+    App.delete_selected()
+  })
+
+  DOM.ev(del_sel, `middle_click`, () => {
+    App.delete_all()
+  })
+
+  DOM.ev(del_sel, `touchstart`, (e) => {
+    lp_suppress_click = false
+    lp_fired_until = 0
+
+    if (!App.is_touch() && !App.is_mobile()) {
+      return
+    }
+
+    clear_longpress()
+
+    if (!e.touches || (e.touches.length !== 1)) {
+      return
+    }
+
+    lp_start_x = e.touches[0].clientX
+    lp_start_y = e.touches[0].clientY
+
+    lp_timer = setTimeout(() => {
+      lp_timer = null
+      lp_suppress_click = true
+      App.delete_all()
+    }, lp_delay)
+  }, {passive: true})
+
+  DOM.ev(del_sel, `touchmove`, (e) => {
+    if (!lp_timer || !e.touches || (e.touches.length !== 1)) {
+      clear_longpress()
+      return
+    }
+
+    let dx = e.touches[0].clientX - lp_start_x
+    let dy = e.touches[0].clientY - lp_start_y
+
+    if ((Math.abs(dx) > lp_move_limit) || (Math.abs(dy) > lp_move_limit)) {
+      clear_longpress()
+    }
+  }, {passive: true})
+
+  DOM.ev(del_sel, `touchend`, () => {
+    clear_longpress()
+
+    if (lp_suppress_click) {
+      lp_fired_until = Date.now() + 500
+    }
+  }, {passive: true})
+
+  DOM.ev(del_sel, `touchcancel`, () => {
+    clear_longpress()
+    lp_suppress_click = false
+    lp_fired_until = 0
+  }, {passive: true})
+
+  DOM.ev(del_sel, `contextmenu`, (e) => {
+    if (App.is_touch() || App.is_mobile()) {
+      e.preventDefault()
+    }
+  })
+}
+
 // Return checkboxes belonging to currently visible (non-filtered-out) rows.
 App.visible_checkboxes = () => {
   return DOM.els(`.select_checkbox`).filter((cb) => {
@@ -226,8 +310,8 @@ App.sync_select_all_checkbox = () => {
   header_cb.checked = (boxes.length > 0) && boxes.every(cb => cb.checked)
 }
 
-// Handle redirects (e.g. expired admin session) and errors on delete requests.
-App.handle_delete_response = (response) => {
+// Handle redirects (e.g. expired admin session) and errors on admin action requests.
+App.handle_action_response = (response) => {
   if (response.redirected) {
     App.location(response.url)
     return false
@@ -302,7 +386,7 @@ App.delete_selected_posts = async (ids) => {
     body: JSON.stringify({ids}),
   })
 
-  if (App.handle_delete_response(response)) {
+  if (App.handle_action_response(response)) {
     App.remove_posts(ids)
   }
 }
@@ -338,7 +422,7 @@ App.delete_all_posts = async () => {
     body: JSON.stringify({}),
   })
 
-  if (App.handle_delete_response(response)) {
+  if (App.handle_action_response(response)) {
     App.location(`/admin/posts`)
   }
 }
@@ -429,7 +513,7 @@ App.edit_post_title = (el) => {
     return
   }
 
-  let ids = items.map(x => x.dataset.post_id)
+  let ids = items.map(x => parseInt(x.dataset.post_id, 10))
   App.msg_post_edit.close()
 
   let prompt_args = {
@@ -444,7 +528,7 @@ App.edit_post_title = (el) => {
         body: JSON.stringify({ids, title}),
       })
 
-      if (response.ok) {
+      if (App.handle_action_response(response)) {
         let json = await App.json(response)
         let new_title = json.title || title.trim()
 
@@ -457,9 +541,6 @@ App.edit_post_title = (el) => {
             link.title = new_title
           }
         }
-      }
-      else {
-        App.feedback(response)
       }
     },
   }
@@ -475,7 +556,7 @@ App.edit_post_privacy = (privacy) => {
     return
   }
 
-  let ids = items.map(x => x.dataset.post_id)
+  let ids = items.map(x => parseInt(x.dataset.post_id, 10))
   App.msg_post_edit.close()
   let message = `Make selected posts ${privacy}`
 
@@ -490,7 +571,7 @@ App.edit_post_privacy = (privacy) => {
         body: JSON.stringify({ids, privacy}),
       })
 
-      if (response.ok) {
+      if (App.handle_action_response(response)) {
         let priv_label = privacy === `public` ? `Public` : `Private`
 
         for (let item of items) {
@@ -508,9 +589,6 @@ App.edit_post_privacy = (privacy) => {
             cell.title = privacy_str
           }
         }
-      }
-      else {
-        App.feedback(response)
       }
     },
   }
@@ -613,7 +691,7 @@ App.delete_selected_users = async (ids) => {
     body: JSON.stringify({ids}),
   })
 
-  if (App.handle_delete_response(response)) {
+  if (App.handle_action_response(response)) {
     App.remove_users(ids)
   }
 }
@@ -639,7 +717,7 @@ App.delete_normal_users = async () => {
     body: JSON.stringify({}),
   })
 
-  if (App.handle_delete_response(response)) {
+  if (App.handle_action_response(response)) {
     App.location(`/admin/users`)
   }
 }
@@ -776,7 +854,7 @@ App.update_mod_user_ui = (items, what, value) => {
 }
 
 App.do_mod_user = async (items, what, value, vtype) => {
-  let ids = items.map(x => x.dataset.user_id)
+  let ids = items.map(x => parseInt(x.dataset.user_id, 10))
 
   let response = await fetch(`/mod_user`, {
     method: `POST`,
@@ -786,11 +864,8 @@ App.do_mod_user = async (items, what, value, vtype) => {
     body: JSON.stringify({ids, what, value, vtype}),
   })
 
-  if (response.ok) {
+  if (App.handle_action_response(response)) {
     App.update_mod_user_ui(items, what, value)
-  }
-  else {
-    App.feedback(response)
   }
 }
 
@@ -936,7 +1011,7 @@ App.delete_selected_reactions = async (ids) => {
     body: JSON.stringify({ids}),
   })
 
-  if (App.handle_delete_response(response)) {
+  if (App.handle_action_response(response)) {
     App.remove_reactions(ids)
   }
 }
@@ -962,7 +1037,7 @@ App.delete_all_reactions = async () => {
     body: JSON.stringify({}),
   })
 
-  if (App.handle_delete_response(response)) {
+  if (App.handle_action_response(response)) {
     App.location(`/admin/reactions`)
   }
 }
@@ -1693,7 +1768,7 @@ App.delete_selected_messages = async (ids) => {
     body: JSON.stringify({ids}),
   })
 
-  if (App.handle_delete_response(response)) {
+  if (App.handle_action_response(response)) {
     App.remove_messages(ids)
     return true
   }
@@ -1722,7 +1797,7 @@ App.delete_all_messages = async () => {
     body: JSON.stringify({}),
   })
 
-  if (App.handle_delete_response(response)) {
+  if (App.handle_action_response(response)) {
     App.location(`/inbox`)
   }
 }
@@ -1780,7 +1855,7 @@ App.mark_messages_read = async (ids, read) => {
     body: JSON.stringify({ids, read}),
   })
 
-  if (response.ok) {
+  if (App.handle_action_response(response)) {
     for (let id of ids) {
       App.update_message_read_ui(id, read)
     }
@@ -1788,7 +1863,6 @@ App.mark_messages_read = async (ids, read) => {
     return true
   }
 
-  App.feedback(response)
   return false
 }
 

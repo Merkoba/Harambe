@@ -417,6 +417,7 @@ select {
         border-radius: 0.3rem;
         box-sizing: border-box;
         font-size: 0.88rem;
+        -webkit-touch-callout: none;
     }
 
     #top > select {

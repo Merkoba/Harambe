@@ -1179,48 +1179,59 @@ def delete_post() -> Any:
 
 
 @app.route("/edit_title", methods=["POST"])
-@payload_check()
+@payload_check(max_post=16384)
 @login_required
 def edit_title() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
 
     if not ids:
         return error_json
 
-    title = data.get("title", "")
+    raw_title = data.get("title", "")
+
+    if not isinstance(raw_title, str):
+        return error_json
+
     user = get_user()
 
     if not user:
         return error_json
 
-    return post_procs.edit_post_title(ids, title, user=user)
+    return post_procs.edit_post_title(ids, raw_title, user=user)
 
 
 @app.route("/edit_description", methods=["POST"])
 @payload_check(max_post=50148)
 @login_required
 def edit_description() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
 
     if not ids:
         return error_json
 
-    description = data.get("description", "")
+    raw_description = data.get("description", "")
+
+    if not isinstance(raw_description, str):
+        return error_json
+
     user = get_user()
 
     if not user:
         return error_json
 
-    return post_procs.edit_post_description(ids, description, user=user)
+    return post_procs.edit_post_description(ids, raw_description, user=user)
 
 
 @app.route("/edit_filename", methods=["POST"])
 @payload_check()
 @login_required
 def edit_filename() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
 
     if not ids:
@@ -1236,22 +1247,27 @@ def edit_filename() -> Any:
 
 
 @app.route("/edit_privacy", methods=["POST"])
-@payload_check()
+@payload_check(max_post=16384)
 @login_required
 def edit_privacy() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
 
     if not ids:
         return error_json
 
-    privacy = data.get("privacy", "")
+    raw_privacy = data.get("privacy", "")
+
+    if not isinstance(raw_privacy, str):
+        return error_json
+
     user = get_user()
 
     if not user:
         return error_json
 
-    return post_procs.edit_post_privacy(ids, privacy, user=user)
+    return post_procs.edit_post_privacy(ids, raw_privacy, user=user)
 
 
 # AUTH
@@ -2058,7 +2074,7 @@ def delete_normal_users() -> Any:
 
 
 @app.route("/mod_user", methods=["POST"])
-@payload_check()
+@payload_check(max_post=16384)
 @login_required
 def mod_user() -> Any:
     user = get_user()
@@ -2066,7 +2082,8 @@ def mod_user() -> Any:
     if not user:
         return error_json
 
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
     what = data.get("what", None)
     value = data.get("value", None)
@@ -2115,7 +2132,8 @@ def add_reaction() -> Any:
     if not user:
         return error_json
 
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     post_id = parse_int_arg(data.get("post_id", 0), default=0)
 
     if post_id <= 0:
@@ -2170,7 +2188,8 @@ def edit_reaction() -> Any:
     if not user:
         return error_json
 
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     id_ = parse_int_arg(data.get("id", 0), default=0)
 
     if id_ <= 0:
@@ -2359,10 +2378,11 @@ def inbox() -> Any:
 
 
 @app.route("/inbox/read", methods=["POST"])
-@payload_check()
+@payload_check(max_post=16384)
 @admin_required
 def inbox_mark_read() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
     read = data.get("read", True)
 

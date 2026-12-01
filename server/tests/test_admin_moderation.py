@@ -349,12 +349,46 @@ def test_admin_deletion_guardrails_allow_delete_payload_size_and_templates(
         "/delete_users",
         "/delete_reactions",
         "/delete_messages",
+        "/edit_title",
+        "/edit_description",
+        "/edit_filename",
+        "/edit_privacy",
+        "/mod_user",
+        "/edit_reaction",
+        "/inbox/read",
     ):
         assert client.post(path, json=[1, 2]).status_code == 400
         assert client.post(path, json="invalid").status_code == 400
 
-    # 3. Full-page 250-ID bulk delete payload does not fail with 413 POST too big.
+    # 3. Full-page 250-ID bulk edit and delete payloads do not fail with 413 POST too big.
     big_ids = [post.id, *range(900_000, 900_249)]
+    big_user_ids = [member.id, *range(900_000, 900_249)]
+
+    assert (
+        client.post("/edit_title", json={"ids": big_ids, "title": "Bulk"}).status_code
+        == 400
+    )
+
+    assert (
+        client.post(
+            "/edit_privacy", json={"ids": big_ids, "privacy": "private"}
+        ).status_code
+        == 400
+    )
+
+    assert (
+        client.post(
+            "/mod_user",
+            json={"ids": big_user_ids, "what": "poster", "value": 1, "vtype": "bool"},
+        ).status_code
+        == 200
+    )
+
+    assert (
+        client.post("/inbox/read", json={"ids": big_ids, "read": True}).status_code
+        == 200
+    )
+
     big_resp = client.post("/delete_posts", json={"ids": big_ids})
     assert big_resp.status_code == 200
     assert not database.get_posts(post_id=post.id)
