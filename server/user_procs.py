@@ -733,7 +733,9 @@ def consume_otp_attempt(user_id: int, username: str) -> bool:
         limiter = get_auth_limiter()
         otp_item, otp_key = otp_user_limit(user_id)
 
-        if (not limiter.test(otp_item, otp_key)) or (not limiter.hit(otp_item, otp_key)):
+        if (not limiter.test(otp_item, otp_key)) or (
+            not limiter.hit(otp_item, otp_key)
+        ):
             # Refund the per-IP slots reserved above when the global OTP cap blocks.
             user_limit, ip_limit = auth_limits(username)
             decr_limit(limiter, user_limit[0], user_limit[1])

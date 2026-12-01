@@ -282,7 +282,10 @@ def test_config_reload_ignores_empty_watcher_read_and_bad_types(
     assert cfg.max_posts == 42
 
     # Mismatched TOML types fall back to defaults instead of poisoning runtime state.
-    cfg.path.write_text('max_posts = "not_an_int"\nsecure_cookies = 1\n', encoding="utf-8")
+    cfg.path.write_text(
+        'max_posts = "not_an_int"\nsecure_cookies = 1\n', encoding="utf-8"
+    )
+
     cfg.read()
     assert cfg.max_posts == 100_000
     assert cfg.secure_cookies is False

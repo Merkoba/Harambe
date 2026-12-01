@@ -31,9 +31,7 @@ def enable_otp_for_user(
     expect_new_codes: bool = True,
 ) -> tuple[str, list[str]]:
     """Run the /otp/setup + /otp/confirm flow for the currently logged-in client."""
-    setup_resp = client.post(
-        "/otp/setup", json={"current_password": current_password}
-    )
+    setup_resp = client.post("/otp/setup", json={"current_password": current_password})
 
     assert setup_resp.status_code == 200
     assert setup_resp.headers.get("Cache-Control") == "no-store"
@@ -350,25 +348,22 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
 
     # Sensitive OTP endpoints reject missing or wrong current_password (stolen session protection).
     assert client.post("/otp/setup", json={}).status_code == 400
+
     assert (
-        client.post("/otp/setup", json={"current_password": "wrong"}).status_code
-        == 400
+        client.post("/otp/setup", json={"current_password": "wrong"}).status_code == 400
     )
 
     _, old_codes = enable_otp_for_user(client, "davepass123")
 
     assert client.post("/otp/backup_codes", json={}).status_code == 400
+
     assert (
-        client.post(
-            "/otp/backup_codes", json={"current_password": "wrong"}
-        ).status_code
+        client.post("/otp/backup_codes", json={"current_password": "wrong"}).status_code
         == 400
     )
 
     # Regenerate backup codes replaces previous codes after verifying current password.
-    regen = client.post(
-        "/otp/backup_codes", json={"current_password": "davepass123"}
-    )
+    regen = client.post("/otp/backup_codes", json={"current_password": "davepass123"})
 
     assert regen.status_code == 200
     new_codes = list(regen.get_json()["backup_codes"])
@@ -465,9 +460,7 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
         == 400
     )
 
-    self_disable = client.post(
-        "/otp/disable", json={"current_password": "davepass123"}
-    )
+    self_disable = client.post("/otp/disable", json={"current_password": "davepass123"})
 
     assert self_disable.status_code == 200
     assert self_disable.get_json()["backup_remaining"] == otp_procs.BACKUP_CODE_COUNT
