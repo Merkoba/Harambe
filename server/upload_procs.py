@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 # Standard
+import contextlib
 import zipfile
 import hashlib
 import mimetypes
@@ -25,15 +26,20 @@ from user_procs import User
 
 
 MadeURL = tuple[str, str, bytes | None, str]
+MAX_NAME_ATTEMPTS = 20
 
 
 def error(s: str) -> tuple[bool, str]:
     return False, f"Error: {s}"
 
 
-def get_name(user: User) -> str:
+def generate_name(user: User) -> str:
+    """Build a candidate post name from a fresh ULID."""
     u = ulid.new()
-    raw = f"{u.str[3:8]}{u.str[10:]}"
+
+    # Keep timestamp chars 2..7 for coarse chronological sorting (chars 0..1 stay
+    # '01' until Sep 2039) and append the random tail for 4+ random chars at length 10.
+    raw = f"{u.str[2:8]}{u.str[10:]}"
     name = raw[: config.get_post_name_length()].strip()
 
     if user.mark:
@@ -43,6 +49,18 @@ def get_name(user: User) -> str:
         name = name.lower()
 
     return name
+
+
+def get_name(user: User, max_attempts: int = MAX_NAME_ATTEMPTS) -> str:
+    """Generate a post name that does not already exist in the database."""
+
+    for _ in range(max_attempts):
+        name = generate_name(user)
+
+        if not database.post_name_exists(name):
+            return name
+
+    raise RuntimeError("Could not generate a unique post name")
 
 
 def make_zip(files: list[FileStorage]) -> bytes:
@@ -353,7 +371,6 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
     if not user_procs.check_user_max(user, total_size):
         return error("Upload is too big")
 
-    post_name = get_name(user)
     zip_archive = utils.get_checkbox(request, "zip")
     image_magic = False
     audio_magic = False
@@ -475,18 +492,8 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
 
     post_procs.check_storage(len(content) if content else 0)
 
-    try:
-        full_name = post_name + ext if ext else post_name
-        path = utils.files_dir() / Path(full_name)
-        path.write_bytes(content)
-    except Exception as e:
-        utils.error(e)
-        return error("Failed to save file")
-
-    file_size = path.stat().st_size
-
     if not mtype:
-        mt, _ = mimetypes.guess_type(path)
+        mt, _ = mimetypes.guess_type(f"file{ext}" if ext else "file")
         mtype = mt or ""
 
     # If a text file was uploaded then force a text mtype
@@ -500,21 +507,72 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
 
     original = utils.clean_filename(original)
     ip = utils.get_client_ip(request)
+    file_size = len(content)
+    files_dir = utils.files_dir()
+    post_name = ""
+    path: Path | None = None
 
-    database.add_post(
-        user_id=user.id,
-        name=post_name,
-        ext=ext[1:],
-        title=title,
-        original=original,
-        mtype=mtype,
-        size=file_size,
-        file_hash=file_hash,
-        privacy=privacy,
-        description=description,
-        value=value,
-        ip=ip,
-    )
+    # Retry with a fresh name if a concurrent upload or pre-existing file/row collides.
+    for _ in range(MAX_NAME_ATTEMPTS):
+        try:
+            candidate_name = get_name(user)
+        except RuntimeError as e:
+            utils.error(e)
+            return error("Failed to generate unique post name")
+
+        full_name = candidate_name + ext if ext else candidate_name
+        candidate_path = files_dir / Path(full_name)
+        created_file = False
+
+        try:
+            # Exclusive create prevents ever overwriting an existing post's file on disk.
+            with candidate_path.open("xb") as f:
+                created_file = True
+                f.write(content)
+        except FileExistsError:
+            continue
+        except Exception as e:
+            if created_file:
+                with contextlib.suppress(OSError):
+                    candidate_path.unlink(missing_ok=True)
+
+            utils.error(e)
+            return error("Failed to save file")
+
+        try:
+            added = database.add_post(
+                user_id=user.id,
+                name=candidate_name,
+                ext=ext[1:],
+                title=title,
+                original=original,
+                mtype=mtype,
+                size=file_size,
+                file_hash=file_hash,
+                privacy=privacy,
+                description=description,
+                value=value,
+                ip=ip,
+            )
+        except Exception as e:
+            with contextlib.suppress(OSError):
+                candidate_path.unlink(missing_ok=True)
+
+            utils.error(e)
+            return error("Failed to save post")
+
+        if not added:
+            with contextlib.suppress(OSError):
+                candidate_path.unlink(missing_ok=True)
+
+            continue
+
+        post_name = candidate_name
+        path = candidate_path
+        break
+
+    if (not post_name) or (path is None):
+        return error("Failed to generate unique post name")
 
     if config.remove_metadata:
         try:

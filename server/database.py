@@ -412,6 +412,22 @@ def row_conn() -> tuple[sqlite3.Connection, sqlite3.Cursor]:
     return conn, c
 
 
+def post_name_exists(name: str) -> bool:
+    """Return True if a post with the given name already exists."""
+
+    if not name:
+        return False
+
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute("select 1 from posts where name = ? limit 1", (name,))
+        return c.fetchone() is not None
+    finally:
+        conn.close()
+
+
 def add_post(
     user_id: int,
     name: str,
@@ -425,7 +441,12 @@ def add_post(
     description: str,
     value: str,
     ip: str = "",
-) -> None:
+) -> bool:
+    """Insert a new post row. Returns False if a post with the same name already exists."""
+
+    if not name:
+        return False
+
     connection = get_conn()
     conn, c = connection.tuple()
     date = utils.now()
@@ -454,6 +475,15 @@ def add_post(
     try:
         c.execute(query, values)
         conn.commit()
+        return True
+    except sqlite3.IntegrityError as e:
+        conn.rollback()
+        msg = str(e).lower()
+
+        if ("unique" in msg) and ("posts.name" in msg):
+            return False
+
+        raise
     finally:
         conn.close()
 

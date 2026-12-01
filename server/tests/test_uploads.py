@@ -5,6 +5,7 @@ import zipfile
 from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 # Libraries
@@ -369,3 +370,134 @@ def test_check_storage_evicts_oldest_post_when_max_posts_exceeded(
     assert not database.get_posts(name="post0")
     assert (files_dir / "post1.txt").exists()
     assert database.get_posts(name="post1")
+
+
+def test_get_name_uses_sortable_prefix_with_random_suffix_and_skips_existing_names(
+    make_user: Callable[..., user_procs.User],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """get_name combines ULID timestamp[1:8] + random tail and retries on DB collisions."""
+    user = make_user("namer", "pass12345", poster=True)
+    config.post_name_length = 10
+    config.uppercase_names = False
+
+    # Identical timestamp prefix, distinct random tails (7 timestamp + 3 random chars at len 10).
+    ulid_a = SimpleNamespace(str="01M8RSB2GVAAAAAAAAAAAAAAAA")
+    ulid_b = SimpleNamespace(str="01M8RSB2GVBBBBBBBBBBBBBBBB")
+
+    seq = iter([ulid_a, ulid_a, ulid_b])
+    monkeypatch.setattr(upload_procs.ulid, "new", lambda: next(seq))
+    first = upload_procs.get_name(user)
+    assert first == "1m8rsb2aaa"
+
+    inserted = database.add_post(
+        user_id=user.id,
+        name=first,
+        ext="txt",
+        title="Existing",
+        original="existing",
+        mtype="text/plain",
+        size=3,
+        file_hash="hash_existing",
+        privacy="public",
+        description="",
+        value="",
+        ip="127.0.0.1",
+    )
+
+    assert inserted is True
+
+    # Next call collides on ulid_a and must automatically retry to ulid_b.
+    second = upload_procs.get_name(user)
+    assert second == "1m8rsb2bbb"
+
+    # Exhausting all retries raises RuntimeError.
+    monkeypatch.setattr(upload_procs.ulid, "new", lambda: ulid_a)
+
+    with pytest.raises(RuntimeError):
+        upload_procs.get_name(user, max_attempts=3)
+
+
+def test_add_post_rejects_duplicate_name_and_upload_never_overwrites_on_collision(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Duplicate post names return False from add_post and never overwrite files or leave orphans."""
+    user = make_user("collider", "pass12345", poster=True, lister=True)
+    login_as(client, user)
+    existing_path = utils.files_dir() / "taken12345.txt"
+    existing_path.write_bytes(b"original content")
+
+    assert (
+        database.add_post(
+            user_id=user.id,
+            name="taken12345",
+            ext="txt",
+            title="Original Post",
+            original="orig",
+            mtype="text/plain",
+            size=16,
+            file_hash="hash_orig",
+            privacy="public",
+            description="",
+            value="",
+            ip="127.0.0.1",
+        )
+        is True
+    )
+
+    # Direct duplicate insert returns False and preserves the existing post row.
+    assert (
+        database.add_post(
+            user_id=user.id,
+            name="taken12345",
+            ext="txt",
+            title="Duplicate Attempt",
+            original="dup",
+            mtype="text/plain",
+            size=9,
+            file_hash="hash_dup",
+            privacy="public",
+            description="",
+            value="",
+            ip="127.0.0.1",
+        )
+        is False
+    )
+
+    assert database.get_posts(name="taken12345")[0].title == "Original Post"
+
+    # Simulate a race where get_name yields the existing name first (same ext -> FileExistsError),
+    # then a fresh name; the existing file must not be overwritten.
+    candidates_same_ext = iter(["taken12345", "fresh11111"])
+    monkeypatch.setattr(upload_procs, "get_name", lambda u: next(candidates_same_ext))
+
+    resp_1 = client.post(
+        "/",
+        data={"file": (BytesIO(b"new txt data"), "new.txt"), "title": "New Txt"},
+        content_type="multipart/form-data",
+    )
+
+    assert resp_1.status_code == 302
+    assert extract_post_name(resp_1.headers["Location"]) == "fresh11111"
+    assert existing_path.read_bytes() == b"original content"
+    assert (utils.files_dir() / "fresh11111.txt").read_bytes() == b"new txt data"
+
+    # Simulate a race where get_name yields the existing name with a DIFFERENT extension:
+    # the DB rejects the duplicate name, the temporary file is unlinked (no orphan), and retry succeeds.
+    candidates_diff_ext = iter(["taken12345", "fresh22222"])
+    monkeypatch.setattr(upload_procs, "get_name", lambda u: next(candidates_diff_ext))
+
+    resp_2 = client.post(
+        "/",
+        data={"file": (BytesIO(b"new md data"), "doc.md"), "title": "New Md"},
+        content_type="multipart/form-data",
+    )
+
+    assert resp_2.status_code == 302
+    assert extract_post_name(resp_2.headers["Location"]) == "fresh22222"
+    assert not (utils.files_dir() / "taken12345.md").exists()
+    assert (utils.files_dir() / "fresh22222.md").read_bytes() == b"new md data"
+    assert existing_path.read_bytes() == b"original content"
