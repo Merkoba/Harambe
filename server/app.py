@@ -2248,34 +2248,53 @@ def get_data(name: str) -> Any:
 # LEGAL
 
 
-info_page_cache: dict[str, tuple[float, str]] = {}
+info_page_cache: dict[str, tuple[float, str, Path]] = {}
 INFO_PAGE_CACHE_TTL = 60.0
 
 
+def resolve_pages_root() -> Path:
+    """Return the active custom pages directory (custom_pages_path or static/pages)."""
+
+    if config.custom_pages_path.strip():
+        return utils.custom_pages_dir().resolve()
+
+    return (Path(app.static_folder or "static") / "pages").resolve()
+
+
 def send_info_page(filename: str) -> Any:
+    """Serve an info page, preferring an override in custom_pages_path (or static/pages)."""
     now_mono = time.monotonic()
+    raw_pages_path = config.custom_pages_path.strip()
     cached = info_page_cache.get(filename)
-    static_root = Path(app.static_folder or "static")
 
-    if cached and ((now_mono - cached[0]) <= INFO_PAGE_CACHE_TTL):
-        rel = cached[1]
+    if (
+        cached
+        and (cached[1] == raw_pages_path)
+        and ((now_mono - cached[0]) <= INFO_PAGE_CACHE_TTL)
+    ):
+        target = cached[2]
     else:
-        rel = (
-            f"pages/{filename}"
-            if (static_root / "pages" / filename).is_file()
-            else f"info/{filename}"
-        )
+        pages_root = resolve_pages_root()
+        candidate = (pages_root / filename).resolve()
 
-        info_page_cache[filename] = (now_mono, rel)
+        if (
+            pages_root.is_dir()
+            and (candidate.parent == pages_root)
+            and candidate.is_file()
+        ):
+            target = candidate
+        else:
+            static_root = Path(app.static_folder or "static")
+            target = static_root / "info" / filename
 
-    target = static_root / rel
+        info_page_cache[filename] = (now_mono, raw_pages_path, target)
 
     if not target.is_file():
         abort(404)
 
     return prepare_file_response(
         target,
-        max_age=app.get_send_file_max_age(rel),
+        max_age=app.get_send_file_max_age(target.name),
         harden=False,
     )
 
@@ -2350,6 +2369,38 @@ def custom_favicon() -> Any:
     return prepare_file_response(
         target,
         max_age=app.get_send_file_max_age(target.name),
+    )
+
+
+@app.route("/pages/<path:name>", methods=["GET"])
+@payload_check()
+def custom_page(name: str) -> Any:
+    """Serve a file from custom_pages_path (or static/pages when empty)."""
+
+    if (not name) or name.startswith("/") or ("\\" in name):
+        abort(404)
+
+    parts = name.split("/")
+
+    if any(
+        (not part) or (part in (".", "..")) or part.startswith(".") for part in parts
+    ):
+        abort(404)
+
+    root = resolve_pages_root()
+
+    if not root.is_dir():
+        abort(404)
+
+    target = (root / name).resolve()
+
+    if (not target.is_relative_to(root)) or (target == root) or (not target.is_file()):
+        abort(404)
+
+    return prepare_file_response(
+        target,
+        max_age=app.get_send_file_max_age(target.name),
+        harden=False,
     )
 
 

@@ -372,3 +372,54 @@ def test_custom_links_position_orders_custom_links_relative_to_defaults(
 
     cfg.read()
     assert [link.name for link in cfg.links] == ["FAQ"]
+
+
+def test_custom_pages_path_overrides_info_pages_and_serves_custom_pages(
+    client: FlaskClient,
+    tmp_path: Path,
+) -> None:
+    """Serve /pages/<name> and /terms overrides from custom_pages_path while blocking escapes."""
+    pages_dir = tmp_path / "ext_pages"
+    pages_dir.mkdir()
+    (pages_dir / "terms.html").write_text("external terms", encoding="utf-8")
+    (pages_dir / "faq.html").write_text("<h1>FAQ</h1>", encoding="utf-8")
+    (pages_dir / ".hidden.html").write_text("hidden", encoding="utf-8")
+    sub_dir = pages_dir / "guide"
+    sub_dir.mkdir()
+    (sub_dir / "style.css").write_text("body { color: red; }", encoding="utf-8")
+    (sub_dir / ".secret").write_text("nope", encoding="utf-8")
+    (tmp_path / "outside.html").write_text("outside", encoding="utf-8")
+    (pages_dir / "escape.html").symlink_to(tmp_path / "outside.html")
+
+    # Prime the info_page_cache before switching custom_pages_path to confirm immediate invalidation.
+    resp_default = client.get("/terms")
+    assert resp_default.status_code == 200
+    assert resp_default.get_data(as_text=True) != "external terms"
+
+    config.custom_pages_path = str(pages_dir)
+    resp_terms = client.get("/terms")
+    assert resp_terms.status_code == 200
+    assert resp_terms.get_data(as_text=True) == "external terms"
+    assert "Content-Security-Policy" not in resp_terms.headers
+
+    # Unoverridden info page still falls back to built-in static/info/.
+    resp_robots = client.get("/robots.txt")
+    assert resp_robots.status_code == 200
+    assert "User-agent:" in resp_robots.get_data(as_text=True)
+
+    # Custom pages and nested assets are served at /pages/<path>.
+    resp_faq = client.get("/pages/faq.html")
+    assert resp_faq.status_code == 200
+    assert resp_faq.get_data(as_text=True) == "<h1>FAQ</h1>"
+    assert "Content-Security-Policy" not in resp_faq.headers
+    resp_css = client.get("/pages/guide/style.css")
+    assert resp_css.status_code == 200
+    assert resp_css.get_data(as_text=True) == "body { color: red; }"
+
+    # Hidden files, directories, traversal, and escaping symlinks are rejected.
+    assert client.get("/pages/.hidden.html").status_code == 404
+    assert client.get("/pages/guide/.secret").status_code == 404
+    assert client.get("/pages/guide").status_code == 404
+    assert client.get("/pages/escape.html").status_code == 404
+    assert client.get("/pages/../outside.html").status_code == 404
+    assert client.get("/pages/missing.html").status_code == 404

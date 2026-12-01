@@ -307,6 +307,7 @@ def apply_test_config_defaults(files_dir: Path, samples_dir: Path) -> None:
     config.samples_dir = str(samples_dir)
     config.custom_banners_path = ""
     config.custom_favicon_path = ""
+    config.custom_pages_path = ""
     config.replace_links = False
     config.custom_links_position = "bottom"
     config.captcha_enabled = False

@@ -190,6 +190,10 @@ class Config:
         # It can be outside the project folder
         self.custom_favicon_path: str = ""
 
+        # Directory for custom pages and legal/info overrides (empty = server/static/pages)
+        # It can be outside the project folder
+        self.custom_pages_path: str = ""
+
         # Default max size for users
         # You can admin them per case later
         # Low value in case public reigster is on

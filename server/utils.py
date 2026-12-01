@@ -78,6 +78,7 @@ STATIC_ASSET_CACHE_TTL = 60.0
 DEFAULT_BANNERS_DIR = SERVER_DIR / "static" / "img" / "banners"
 DEFAULT_CUSTOM_BANNERS_DIR = SERVER_DIR / "static" / "img" / "custom_banners"
 DEFAULT_CUSTOM_FAVICON_PATH = SERVER_DIR / "static" / "img" / "custom_favicon.png"
+DEFAULT_CUSTOM_PAGES_DIR = SERVER_DIR / "static" / "pages"
 DEFAULT_FAVICON_URL = "/static/img/favicon.png"
 BANNER_CACHE: dict[str, Any] = {"ts": 0.0, "path": None, "items": []}
 FAVICON_CACHE: dict[str, Any] = {"ts": 0.0, "path": None, "value": DEFAULT_FAVICON_URL}
@@ -305,6 +306,11 @@ def custom_banners_dir() -> Path:
 def custom_favicon_file() -> Path:
     """Return the configured custom favicon file path, or the default file path if empty."""
     return resolve_config_path(config.custom_favicon_path, DEFAULT_CUSTOM_FAVICON_PATH)
+
+
+def custom_pages_dir() -> Path:
+    """Return the configured custom pages directory, or the default directory if empty."""
+    return resolve_config_path(config.custom_pages_path, DEFAULT_CUSTOM_PAGES_DIR)
 
 
 def static_url_for(path: Path) -> str | None:
