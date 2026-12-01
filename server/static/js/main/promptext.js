@@ -156,7 +156,7 @@ class Promptext {
     }
   }
 
-  insert(text) {
+  insert(text, focus = true) {
     let clean = text.trim()
     let value = this.input.value
 
@@ -171,7 +171,10 @@ class Promptext {
     this.update_button()
     this.input.selectionStart = this.input.value.length
     this.input.selectionEnd = this.input.value.length
-    this.input.focus()
+
+    if (focus) {
+      this.input.focus()
+    }
   }
 
   button_action(btn) {

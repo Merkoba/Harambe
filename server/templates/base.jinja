@@ -225,8 +225,16 @@
 
         <template id="template_icons">
             <div id="icons_container">
-                <input type="text" id="icons_input" placeholder="Type To Filter">
+                <div id="icons_filter_wrap">
+                    <svg id="icons_search_icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="icons_input" placeholder="Type to filter" autocomplete="off" spellcheck="false">
+                    <div id="icons_clear" class="hidden" title="Clear filter">&times;</div>
+                </div>
                 <div id="icons"></div>
+                <div id="icons_empty" class="hidden">No results</div>
             </div>
         </template>
 

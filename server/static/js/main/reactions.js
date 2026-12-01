@@ -72,7 +72,7 @@ App.toggle_reverse = () => {
   App.fill_reactions()
 }
 
-App.react_icon = async (id) => {
+App.react_icons = async (id) => {
   if (!App.can_react) {
     App.close_modals()
     App.login_feedback()
@@ -90,6 +90,11 @@ App.react_icon = async (id) => {
       if (!App.msg_icons) {
         App.msg_icons = Msg.factory({
           disable_content_padding: true,
+          after_close: () => {
+            if (Promptext.instance && Promptext.instance.is_open() && !App.is_touch()) {
+              Promptext.instance.focus()
+            }
+          },
         })
 
         let t = DOM.el(`#template_icons`)
@@ -107,10 +112,9 @@ App.react_icon = async (id) => {
       App.icons_loading = false
     }
   }
-  else {
-    App.show_all_icons()
-  }
 
+  App.show_all_icons()
+  App.shuffle_icons()
   App.icons_id = id
   App.msg_icons.show()
   let input = DOM.el(`#icons_input`)
@@ -121,17 +125,22 @@ App.react_icon = async (id) => {
   }
 
   App.select_first_icon()
+  App.update_icons_ui()
   DOM.el(`#icons`).scrollTop = 0
 }
 
 App.filter_icons = () => {
   let r_input = DOM.el(`#icons_input`)
-  let value = r_input.value.toLowerCase()
+  let value = r_input.value.trim().toLowerCase()
+  let tokens = value ? value.split(/\s+/) : []
   let icons = DOM.el(`#icons`)
   let children = icons.children
 
   for (let child of children) {
-    if (child.textContent.includes(value)) {
+    let name = (child.dataset.icon || child.textContent).toLowerCase()
+    let matched = !child.dataset.picked && tokens.every(t => name.includes(t))
+
+    if (matched) {
       DOM.show(child)
     }
     else {
@@ -140,23 +149,64 @@ App.filter_icons = () => {
   }
 
   App.select_first_icon()
+  App.update_icons_ui()
+  icons.scrollTop = 0
+}
+
+// Sync the clear button and empty-state notice with the current icon filter and list.
+App.update_icons_ui = () => {
+  let input = DOM.el(`#icons_input`)
+  let clear = DOM.el(`#icons_clear`)
+  let icons = DOM.el(`#icons`)
+  let empty = DOM.el(`#icons_empty`)
+  let has_visible = Array.from(icons.children).some(c => !DOM.is_hidden(c))
+
+  if (input.value) {
+    DOM.show(clear)
+  }
+  else {
+    DOM.hide(clear)
+  }
+
+  if (has_visible) {
+    DOM.show(icons)
+    DOM.hide(empty)
+  }
+  else {
+    empty.textContent = input.value.trim() ? `No results` : `No icons left`
+    DOM.hide(icons)
+    DOM.show(empty)
+  }
+}
+
+// Highlight a single icon item as the active keyboard selection.
+App.select_icon = (item) => {
+  let icons = DOM.el(`#icons`)
+
+  for (let child of icons.children) {
+    child.classList.remove(`selected`)
+  }
+
+  if (item && !DOM.is_hidden(item)) {
+    item.classList.add(`selected`)
+    App.selected_icon = item.dataset.icon || item.textContent
+  }
+  else {
+    App.selected_icon = ``
+  }
 }
 
 App.select_first_icon = () => {
   let icons = DOM.el(`#icons`)
-  let children = icons.children
-  let selected = false
 
-  for (let child of children) {
-    if (selected) {
-      child.classList.remove(`selected`)
-    }
-    else if (!DOM.is_hidden(child)) {
-      child.classList.add(`selected`)
-      App.selected_icon = child.textContent
-      selected = true
+  for (let child of icons.children) {
+    if (!DOM.is_hidden(child)) {
+      App.select_icon(child)
+      return
     }
   }
+
+  App.select_icon(null)
 }
 
 App.esc_icons = () => {
@@ -171,20 +221,40 @@ App.esc_icons = () => {
   }
 }
 
-App.enter_icons = (item, hide = true) => {
-  if (!App.selected_icon) {
+// Insert the chosen (or keyboard-selected) icon and hide it from the open picker list.
+App.enter_icons = (item) => {
+  let icons = DOM.el(`#icons`)
+
+  if (!item) {
+    item = DOM.el(`.icon_item.selected`, icons)
+  }
+
+  if (!item || DOM.is_hidden(item) || item.dataset.picked) {
     return
   }
 
-  if (hide) {
-    App.hide_icons()
-  }
-  else {
-    App.blink(item)
-  }
+  let icon = item.dataset.icon || item.textContent
 
   if (Promptext.instance) {
-    Promptext.instance.insert(`:${App.selected_icon}:`)
+    Promptext.instance.insert(`:${icon}:`, false)
+  }
+
+  let was_selected = item.classList.contains(`selected`)
+  let visible = Array.from(icons.children).filter(c => !DOM.is_hidden(c))
+  let idx = visible.indexOf(item)
+  item.dataset.picked = `1`
+  item.classList.remove(`selected`)
+  DOM.hide(item)
+
+  if (was_selected) {
+    let next = visible[idx + 1] || visible[idx - 1] || null
+    App.select_icon(next)
+  }
+
+  App.update_icons_ui()
+
+  if (!App.is_touch()) {
+    DOM.el(`#icons_input`).focus({preventScroll: true})
   }
 }
 
@@ -302,12 +372,53 @@ App.icons_open = () => {
   return App.msg_icons && App.msg_icons.is_open()
 }
 
+// Return the set of icon names already present in the open reaction prompt.
+App.chosen_icons = () => {
+  let chosen = new Set()
+
+  if (!Promptext.instance || !Promptext.instance.input) {
+    return chosen
+  }
+
+  let value = Promptext.instance.input.value
+  let matches = value.matchAll(/:([^:\s]+):/g)
+
+  for (let match of matches) {
+    chosen.add(match[1].toLowerCase())
+  }
+
+  return chosen
+}
+
 App.show_all_icons = () => {
   let icons = DOM.el(`#icons`)
+  let chosen = App.chosen_icons()
 
   for (let child of icons.children) {
-    DOM.show(child)
+    let name = (child.dataset.icon || child.textContent).toLowerCase()
+
+    if (chosen.has(name)) {
+      child.dataset.picked = `1`
+      DOM.hide(child)
+    }
+    else {
+      delete child.dataset.picked
+      DOM.show(child)
+    }
   }
+}
+
+// Randomize the DOM order of loaded reaction icons without re-fetching.
+App.shuffle_icons = () => {
+  let icons = DOM.el(`#icons`)
+  let items = App.shuffle_array(Array.from(icons.children))
+  let fragment = document.createDocumentFragment()
+
+  for (let item of items) {
+    fragment.appendChild(item)
+  }
+
+  icons.appendChild(fragment)
 }
 
 App.get_reaction = (id) => {
@@ -329,9 +440,9 @@ App.react_prompt = (id, initial_value = ``) => {
 
   let buttons = [
     {
-      text: `Icon`,
+      text: `Icons`,
       callback: () => {
-        App.react_icon()
+        App.react_icons()
       },
     },
   ]
@@ -553,16 +664,27 @@ App.remove_reaction = (id) => {
 
 App.add_icon_events = () => {
   let input = DOM.el(`#icons_input`)
+  let clear = DOM.el(`#icons_clear`)
   let container = DOM.el(`#icons`)
 
   DOM.ev(input, `input`, () => {
     App.filter_icons()
   })
 
+  DOM.ev(clear, `click`, () => {
+    input.value = ``
+    App.filter_icons()
+
+    if (!App.is_touch()) {
+      input.focus()
+    }
+  })
+
   DOM.ev(input, `keydown`, (e) => {
     if (e.key === `Escape`) {
       App.esc_icons()
       e.preventDefault()
+      e.stopPropagation()
     }
     else if (e.key === `Enter`) {
       App.enter_icons()
@@ -580,18 +702,10 @@ App.add_icon_events = () => {
   })
 
   DOM.ev(container, `click`, (e) => {
-    if (e.target.closest(`.icon_item`)) {
-      let item = e.target.closest(`.icon_item`)
-      App.selected_icon = item.dataset.icon
-      App.enter_icons(item)
-    }
-  })
+    let item = e.target.closest(`.icon_item`)
 
-  DOM.ev(container, `middle_click`, (e) => {
-    if (e.target.closest(`.icon_item`)) {
-      let item = e.target.closest(`.icon_item`)
-      App.selected_icon = item.dataset.icon
-      App.enter_icons(item, false)
+    if (item) {
+      App.enter_icons(item)
     }
   })
 }
@@ -609,9 +723,9 @@ App.fill_icons = async () => {
 
   App.icons_loaded = true
   let json = await App.json(response)
-  let icons = App.shuffle_array(json.icons)
+  let fragment = document.createDocumentFragment()
 
-  for (let icon of icons) {
+  for (let icon of json.icons) {
     let item = DOM.create(`div`, `icon_item`)
     let text = DOM.create(`div`, `icon_item_text`)
     text.textContent = icon
@@ -621,6 +735,8 @@ App.fill_icons = async () => {
     img.src = `/static/icons/${icon}.gif`
     item.appendChild(img)
     item.dataset.icon = icon
-    container.appendChild(item)
+    fragment.appendChild(item)
   }
+
+  container.appendChild(fragment)
 }

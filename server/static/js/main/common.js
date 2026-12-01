@@ -116,7 +116,12 @@ App.setup_keyboard = () => {
       }
     }
     else if (e.key === `Escape`) {
-      if (App.any_modal_open()) {
+      if (App.icons_open && App.icons_open()) {
+        App.esc_icons()
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      }
+      else if (App.any_modal_open()) {
         App.close_modals()
       }
     }
