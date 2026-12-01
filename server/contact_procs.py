@@ -387,9 +387,7 @@ def delete_messages(ids: Any) -> tuple[Any, int]:
     if not clean_ids:
         return utils.bad("Message ids were not provided")
 
-    for message_id in clean_ids:
-        database.delete_message(message_id)
-
+    database.delete_messages(clean_ids)
     return utils.ok("Message deleted successfully")
 
 

@@ -818,9 +818,9 @@ def delete_users(ids: list[int], admin: User) -> tuple[str, int]:
     if admin.id in clean_ids:
         return utils.bad("You can't delete yourself")
 
-    for user_id in clean_ids:
-        do_delete_user(user_id)
-
+    files = database.delete_users_and_get_post_files(clean_ids)
+    cleanup_post_files(files)
+    utils.bump_cache_epoch()
     return utils.ok("User deleted successfully")
 
 
@@ -851,7 +851,7 @@ def cleanup_post_files(files: list[tuple[str, str]]) -> None:
     for name, ext in files:
         full_name = f"{name}.{ext}" if ext else name
         post_procs.try_delete_file(full_name)
-        post_procs.delete_sample(name)
+        post_procs.delete_sample(name, invalidate_cache=False)
 
     post_procs.invalidate_storage_cache()
 
@@ -860,8 +860,7 @@ def do_delete_user(user_id: int) -> None:
     if not user_id:
         return
 
-    files = database.get_user_post_files(user_id)
-    database.delete_user(user_id)
+    files = database.delete_users_and_get_post_files([user_id])
     cleanup_post_files(files)
     utils.bump_cache_epoch()
 
@@ -870,8 +869,7 @@ def delete_normal_users(admin: User) -> tuple[str, int]:
     if (not admin) or (not admin.admin):
         return utils.bad("Forbidden")
 
-    files = database.get_normal_users_post_files()
-    database.delete_normal_users()
+    files = database.delete_normal_users_and_get_post_files()
     cleanup_post_files(files)
     utils.bump_cache_epoch()
     return utils.ok("Normal users deleted")

@@ -18,7 +18,9 @@ class Confirmbox {
     let msg = Msg.factory({
       persistent: false,
       after_close: () => {
-        Confirmbox.instance = null
+        if (Confirmbox.instance === this) {
+          Confirmbox.instance = null
+        }
       },
     })
 
@@ -70,10 +72,10 @@ class Confirmbox {
   }
 
   action() {
+    this.msg.close()
+
     if (this.args.callback_yes) {
       this.args.callback_yes()
     }
-
-    this.msg.close()
   }
 }

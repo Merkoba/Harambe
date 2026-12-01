@@ -1137,10 +1137,11 @@ def admin(what: str) -> Any:
 
 
 @app.route("/delete_posts", methods=["POST"])
-@payload_check()
+@payload_check(max_post=16384)
 @admin_required
 def delete_posts() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
 
     if not ids:
@@ -1161,7 +1162,8 @@ def delete_all_posts() -> Any:
 @payload_check()
 @login_required
 def delete_post() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     post_id = data.get("post_id", None)
 
     if not post_id:
@@ -2023,10 +2025,11 @@ def edit_user(user_id: int = 0) -> Any:
 
 
 @app.route("/delete_users", methods=["POST"])
-@payload_check()
+@payload_check(max_post=16384)
 @admin_required
 def delete_users() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
 
     if not ids:
@@ -2125,7 +2128,7 @@ def add_reaction() -> Any:
 
 
 @app.route("/delete_reactions", methods=["POST"])
-@payload_check()
+@payload_check(max_post=16384)
 @admin_required
 def delete_reactions() -> Any:
     raw_body = request.get_json(silent=True)
@@ -2369,10 +2372,11 @@ def inbox_mark_read() -> Any:
 
 
 @app.route("/delete_messages", methods=["POST"])
-@payload_check()
+@payload_check(max_post=16384)
 @admin_required
 def delete_messages() -> Any:
-    data = request.get_json(silent=True) or {}
+    raw_body = request.get_json(silent=True)
+    data = raw_body if isinstance(raw_body, dict) else {}
     ids = data.get("ids", None)
 
     if not ids:

@@ -126,8 +126,8 @@
         <a href="/admin/users">Users</a>
         <a href="/edit_user">Add</a>
 
-        {% if user and user.username %}
-        <div id="delete" class="link" href="/delete_user/{{user.id}}">Delete</div>
+        {% if user and user.username and (user.id != user_id) %}
+        <div id="delete" class="link">Delete</div>
         {% endif %}
     </div>
 </div>

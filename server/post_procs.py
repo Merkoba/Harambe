@@ -855,6 +855,9 @@ def do_delete_db_post(db_post: DbPost) -> None:
 
 
 def delete_posts(ids: list[int]) -> tuple[str, int]:
+    if not config.allow_delete:
+        return utils.bad("Post deletion is disabled")
+
     if not ids:
         return utils.bad("Post ids were not provided")
 
@@ -864,17 +867,32 @@ def delete_posts(ids: list[int]) -> tuple[str, int]:
         return utils.bad("Post ids were not provided")
 
     posts_map = database.get_posts_by_ids(clean_ids)
+    existing_posts = [posts_map[pid] for pid in clean_ids if pid in posts_map]
 
-    for post_id in clean_ids:
-        db_post = posts_map.get(post_id)
+    if existing_posts:
+        database.delete_posts([post.id for post in existing_posts])
+        epoch = utils.get_cache_epoch()
+        cache_keys: list[str] = []
 
-        if db_post:
-            do_delete_db_post(db_post)
+        for db_post in existing_posts:
+            try_delete_file(get_full_name(db_post))
+            delete_sample(db_post.name, invalidate_cache=False)
+            cache_keys.append(post_cache_key(db_post.name, epoch))
+            cache_keys.append(file_cache_key(db_post.name, epoch))
+            cache_keys.append(sample_cache_key(db_post.name, epoch))
+
+        if cache_keys:
+            utils.cache_delete(*cache_keys)
+
+        invalidate_storage_cache()
 
     return utils.ok("Post deleted successfully")
 
 
 def delete_post(post_id: int, user: User) -> tuple[str, int]:
+    if not config.allow_delete:
+        return utils.bad("Post deletion is disabled")
+
     if not post_id:
         return utils.bad("Post id was not provided")
 
@@ -913,7 +931,7 @@ def do_delete_post(post: Post) -> None:
     invalidate_storage_cache()
 
 
-def delete_sample(name: str) -> None:
+def delete_sample(name: str, invalidate_cache: bool = True) -> None:
     if not utils.valid_file_name(name):
         return
 
@@ -924,9 +942,9 @@ def delete_sample(name: str) -> None:
 
         if candidate.is_file():
             try_delete_file(candidate.name, "sample")
-            break
 
-    utils.cache_delete(sample_cache_key(name))
+    if invalidate_cache:
+        utils.cache_delete(sample_cache_key(name))
 
 
 # Be extra careful with this function!
@@ -953,11 +971,14 @@ def try_delete_file(file_name: str, kind: str = "file") -> None:
     path = rootdir / file_name
     file = Path(path)
 
-    if file.exists() and file.is_file():
-        file.unlink()
+    if file.is_file():
+        file.unlink(missing_ok=True)
 
 
 def delete_all_posts() -> tuple[str, int]:
+    if not config.allow_delete:
+        return utils.bad("Post deletion is disabled")
+
     database.delete_all_posts()
     database.delete_all_reactions()
     delete_all_files()
@@ -969,21 +990,19 @@ def delete_all_posts() -> tuple[str, int]:
 def delete_all_files() -> None:
     fd = utils.files_dir()
 
-    if not utils.check_dir(str(fd)):
-        return
-
-    for _, _, filenames in os.walk(fd):
-        for name in filenames:
-            try_delete_file(name)
+    if utils.check_dir(str(fd)) and fd.is_dir():
+        with os.scandir(fd) as entries:
+            for entry in entries:
+                if entry.is_file(follow_symlinks=False):
+                    try_delete_file(entry.name)
 
     sd = utils.samples_dir()
 
-    if not utils.check_dir(str(sd)):
-        return
-
-    for _, _, filenames in os.walk(sd):
-        for name in filenames:
-            try_delete_file(name, "sample")
+    if utils.check_dir(str(sd)) and sd.is_dir():
+        with os.scandir(sd) as entries:
+            for entry in entries:
+                if entry.is_file(follow_symlinks=False):
+                    try_delete_file(entry.name, "sample")
 
 
 STORAGE_CACHE_KEY = "storage:usage"

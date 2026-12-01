@@ -206,6 +206,62 @@ App.on_page_select_change = () => {
   App.do_search()
 }
 
+// Return checkboxes belonging to currently visible (non-filtered-out) rows.
+App.visible_checkboxes = () => {
+  return DOM.els(`.select_checkbox`).filter((cb) => {
+    let item = cb.closest(`.item`)
+    return item && !DOM.is_hidden(item)
+  })
+}
+
+// Keep the header Select All checkbox in sync with visible row checkboxes.
+App.sync_select_all_checkbox = () => {
+  let header_cb = DOM.el(`#checkbox`)
+
+  if (!header_cb) {
+    return
+  }
+
+  let boxes = App.visible_checkboxes()
+  header_cb.checked = (boxes.length > 0) && boxes.every(cb => cb.checked)
+}
+
+// Handle redirects (e.g. expired admin session) and errors on delete requests.
+App.handle_delete_response = (response) => {
+  if (response.redirected) {
+    App.location(response.url)
+    return false
+  }
+
+  if (!response.ok) {
+    App.feedback(response)
+    return false
+  }
+
+  return true
+}
+
+// Reset stale selection/range state and render empty notice if all rows were removed.
+App.after_delete_items = () => {
+  App.selected_items = []
+
+  if (App.last_checkbox && !App.last_checkbox.isConnected) {
+    App.last_checkbox = null
+  }
+
+  App.sync_select_all_checkbox()
+
+  if (App.get_items().length === 0) {
+    let table = DOM.el(`.table`, `#items`)
+
+    if (table) {
+      let empty = DOM.create(`div`, `no_items_found`)
+      empty.textContent = App.mode === `inbox` ? `No messages found` : `No items found`
+      table.replaceWith(empty)
+    }
+  }
+}
+
 App.delete_posts = () => {
   if (App.selected_items.length === 0) {
     App.popmsg(`No items selected`)
@@ -215,7 +271,7 @@ App.delete_posts = () => {
   let size = 0
 
   for (let post of App.selected_items) {
-    size += parseFloat(post.dataset.size)
+    size += parseFloat(post.dataset.size) || 0
   }
 
   size = Math.round(size * 100) / 100
@@ -227,7 +283,7 @@ App.delete_posts = () => {
       let posts = []
 
       for (let post of App.selected_items) {
-        posts.push(post.dataset.post_id)
+        posts.push(parseInt(post.dataset.post_id, 10))
       }
 
       App.delete_selected_posts(posts)
@@ -246,11 +302,8 @@ App.delete_selected_posts = async (ids) => {
     body: JSON.stringify({ids}),
   })
 
-  if (response.ok) {
+  if (App.handle_delete_response(response)) {
     App.remove_posts(ids)
-  }
-  else {
-    App.feedback(response)
   }
 }
 
@@ -259,9 +312,21 @@ App.remove_posts = (posts) => {
     let el = DOM.el(`.item[data-post_id="${post}"]`)
 
     if (el) {
+      let name = el.dataset.post
+
+      if (name) {
+        delete App.sample_cache[name]
+
+        if (App.sample_name === name) {
+          App.close_sample()
+        }
+      }
+
       el.remove()
     }
   }
+
+  App.after_delete_items()
 }
 
 App.delete_all_posts = async () => {
@@ -270,35 +335,32 @@ App.delete_all_posts = async () => {
     headers: {
       "Content-Type": `application/json`,
     },
-    body: JSON.stringify(),
+    body: JSON.stringify({}),
   })
 
-  if (response.ok) {
+  if (App.handle_delete_response(response)) {
     App.location(`/admin/posts`)
-  }
-  else {
-    App.feedback(response)
   }
 }
 
 App.select_all = () => {
-  let checkboxes = DOM.els(`.select_checkbox`)
+  let checkboxes = App.visible_checkboxes()
 
   for (let checkbox of checkboxes) {
     checkbox.checked = true
   }
 
-  DOM.el(`#checkbox`).checked = true
+  App.sync_select_all_checkbox()
 }
 
 App.unselect_all = () => {
-  let checkboxes = DOM.els(`.select_checkbox`)
+  let checkboxes = App.visible_checkboxes()
 
   for (let checkbox of checkboxes) {
     checkbox.checked = false
   }
 
-  DOM.el(`#checkbox`).checked = false
+  App.sync_select_all_checkbox()
 }
 
 App.size_string = (size) => {
@@ -457,7 +519,7 @@ App.edit_post_privacy = (privacy) => {
 }
 
 App.toggle_select = () => {
-  let checkboxes = DOM.els(`.select_checkbox`)
+  let checkboxes = App.visible_checkboxes()
 
   for (let checkbox of checkboxes) {
     if (!checkbox.checked) {
@@ -471,7 +533,7 @@ App.toggle_select = () => {
 
 App.get_selected = () => {
   let items = []
-  let checkboxes = DOM.els(`.select_checkbox`)
+  let checkboxes = App.visible_checkboxes()
 
   for (let checkbox of checkboxes) {
     if (checkbox.checked) {
@@ -512,22 +574,27 @@ App.delete_users = () => {
     return
   }
 
-  let size = 0
+  let total_posts = 0
 
   for (let user of App.selected_items) {
-    size += parseFloat(user.dataset.size)
+    total_posts += parseInt(user.dataset.num_posts, 10) || 0
   }
 
-  size = Math.round(size * 100) / 100
   let s = App.singplural(`user`, App.selected_items.length)
+  let message = `Delete ${App.selected_items.length} ${s}`
+
+  if (total_posts > 0) {
+    let ps = App.singplural(`post`, total_posts)
+    message += ` and ${total_posts} ${ps}`
+  }
 
   let confirm_args = {
-    message: `Delete ${App.selected_items.length} ${s}`,
+    message,
     callback_yes: () => {
       let users = []
 
       for (let user of App.selected_items) {
-        users.push(parseInt(user.dataset.user_id))
+        users.push(parseInt(user.dataset.user_id, 10))
       }
 
       App.delete_selected_users(users)
@@ -546,11 +613,8 @@ App.delete_selected_users = async (ids) => {
     body: JSON.stringify({ids}),
   })
 
-  if (response.ok) {
+  if (App.handle_delete_response(response)) {
     App.remove_users(ids)
-  }
-  else {
-    App.feedback(response)
   }
 }
 
@@ -562,6 +626,8 @@ App.remove_users = (ids) => {
       el.remove()
     }
   }
+
+  App.after_delete_items()
 }
 
 App.delete_normal_users = async () => {
@@ -570,14 +636,11 @@ App.delete_normal_users = async () => {
     headers: {
       "Content-Type": `application/json`,
     },
-    body: JSON.stringify(),
+    body: JSON.stringify({}),
   })
 
-  if (response.ok) {
+  if (App.handle_delete_response(response)) {
     App.location(`/admin/users`)
-  }
-  else {
-    App.feedback(response)
   }
 }
 
@@ -733,7 +796,7 @@ App.do_mod_user = async (items, what, value, vtype) => {
 
 App.delete_all = () => {
   if (App.mode === `admin_users`) {
-    App.delete_all_items(`users`, () => {
+    App.delete_all_items(`non-admin users`, () => {
       App.delete_normal_users()
     })
   }
@@ -831,6 +894,8 @@ App.do_filter = () => {
       DOM.hide(item)
     }
   }
+
+  App.sync_select_all_checkbox()
 }
 
 App.mode_string = () => {
@@ -844,12 +909,6 @@ App.delete_reactions = () => {
     return
   }
 
-  let size = 0
-
-  for (let reaction of App.selected_items) {
-    size += parseFloat(reaction.dataset.size)
-  }
-
   let s = App.singplural(`reaction`, App.selected_items.length)
 
   let confirm_args = {
@@ -858,7 +917,7 @@ App.delete_reactions = () => {
       let reactions = []
 
       for (let reaction of App.selected_items) {
-        reactions.push(parseInt(reaction.dataset.id))
+        reactions.push(parseInt(reaction.dataset.id, 10))
       }
 
       App.delete_selected_reactions(reactions)
@@ -877,11 +936,8 @@ App.delete_selected_reactions = async (ids) => {
     body: JSON.stringify({ids}),
   })
 
-  if (response.ok) {
+  if (App.handle_delete_response(response)) {
     App.remove_reactions(ids)
-  }
-  else {
-    App.feedback(response)
   }
 }
 
@@ -893,6 +949,8 @@ App.remove_reactions = (reactions) => {
       el.remove()
     }
   }
+
+  App.after_delete_items()
 }
 
 App.delete_all_reactions = async () => {
@@ -901,14 +959,11 @@ App.delete_all_reactions = async () => {
     headers: {
       "Content-Type": `application/json`,
     },
-    body: JSON.stringify(),
+    body: JSON.stringify({}),
   })
 
-  if (response.ok) {
+  if (App.handle_delete_response(response)) {
     App.location(`/admin/reactions`)
-  }
-  else {
-    App.feedback(response)
   }
 }
 
@@ -922,9 +977,10 @@ App.filter_focused = () => {
 }
 
 App.on_checkbox_click = (e) => {
-  if (e.shiftKey && App.last_checkbox) {
+  let boxes = App.visible_checkboxes()
+
+  if (e.shiftKey && App.last_checkbox && boxes.includes(App.last_checkbox)) {
     let checked = App.last_checkbox.checked
-    let boxes = DOM.els(`.select_checkbox`)
     let selected = [e.target]
     let waypoints = 0
 
@@ -954,6 +1010,7 @@ App.on_checkbox_click = (e) => {
   }
 
   App.last_checkbox = e.target
+  App.sync_select_all_checkbox()
 }
 
 App.set_filter = (value) => {
@@ -1617,7 +1674,7 @@ App.delete_messages = () => {
       let messages = []
 
       for (let msg of App.selected_items) {
-        messages.push(parseInt(msg.dataset.id))
+        messages.push(parseInt(msg.dataset.id, 10))
       }
 
       App.delete_selected_messages(messages)
@@ -1636,12 +1693,12 @@ App.delete_selected_messages = async (ids) => {
     body: JSON.stringify({ids}),
   })
 
-  if (response.ok) {
+  if (App.handle_delete_response(response)) {
     App.remove_messages(ids)
+    return true
   }
-  else {
-    App.feedback(response)
-  }
+
+  return false
 }
 
 App.remove_messages = (ids) => {
@@ -1652,6 +1709,8 @@ App.remove_messages = (ids) => {
       el.remove()
     }
   }
+
+  App.after_delete_items()
 }
 
 App.delete_all_messages = async () => {
@@ -1663,11 +1722,8 @@ App.delete_all_messages = async () => {
     body: JSON.stringify({}),
   })
 
-  if (response.ok) {
+  if (App.handle_delete_response(response)) {
     App.location(`/inbox`)
-  }
-  else {
-    App.feedback(response)
   }
 }
 
@@ -1809,8 +1865,11 @@ App.show_inbox_message = (item) => {
     let confirm_args = {
       message: `Delete this message`,
       callback_yes: async () => {
-        App.inbox_msg.close()
-        await App.delete_selected_messages([id])
+        let ok = await App.delete_selected_messages([id])
+
+        if (ok) {
+          App.inbox_msg.close()
+        }
       },
     }
 

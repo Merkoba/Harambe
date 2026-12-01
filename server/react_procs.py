@@ -425,9 +425,7 @@ def delete_reactions(ids: Any) -> tuple[str, int]:
     if not clean_ids:
         return utils.bad("Ids were not provided")
 
-    for reaction_id in clean_ids:
-        do_delete_reaction(reaction_id)
-
+    database.delete_reactions(clean_ids)
     utils.bump_cache_epoch()
     return utils.ok("Reaction deleted successfully")
 

@@ -11,6 +11,7 @@ from flask.testing import FlaskClient
 import database
 import user_procs
 import utils
+from config import config
 
 
 def seed_user_post(
@@ -308,3 +309,70 @@ def test_admin_pages_search_sort_and_pagination(
     unknown = client.get("/admin/unknown")
     assert unknown.status_code == 302
     assert unknown.headers["Location"].endswith("/")
+
+
+def test_admin_deletion_guardrails_allow_delete_payload_size_and_templates(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Verify allow_delete enforcement, non-dict JSON handling, 250-item batches, and template guards."""
+    admin = make_user("deladmin", "pass12345", admin=True)
+    member = make_user("delmember", "pass12345")
+    post = seed_user_post(client, login_as, member, content=b"keep", title="Guarded")
+
+    # Seed an extra sample extension to ensure delete_sample cleans all extensions.
+    extra_sample = utils.samples_dir() / f"{post.name}.jpg"
+    extra_sample.write_bytes(b"fakejpg")
+
+    database.add_reaction(post.id, member.id, "hello")
+    login_as(client, admin)
+
+    # 1. When allow_delete is False, all post delete endpoints reject with 400 and leave data intact.
+    config.allow_delete = False
+    r_bulk = client.post("/delete_posts", json={"ids": [post.id]})
+    r_one = client.post("/delete_post", json={"post_id": post.id})
+    r_all = client.post("/delete_all_posts")
+    assert r_bulk.status_code == 400
+    assert r_one.status_code == 400
+    assert r_all.status_code == 400
+    assert database.get_posts(post_id=post.id)
+    assert (utils.files_dir() / f"{post.name}.txt").is_file()
+    assert (utils.samples_dir() / f"{post.name}.txt").is_file()
+    assert extra_sample.is_file()
+    config.allow_delete = True
+
+    # 2. Non-dict JSON payloads return clean 400 errors instead of 500 AttributeError.
+    for path in (
+        "/delete_posts",
+        "/delete_post",
+        "/delete_users",
+        "/delete_reactions",
+        "/delete_messages",
+    ):
+        assert client.post(path, json=[1, 2]).status_code == 400
+        assert client.post(path, json="invalid").status_code == 400
+
+    # 3. Full-page 250-ID bulk delete payload does not fail with 413 POST too big.
+    big_ids = [post.id, *range(900_000, 900_249)]
+    big_resp = client.post("/delete_posts", json={"ids": big_ids})
+    assert big_resp.status_code == 200
+    assert not database.get_posts(post_id=post.id)
+    assert not (utils.samples_dir() / f"{post.name}.txt").exists()
+    assert not extra_sample.exists()
+
+    # 4. /edit_user hides self-delete and omits the dead /delete_user/ href.
+    self_edit_html = client.get(f"/edit_user/{admin.id}").get_data(as_text=True)
+    other_edit_html = client.get(f"/edit_user/{member.id}").get_data(as_text=True)
+    assert 'id="delete"' not in self_edit_html
+    assert 'id="delete"' in other_edit_html
+    assert "/delete_user/" not in other_edit_html
+
+    # 5. /list/reactions omits admin selection checkboxes while /admin/reactions renders them.
+    post2 = seed_user_post(client, login_as, member, content=b"two", title="Public Two")
+    database.add_reaction(post2.id, member.id, "public react")
+    login_as(client, admin)
+    list_reacts_html = client.get("/list/reactions").get_data(as_text=True)
+    admin_reacts_html = client.get("/admin/reactions").get_data(as_text=True)
+    assert 'class="select_checkbox"' not in list_reacts_html
+    assert 'class="select_checkbox"' in admin_reacts_html

@@ -864,11 +864,23 @@ def get_posts_page(
 
 
 def delete_post(post_id: int) -> None:
+    delete_posts([post_id])
+
+
+def delete_posts(post_ids: list[int]) -> None:
+    """Delete multiple posts in a single transaction, chunked to stay under SQLite parameter limits."""
+
+    if not post_ids:
+        return
+
     connection = get_conn()
     conn, c = connection.tuple()
 
     try:
-        c.execute("delete from posts where id = ?", (post_id,))
+        for chunk in chunked(post_ids):
+            placeholders = ", ".join("?" for _ in chunk)
+            c.execute(f"delete from posts where id in ({placeholders})", chunk)
+
         conn.commit()
     finally:
         conn.close()
@@ -1329,7 +1341,7 @@ def get_normal_users_post_files() -> list[tuple[str, str]]:
 
     try:
         c.execute(
-            "select p.name, p.ext from posts p join users u on p.user = u.id where u.admin != 1"
+            "select p.name, p.ext from posts p join users u on p.user = u.id where coalesce(u.admin, 0) != 1"
         )
 
         return [
@@ -1342,24 +1354,76 @@ def get_normal_users_post_files() -> list[tuple[str, str]]:
 
 
 def delete_user(user_id: int) -> None:
+    delete_users_and_get_post_files([user_id])
+
+
+def delete_users_and_get_post_files(user_ids: list[int]) -> list[tuple[str, str]]:
+    """Atomically collect post files for the given users and delete those users in one transaction."""
+
+    if not user_ids:
+        return []
+
     connection = get_conn()
     conn, c = connection.tuple()
+    files: list[tuple[str, str]] = []
 
     try:
-        c.execute("delete from users where id = ?", (user_id,))
+        c.execute("BEGIN IMMEDIATE")
+
+        for chunk in chunked(user_ids):
+            placeholders = ", ".join("?" for _ in chunk)
+
+            c.execute(
+                f"select name, ext from posts where user in ({placeholders})", chunk
+            )
+
+            files.extend(
+                (str(row["name"] or ""), str(row["ext"] or ""))
+                for row in c.fetchall()
+                if row and row["name"]
+            )
+
+        for chunk in chunked(user_ids):
+            placeholders = ", ".join("?" for _ in chunk)
+            c.execute(f"delete from users where id in ({placeholders})", chunk)
+
         conn.commit()
+        return files
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
 
 def delete_normal_users() -> None:
+    delete_normal_users_and_get_post_files()
+
+
+def delete_normal_users_and_get_post_files() -> list[tuple[str, str]]:
+    """Atomically collect post files for all non-admin users and delete those users in one transaction."""
     connection = get_conn()
     conn, c = connection.tuple()
 
     try:
-        query = "delete from users where admin != 1"
-        c.execute(query)
+        c.execute("BEGIN IMMEDIATE")
+
+        c.execute(
+            "select p.name, p.ext from posts p join users u on p.user = u.id where coalesce(u.admin, 0) != 1"
+        )
+
+        files = [
+            (str(row["name"] or ""), str(row["ext"] or ""))
+            for row in c.fetchall()
+            if row and row["name"]
+        ]
+
+        c.execute("delete from users where coalesce(admin, 0) != 1")
         conn.commit()
+        return files
+    except Exception:
+        conn.rollback()
+        raise
     finally:
         conn.close()
 
@@ -1946,11 +2010,23 @@ def get_post_count(user_id: int | None = None, oconn: Connection | None = None) 
 
 
 def delete_reaction(reaction_id: int) -> None:
+    delete_reactions([reaction_id])
+
+
+def delete_reactions(reaction_ids: list[int]) -> None:
+    """Delete multiple reactions in a single transaction, chunked to stay under SQLite parameter limits."""
+
+    if not reaction_ids:
+        return
+
     connection = get_conn()
     conn, c = connection.tuple()
 
     try:
-        c.execute("delete from reactions where id = ?", (reaction_id,))
+        for chunk in chunked(reaction_ids):
+            placeholders = ", ".join("?" for _ in chunk)
+            c.execute(f"delete from reactions where id in ({placeholders})", chunk)
+
         conn.commit()
     finally:
         conn.close()
@@ -2188,11 +2264,23 @@ def set_messages_read(ids: list[int], read: bool) -> None:
 
 
 def delete_message(message_id: int) -> None:
+    delete_messages([message_id])
+
+
+def delete_messages(message_ids: list[int]) -> None:
+    """Delete multiple inbox messages in a single transaction, chunked to stay under SQLite parameter limits."""
+
+    if not message_ids:
+        return
+
     connection = get_conn()
     conn, c = connection.tuple()
 
     try:
-        c.execute("delete from messages where id = ?", (message_id,))
+        for chunk in chunked(message_ids):
+            placeholders = ", ".join("?" for _ in chunk)
+            c.execute(f"delete from messages where id in ({placeholders})", chunk)
+
         conn.commit()
     finally:
         conn.close()

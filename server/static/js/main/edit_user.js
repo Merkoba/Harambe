@@ -55,8 +55,15 @@ App.delete_user = async () => {
     body: JSON.stringify({ids}),
   })
 
+  if (response.redirected) {
+    App.location(response.url)
+    return
+  }
+
   if (response.ok) {
-    App.popmsg(`Deleted`)
+    App.popmsg(`Deleted`, () => {
+      App.location(`/admin/users`)
+    })
   }
   else {
     App.feedback(response)
