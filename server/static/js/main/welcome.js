@@ -3,19 +3,15 @@ App.init = () => {
   let filter_btns = DOM.els(`.filter_pill`)
   let selected_name_el = DOM.el(`#selected_theme_name`)
   let continue_btn = DOM.el(`#welcome_continue_btn`)
-  let cancel_btn = DOM.el(`#welcome_cancel_btn`)
   let random_btn = DOM.el(`#random_theme_btn`)
   let default_btn = DOM.el(`#default_theme_btn`)
-  let saved_theme = App.get_saved_theme()
-  let had_saved_theme = Boolean(saved_theme)
-  let initial_theme = saved_theme || App.theme
-  let current_key = initial_theme
+  let current_key = App.get_saved_theme() || App.theme
   let current_filter = `all`
 
-  // Mark welcome visited in localStorage and replay first-time menu guides on fresh onboarding.
+  // Mark welcome visited in localStorage and reset menu guides so onboarding replays cleanly.
   App.storage.welcomed = true
 
-  if (!App.welcome_from_settings && App.reset_menu_guide) {
+  if (App.reset_menu_guide) {
     App.reset_menu_guide()
   }
 
@@ -55,13 +51,8 @@ App.init = () => {
 
   function finish() {
     App.storage.welcomed = true
+    App.storage.open_settings_after_welcome = true
     App.set_theme(current_key)
-
-    if (!App.welcome_from_settings) {
-      App.storage.open_settings_after_welcome = true
-      App.save_storage()
-    }
-
     App.location(App.welcome_next || `/`)
   }
 
@@ -136,19 +127,6 @@ App.init = () => {
   if (continue_btn) {
     DOM.ev(continue_btn, `click`, () => {
       finish()
-    })
-  }
-
-  if (cancel_btn) {
-    DOM.ev(cancel_btn, `click`, () => {
-      if (had_saved_theme && initial_theme) {
-        App.set_theme(initial_theme)
-      }
-      else {
-        App.clear_setting(`theme`)
-      }
-
-      App.location(App.welcome_next || `/`)
     })
   }
 

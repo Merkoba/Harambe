@@ -209,6 +209,9 @@ def fill_icons(config: Config) -> None:
     # Icon for more
     config.icons["more"] = "🪆"
 
+    # Icon for welcome
+    config.icons["welcome"] = "👋"
+
 
 def fill_media_icons(config: Config) -> None:
     # Sample icon for admin pages

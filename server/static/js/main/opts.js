@@ -288,6 +288,18 @@ App.setup_you_opts = (show = false, parent = ``) => {
       })
 
       App.bind_button({
+        what: `${name}_opts_welcome`,
+        func: () => {
+          App.location(`/welcome`)
+        },
+        mfunc: () => {
+          App.open_tab(`/welcome`)
+        },
+        icon: App.icon(`welcome`),
+        title: `Replay the welcome screen`,
+      })
+
+      App.bind_button({
         what: `${name}_opts_logout`,
         func: () => {
           let confirm_args = {

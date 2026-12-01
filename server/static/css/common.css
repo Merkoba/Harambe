@@ -583,10 +583,6 @@ a.cmd_link.cmd_link_active:hover {
     gap: 0.35rem;
 }
 
-.settings_footer {
-    margin-top: 0.5rem;
-}
-
 .settings_label {
     font-weight: bold;
     font-size: 0.9rem;

@@ -1623,7 +1623,6 @@ def welcome() -> Any:
     if not user:
         return redirect(url_for("login"))
 
-    from_settings = request.args.get("from", "") == "settings"
     next_url = safe_next_url(request.args.get("next", ""))
     current_theme = config.theme
     theme_items: list[dict[str, Any]] = []
@@ -1653,7 +1652,6 @@ def welcome() -> Any:
         mode="welcome",
         main_title=config.main_title,
         display_name=display_name,
-        from_settings=from_settings,
         next_url=next_url,
         current_theme=current_theme,
         theme_items=theme_items,

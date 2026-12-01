@@ -210,18 +210,6 @@ App.show_settings = () => {
       theme_debouncer.call()
     })
 
-    DOM.ev(`#settings_theme_picker`, `click`, () => {
-      flush_settings()
-
-      if (window.location.pathname === `/welcome`) {
-        App.msg_settings.close()
-        return
-      }
-
-      let next = encodeURIComponent(`${window.location.pathname}${window.location.search}`)
-      App.location(`/welcome?from=settings&next=${next}`)
-    })
-
     DOM.ev(font_size, `input`, () => {
       font_size_debouncer.call()
     })

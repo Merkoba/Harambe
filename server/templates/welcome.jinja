@@ -1,11 +1,10 @@
 {% extends "base.jinja" %}
 
 {% block head %}
-<title>{% if from_settings %}Themes{% else %}Welcome{% endif %} - {{main_title}}</title>
+<title>Welcome - {{main_title}}</title>
 <link rel="stylesheet" href="/static/css/welcome.css">
 <script>
     App.welcome_next = {{next_url | tojson | safe}}
-    App.welcome_from_settings = {{from_settings | tojson}}
 </script>
 <script src="/static/js/main/welcome.js"></script>
 {% endblock %}
@@ -15,23 +14,13 @@
     <header id="welcome_header">
         <div id="welcome_badge">
             <span>{{icons.settings}}</span>
-            <span>{% if from_settings %}Theme Gallery{% else %}First-Time Setup{% endif %}</span>
+            <span>First-Time Setup</span>
         </div>
 
-        <h1 id="welcome_title">
-            {% if from_settings %}
-            Choose Your Theme
-            {% else %}
-            Welcome, {{display_name}}!
-            {% endif %}
-        </h1>
+        <h1 id="welcome_title">Welcome, {{display_name}}!</h1>
 
         <p id="welcome_subtitle">
-            {% if from_settings %}
-            Click any preview to try it live across the page. Your choice is saved for this device.
-            {% else %}
             Pick a look for {{main_title}} on this device. Click any card to preview it live — you can change it anytime in Settings.
-            {% endif %}
         </p>
     </header>
 
@@ -141,12 +130,7 @@
         </div>
 
         <div id="welcome_bar_actions">
-            {% if from_settings %}
-            <button type="button" id="welcome_cancel_btn" class="bar_btn bar_btn_secondary">Cancel</button>
-            <button type="button" id="welcome_continue_btn" class="bar_btn bar_btn_primary">Done</button>
-            {% else %}
             <button type="button" id="welcome_continue_btn" class="bar_btn bar_btn_primary">Continue &rarr;</button>
-            {% endif %}
         </div>
     </div>
 </div>

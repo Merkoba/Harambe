@@ -459,12 +459,6 @@ body, html {
     border-color: var(--button_border);
 }
 
-.bar_btn_secondary {
-    background-color: var(--contrast_background);
-    color: var(--text_color);
-    border-color: var(--frame_color);
-}
-
 @media (hover: none) and (pointer: coarse) {
     .filter_pill:hover,
     .tool_btn:hover,
