@@ -315,3 +315,34 @@ def test_missing_theme_falls_back_to_default_theme(client: FlaskClient) -> None:
     resp = client.get("/login")
     assert resp.status_code == 200
     assert b"rgb(0)" not in resp.data
+
+
+def test_is_text_file_rejects_binary_without_null_bytes_and_accepts_utf8(
+    tmp_path: Path,
+) -> None:
+    """Reject non-UTF-8 binary blobs even without NUL bytes while accepting UTF-8 text."""
+    utf8_file = tmp_path / "hello.txt"
+    utf8_file.write_text("Hello, world! 🦍\n", encoding="utf-8")
+    assert utils.is_text_file(utf8_file) is True
+
+    # Valid UTF-8 whose multi-byte char straddles the 8192-byte chunk boundary.
+    boundary_file = tmp_path / "boundary.txt"
+    boundary_file.write_bytes((b"a" * 8191) + "🦍".encode())
+    assert utils.is_text_file(boundary_file) is True
+
+    # Binary bytes without NUL (previously misclassified as text via latin-1).
+    bin_file = tmp_path / "blob.bin"
+    bin_file.write_bytes(bytes(range(128, 255)))
+    assert utils.is_text_file(bin_file) is False
+
+    # Control-heavy stream without NUL.
+    ctrl_file = tmp_path / "ctrl.bin"
+    ctrl_file.write_bytes(b"\x01\x02\x03\x04\x05\x06\x07" * 20)
+    assert utils.is_text_file(ctrl_file) is False
+
+
+def test_default_cors_header_is_not_wildcard(client: FlaskClient) -> None:
+    """Wildcard CORS header is omitted by default when cors_origins is empty."""
+    resp = client.get("/login", headers={"Origin": "https://evil.example"})
+    assert resp.status_code == 200
+    assert "Access-Control-Allow-Origin" not in resp.headers

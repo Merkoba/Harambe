@@ -528,7 +528,7 @@ App.create_debouncer = (func, delay) => {
       return
     }
 
-    obj.call(args)
+    obj.call(...args)
   }
 
   obj.now = (...args) => {
@@ -1210,7 +1210,7 @@ App.timeago = (date) => {
     level = 2
   }
   else if ((diff >= App.HOUR) && (diff < App.DAY)) {
-    let n = parseFloat(diff / App.HOUR).toFixed(places)
+    let n = parseFloat((diff / App.HOUR).toFixed(places))
 
     if (n === 1) {
       result = `${n} hr ago`
@@ -1222,7 +1222,7 @@ App.timeago = (date) => {
     level = 3
   }
   else if ((diff >= App.DAY) && (diff < App.MONTH)) {
-    let n = parseFloat(diff / App.DAY).toFixed(places)
+    let n = parseFloat((diff / App.DAY).toFixed(places))
 
     if (n === 1) {
       result = `${n} day ago`
@@ -1234,7 +1234,7 @@ App.timeago = (date) => {
     level = 4
   }
   else if ((diff >= App.MONTH) && (diff < App.YEAR)) {
-    let n = parseFloat(diff / App.MONTH).toFixed(places)
+    let n = parseFloat((diff / App.MONTH).toFixed(places))
 
     if (n === 1) {
       result = `${n} month ago`
@@ -1246,7 +1246,7 @@ App.timeago = (date) => {
     level = 5
   }
   else if (diff >= App.YEAR) {
-    let n = parseFloat(diff / App.YEAR).toFixed(places)
+    let n = parseFloat((diff / App.YEAR).toFixed(places))
 
     if (n < 10) {
       if (n === 1) {
@@ -1259,7 +1259,7 @@ App.timeago = (date) => {
       level = 6
     }
     else if (diff < App.CENTURY) {
-      n = parseFloat(diff / App.DECADE).toFixed(places)
+      n = parseFloat((diff / App.DECADE).toFixed(places))
 
       if (n === 1) {
         result = `${n} decade ago`
@@ -1271,7 +1271,7 @@ App.timeago = (date) => {
       level = 7
     }
     else if (diff < App.MILLENNIUM) {
-      n = parseFloat(diff / App.CENTURY).toFixed(places)
+      n = parseFloat((diff / App.CENTURY).toFixed(places))
 
       if (n === 1) {
         result = `${n} century ago`
@@ -1283,7 +1283,7 @@ App.timeago = (date) => {
       level = 8
     }
     else {
-      n = parseFloat(diff / App.MILLENNIUM).toFixed(places)
+      n = parseFloat((diff / App.MILLENNIUM).toFixed(places))
 
       if (n === 1) {
         result = `${n} millennium ago`

@@ -178,8 +178,10 @@ def prepare_file_response(
     return response
 
 
-# Enable all cross origin requests
-CORS(app)
+# SECURITY: Only enable cross-origin reads when cors_origins is explicitly
+# configured in config.toml so LAN/private instances aren't readable by any site.
+if config.cors_origins:
+    CORS(app, origins=config.cors_origins)
 
 
 def limit_used_ids(used_ids: list[int]) -> list[int]:

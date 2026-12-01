@@ -165,6 +165,11 @@ class Config:
         # `XSendFile on` and matching `XSendFilePath` entries. Startup-only setting.
         self.use_x_sendfile: bool = False
 
+        # Allowed CORS origins (e.g. ["https://app.example.com"] or ["*"]).
+        # Disabled by default so arbitrary websites cannot read LAN/private instances.
+        # Startup-only setting (requires server restart).
+        self.cors_origins: list[str] = []
+
         # The location to save the files
         # It can be outside the project folder
         self.files_dir: str = "files"

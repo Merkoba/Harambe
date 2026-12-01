@@ -168,6 +168,10 @@ class Promptext {
       this.input.value = clean
     }
 
+    if ((this.args.max > 0) && (this.input.value.length > this.args.max)) {
+      this.input.value = this.input.value.substring(0, this.args.max)
+    }
+
     this.update_button()
     this.input.selectionStart = this.input.value.length
     this.input.selectionEnd = this.input.value.length

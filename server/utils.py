@@ -493,45 +493,45 @@ def decode(s: str) -> str:
     return str(urllib.parse.unquote(s))
 
 
+TEXT_CONTROL_ALLOWLIST = frozenset((8, 9, 10, 12, 13, 27))
+
+
 def is_text_file(path: Path) -> bool:
-    """Determine if a file is text by attempting to read it."""
+    """Determine whether a file looks like valid UTF-8 text rather than binary data."""
+    chunk_size = 8192
 
-    # Read first chunk of the file (e.g., 8KB)
     with path.open("rb") as f:
-        chunk = f.read(8192)
+        chunk = f.read(chunk_size)
 
-    ok = False
+    if not chunk:
+        return True
 
-    # Check for NULL bytes and other control characters that suggest binary data
-    # NULL bytes are a strong indicator of binary content
     if b"\x00" in chunk:
         return False
 
-    # Try to decode as UTF-8
-    try:
-        chunk.decode("utf-8")
-        ok = True
-    except UnicodeDecodeError:
-        pass
+    # Trim up to 3 trailing bytes if the fixed-size read split a multi-byte UTF-8 char.
+    decoded = False
 
-    if ok:
-        return True
+    for trim in range(4 if len(chunk) == chunk_size else 1):
+        view = chunk[: len(chunk) - trim] if trim else chunk
 
-    # Try to decode with other common encodings
-    for encoding in ["latin-1", "iso-8859-1", "windows-1252"]:
-        if try_decode(chunk, encoding):
-            return True
+        try:
+            view.decode("utf-8")
+            decoded = True
+            break
+        except UnicodeDecodeError:
+            continue
 
-    return ok
-
-
-def try_decode(chunk: bytes, encoding: str) -> bool:
-    try:
-        chunk.decode(encoding)
-    except UnicodeDecodeError:
+    if not decoded:
         return False
 
-    return True
+    bad_controls = sum(
+        1
+        for b in chunk
+        if ((b < 32) and (b not in TEXT_CONTROL_ALLOWLIST)) or (b == 127)
+    )
+
+    return (bad_controls / len(chunk)) <= 0.05
 
 
 def get_checkbox(request: Request, key: str) -> bool:

@@ -108,7 +108,9 @@ def make_sample(
     except Exception:
         try:
             utils.error("Failed to get sample #1")
-            get_text_sample(path)
+
+            if utils.is_text_file(path):
+                get_text_sample(path)
         except Exception:
             utils.error("Failed to get sample #2")
 
@@ -319,10 +321,10 @@ def get_text_sample(path: Path) -> None:
     sample_path = utils.samples_dir() / Path(sample_name)
     max_bytes = config.sample_text_bytes
 
-    with path.open("r", encoding="utf-8") as file:
+    with path.open("r", encoding="utf-8", errors="replace") as file:
         sample_content = file.read(max_bytes)
 
-    sample_path.write_text(sample_content)
+    sample_path.write_text(sample_content, encoding="utf-8")
 
 
 def get_zip_sample(path: Path, files: list[FileStorage]) -> None:
