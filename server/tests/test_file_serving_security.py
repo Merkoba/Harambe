@@ -13,7 +13,7 @@ import app as app_module
 import database
 import user_procs
 import utils
-from config import config
+from config import Config, config
 
 
 def create_uploaded_post(
@@ -255,3 +255,120 @@ def test_info_pages_prefer_static_pages_override_over_static_info(
     finally:
         app_module.app.static_folder = orig_static
         app_module.info_page_cache.clear()
+
+
+def test_custom_banners_path_serves_external_dir_and_blocks_traversal(
+    client: FlaskClient,
+    tmp_path: Path,
+) -> None:
+    """Serve custom banners from an external directory and fall back to defaults when empty."""
+    # Empty config uses the default static banners and disables /custom_banner/<name>.
+    default_banners = utils.get_banners()
+    assert default_banners
+    assert all(url.startswith("/static/img/") for url in default_banners)
+    assert client.get("/custom_banner/cat.jpg").status_code == 404
+
+    banners_dir = tmp_path / "ext_banners"
+    banners_dir.mkdir()
+    (banners_dir / "one.jpg").write_bytes(b"fake-jpg-bytes")
+    (banners_dir / ".hidden.jpg").write_bytes(b"hidden-bytes")
+    (banners_dir / "nested").mkdir()
+    (tmp_path / "secret.txt").write_bytes(b"secret")
+    (banners_dir / "escape.jpg").symlink_to(tmp_path / "secret.txt")
+    config.custom_banners_path = str(banners_dir)
+    banners = utils.get_banners()
+    assert banners == ["/custom_banner/one.jpg"]
+    resp = client.get("/custom_banner/one.jpg")
+    assert resp.status_code == 200
+    assert resp.data == b"fake-jpg-bytes"
+    assert resp.headers.get("Content-Security-Policy") == "sandbox"
+    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+    assert client.get("/custom_banner/.hidden.jpg").status_code == 404
+    assert client.get("/custom_banner/escape.jpg").status_code == 404
+    assert client.get("/custom_banner/missing.jpg").status_code == 404
+
+    # Non-existent or empty custom banners directory falls back to built-in banners.
+    config.custom_banners_path = str(tmp_path / "does_not_exist")
+    fallback = utils.get_banners()
+    assert fallback
+    assert all(url.startswith("/static/img/banners/") for url in fallback)
+
+
+def test_custom_favicon_path_serves_external_file_and_falls_back(
+    client: FlaskClient,
+    tmp_path: Path,
+) -> None:
+    """Serve a custom favicon from outside server/static and fall back when missing."""
+    assert utils.get_favicon() in (
+        "/static/img/favicon.png",
+        "/static/img/custom_favicon.png",
+    )
+
+    assert client.get("/custom_favicon").status_code == 404
+    icon_file = tmp_path / "my_icon.png"
+    icon_file.write_bytes(b"fake-png-icon")
+    config.custom_favicon_path = str(icon_file)
+    assert utils.get_favicon() == "/custom_favicon"
+    page = client.get("/")
+    assert page.status_code == 200
+    assert '<link rel="icon" href="/custom_favicon">' in page.get_data(as_text=True)
+    resp = client.get("/custom_favicon")
+    assert resp.status_code == 200
+    assert resp.data == b"fake-png-icon"
+    assert resp.headers.get("Content-Security-Policy") == "sandbox"
+    assert resp.headers.get("X-Content-Type-Options") == "nosniff"
+
+    # Missing file falls back to the built-in favicon and returns 404 on /custom_favicon.
+    config.custom_favicon_path = str(tmp_path / "missing.png")
+    assert utils.get_favicon() == "/static/img/favicon.png"
+    assert client.get("/custom_favicon").status_code == 404
+
+
+def test_custom_links_position_orders_custom_links_relative_to_defaults(
+    tmp_path: Path,
+) -> None:
+    """Place custom links at the bottom by default, at the top when configured, or replace them."""
+    cfg = Config()
+    cfg.path = tmp_path / "config.toml"
+    default_names = [link.name for link in cfg.links]
+    assert default_names
+
+    # Default ("bottom") appends custom links after the built-in defaults.
+    cfg.path.write_text(
+        '[[links]]\nname = "FAQ"\nurl = "/faq"\n',
+        encoding="utf-8",
+    )
+
+    cfg.read()
+    assert cfg.custom_links_position == "bottom"
+    assert [link.name for link in cfg.links] == [*default_names, "FAQ"]
+
+    # "top" prepends custom links before the built-in defaults.
+    cfg.path.write_text(
+        'custom_links_position = "top"\n\n[[links]]\nname = "FAQ"\nurl = "/faq"\n',
+        encoding="utf-8",
+    )
+
+    cfg.read()
+    assert cfg.custom_links_position == "top"
+    assert [link.name for link in cfg.links] == ["FAQ", *default_names]
+
+    # Invalid value falls back to "bottom".
+    cfg.path.write_text(
+        'custom_links_position = "middle"\n\n[[links]]\nname = "FAQ"\nurl = "/faq"\n',
+        encoding="utf-8",
+    )
+
+    cfg.read()
+    assert cfg.custom_links_position == "bottom"
+    assert [link.name for link in cfg.links] == [*default_names, "FAQ"]
+
+    # replace_links = true still replaces defaults regardless of custom_links_position.
+    cfg.path.write_text(
+        'replace_links = true\ncustom_links_position = "top"\n\n'
+        '[[links]]\nname = "FAQ"\nurl = "/faq"\n',
+        encoding="utf-8",
+    )
+
+    cfg.read()
+    assert [link.name for link in cfg.links] == ["FAQ"]

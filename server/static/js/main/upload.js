@@ -252,7 +252,7 @@ App.reset_image = () => {
   }
 
   if (App.banner) {
-    let target = `/static/img/${App.banner}`
+    let target = App.banner.startsWith(`/`) ? App.banner : `/static/img/${App.banner}`
 
     if (image.getAttribute(`src`) !== target) {
       image.src = target

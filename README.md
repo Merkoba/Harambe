@@ -201,7 +201,7 @@ Do not use `flask run --debug` in production — use `gunicorn` (which runs Flas
 
    > **Notes for Apache:**
    > - `ProxyPass /static !` must come **before** `ProxyPass /`.
-   > - `XSendFilePath` must match the real (symlink-resolved) `files_dir`, `samples_dir`, and `server/static` paths.
+   > - `XSendFilePath` must match the real (symlink-resolved) `files_dir`, `samples_dir`, `server/static`, and any external `custom_banners_path` / `custom_favicon_path` directories.
    > - Apache's user (`www-data`) needs traverse (`+x`) permission on parent directories (e.g., `/home/someuser`, which often defaults to `700`/`750`) and read access to the static/files/samples folders.
    > - Validate your vhost syntax before reloading with `sudo apache2ctl configtest`.
 
@@ -506,12 +506,13 @@ target = "_blank"
 info = "Collection of favorite recipes"
 ```
 
-`icon`, `target`, and `info` are optional (`target = "_blank"` opens in a new tab; `info` sets the tooltip shown in the Links menu, falling back to `url` when omitted). By default, custom links are appended to the bottom of the built-in default links. Set `replace_links = true` in `server/config.toml` to replace the default links entirely when custom links are defined.
+`icon`, `target`, and `info` are optional (`target = "_blank"` opens in a new tab; `info` sets the tooltip shown in the Links menu, falling back to `url` when omitted). By default, custom links are appended to the bottom of the built-in default links (`custom_links_position = "bottom"`). Set `custom_links_position = "top"` to prepend them above the default links, or set `replace_links = true` in `server/config.toml` to replace the default links entirely when custom links are defined.
 
 ### Static Assets & Pages
 - `server/static/info/` contains the built-in default/demo pages (`about.html`, `memorial.html`, `terms.html`, `privacy.html`, and `robots.txt`). Avoid editing these directly if you want clean git pulls.
 - `server/static/pages/` is where you should host your own custom HTML pages and link to them from `[[links]]`.
 - The `/terms`, `/privacy`, and `/robots.txt` routes serve `server/static/info/terms.html`, `server/static/info/privacy.html`, and `server/static/info/robots.txt` by default, and will automatically serve overrides from `server/static/pages/` if you place them there.
+- Custom banners default to `server/static/img/custom_banners/` (falling back to `server/static/img/banners/` when empty), and custom favicons default to `server/static/img/custom_favicon.png` (falling back to `server/static/img/favicon.png`). You can point `custom_banners_path` (a directory) and `custom_favicon_path` (a file) in `server/config.toml` to paths inside or outside the repository.
 - Keep the `.gitkeep` files inside `server/static/assets/` and `server/static/pages/` intact.
 
 ---

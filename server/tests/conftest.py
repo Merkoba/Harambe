@@ -305,6 +305,10 @@ def apply_test_config_defaults(files_dir: Path, samples_dir: Path) -> None:
     """Set deterministic config defaults independent of local config.toml overrides."""
     config.files_dir = str(files_dir)
     config.samples_dir = str(samples_dir)
+    config.custom_banners_path = ""
+    config.custom_favicon_path = ""
+    config.replace_links = False
+    config.custom_links_position = "bottom"
     config.captcha_enabled = False
     config.login_captcha_enabled = False
     config.register_captcha_enabled = False
@@ -386,6 +390,7 @@ def isolated_env(
     monkeypatch.setitem(app_module.app.config, "USE_X_SENDFILE", False)
     app_module.limiter.enabled = False
     app_module.info_page_cache.clear()
+    utils.invalidate_static_asset_caches()
     post_procs.invalidate_storage_cache()
 
     try:
@@ -393,6 +398,7 @@ def isolated_env(
     finally:
         restore_config(saved_config)
         app_module.info_page_cache.clear()
+        utils.invalidate_static_asset_caches()
         app_module.limiter.enabled = False
 
 

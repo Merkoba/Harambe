@@ -132,8 +132,12 @@ class Config:
             ),
         ]
 
-        # Replace default links with custom links instead of appending them to the bottom
+        # Replace default links with custom links instead of combining them
         self.replace_links: bool = False
+
+        # Position of custom links relative to default links when replace_links is False
+        # Accepted values: "top" or "bottom"
+        self.custom_links_position: str = "bottom"
 
         # Read the theme files
         self.themes: dict[str, dict[str, Any]] = {}
@@ -177,6 +181,14 @@ class Config:
         # The location for video samplenail files
         # It can be outside the project folder
         self.samples_dir: str = "samples"
+
+        # Directory for custom banner images (empty = server/static/img/custom_banners)
+        # It can be outside the project folder
+        self.custom_banners_path: str = ""
+
+        # File path for a custom favicon (empty = server/static/img/custom_favicon.png)
+        # It can be outside the project folder
+        self.custom_favicon_path: str = ""
 
         # Default max size for users
         # You can admin them per case later
@@ -822,6 +834,17 @@ class Config:
             for attr in config_attrs:
                 set_value(c, attr)
 
+            links_position = self.custom_links_position.strip().lower()
+
+            if links_position in ("top", "bottom"):
+                self.custom_links_position = links_position
+            else:
+                utils.error(
+                    "Invalid config value for 'custom_links_position': expected 'top' or 'bottom'"
+                )
+
+                self.custom_links_position = defvalue("custom_links_position")
+
             # Links
             raw_links = c.get("links", [])
 
@@ -845,6 +868,8 @@ class Config:
                     if custom_links:
                         if self.replace_links:
                             self.links = custom_links
+                        elif self.custom_links_position == "top":
+                            self.links = custom_links + defvalue("links")
                         else:
                             self.links = defvalue("links") + custom_links
                     else:

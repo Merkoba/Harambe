@@ -75,8 +75,12 @@ return {pending, dates}
 """
 
 STATIC_ASSET_CACHE_TTL = 60.0
-BANNER_CACHE: dict[str, Any] = {"ts": 0.0, "items": []}
-FAVICON_CACHE: dict[str, Any] = {"ts": 0.0, "value": "favicon.png"}
+DEFAULT_BANNERS_DIR = SERVER_DIR / "static" / "img" / "banners"
+DEFAULT_CUSTOM_BANNERS_DIR = SERVER_DIR / "static" / "img" / "custom_banners"
+DEFAULT_CUSTOM_FAVICON_PATH = SERVER_DIR / "static" / "img" / "custom_favicon.png"
+DEFAULT_FAVICON_URL = "/static/img/favicon.png"
+BANNER_CACHE: dict[str, Any] = {"ts": 0.0, "path": None, "items": []}
+FAVICON_CACHE: dict[str, Any] = {"ts": 0.0, "path": None, "value": DEFAULT_FAVICON_URL}
 FLUSHER_STATE: dict[str, int] = {"pid": 0}
 FLUSHER_LOCK = threading.Lock()
 
@@ -282,6 +286,50 @@ def samples_dir() -> Path:
     return path if path.is_absolute() else (SERVER_DIR / path)
 
 
+def resolve_config_path(raw: str, default: Path) -> Path:
+    """Resolve an optional config path relative to SERVER_DIR, or return default if empty."""
+    cleaned = raw.strip()
+
+    if not cleaned:
+        return default
+
+    path = Path(cleaned).expanduser()
+    return path if path.is_absolute() else (SERVER_DIR / path)
+
+
+def custom_banners_dir() -> Path:
+    """Return the configured custom banners directory, or the default directory if empty."""
+    return resolve_config_path(config.custom_banners_path, DEFAULT_CUSTOM_BANNERS_DIR)
+
+
+def custom_favicon_file() -> Path:
+    """Return the configured custom favicon file path, or the default file path if empty."""
+    return resolve_config_path(config.custom_favicon_path, DEFAULT_CUSTOM_FAVICON_PATH)
+
+
+def static_url_for(path: Path) -> str | None:
+    """Return the /static/... URL if path resides inside SERVER_DIR/static, else None."""
+    static_root = (SERVER_DIR / "static").resolve()
+
+    try:
+        rel = path.resolve().relative_to(static_root)
+    except ValueError:
+        return None
+
+    encoded = "/".join(urllib.parse.quote(part) for part in rel.parts)
+    return f"/static/{encoded}"
+
+
+def invalidate_static_asset_caches() -> None:
+    """Clear cached banner and favicon lookups."""
+    BANNER_CACHE["ts"] = 0.0
+    BANNER_CACHE["path"] = None
+    BANNER_CACHE["items"] = []
+    FAVICON_CACHE["ts"] = 0.0
+    FAVICON_CACHE["path"] = None
+    FAVICON_CACHE["value"] = DEFAULT_FAVICON_URL
+
+
 def get_logger() -> logging.Logger:
     """Return Gunicorn's error logger under Gunicorn, else a stderr app logger."""
     gunicorn_logger = logging.getLogger("gunicorn.error")
@@ -442,29 +490,57 @@ def check_dir(direc: str) -> bool:
 
 
 def get_banners() -> list[str]:
+    """Return URL paths for active banner images, preferring custom banners over defaults."""
     now_mono = time.monotonic()
+    raw_path = config.custom_banners_path.strip()
     items: list[str] = BANNER_CACHE["items"]
     ts: float = BANNER_CACHE["ts"]
 
-    if (not items) or ((now_mono - ts) > STATIC_ASSET_CACHE_TTL):
+    if (
+        (not items)
+        or (BANNER_CACHE["path"] != raw_path)
+        or ((now_mono - ts) > STATIC_ASSET_CACHE_TTL)
+    ):
         fresh: list[str] = []
-        custom_path = SERVER_DIR / "static" / "img" / "custom_banners"
 
-        if custom_path.exists():
-            fresh = sorted(
-                f"custom_banners/{f.name}"
-                for f in custom_path.glob("*")
-                if not f.name.startswith(".")
-            )
+        if not raw_path:
+            if DEFAULT_CUSTOM_BANNERS_DIR.is_dir():
+                fresh = sorted(
+                    f"/static/img/custom_banners/{urllib.parse.quote(f.name)}"
+                    for f in DEFAULT_CUSTOM_BANNERS_DIR.iterdir()
+                    if (not f.name.startswith(".")) and f.is_file()
+                )
+        else:
+            custom_dir = custom_banners_dir()
 
-        if not fresh:
+            if custom_dir.is_dir():
+                root = custom_dir.resolve()
+
+                for f in sorted(custom_dir.iterdir(), key=lambda p: p.name):
+                    if f.name.startswith(".") or (not f.is_file()):
+                        continue
+
+                    resolved = f.resolve()
+
+                    if resolved.parent != root:
+                        continue
+
+                    static_url = static_url_for(resolved)
+
+                    if static_url is not None:
+                        fresh.append(static_url)
+                    else:
+                        fresh.append(f"/custom_banner/{urllib.parse.quote(f.name)}")
+
+        if (not fresh) and DEFAULT_BANNERS_DIR.is_dir():
             fresh = sorted(
-                f"banners/{f.name}"
-                for f in (SERVER_DIR / "static" / "img" / "banners").glob("*")
-                if not f.name.startswith(".")
+                f"/static/img/banners/{urllib.parse.quote(f.name)}"
+                for f in DEFAULT_BANNERS_DIR.iterdir()
+                if (not f.name.startswith(".")) and f.is_file()
             )
 
         BANNER_CACHE["items"] = fresh
+        BANNER_CACHE["path"] = raw_path
         BANNER_CACHE["ts"] = now_mono
         items = fresh
 
@@ -2020,16 +2096,33 @@ def resolve_page_size(
 
 
 def get_favicon() -> str:
+    """Return the URL path for the active favicon, preferring the custom favicon if present."""
     now_mono = time.monotonic()
+    raw_path = config.custom_favicon_path.strip()
     ts: float = FAVICON_CACHE["ts"]
 
-    if (ts <= 0.0) or ((now_mono - ts) > STATIC_ASSET_CACHE_TTL):
-        custom_path = SERVER_DIR / "static" / "img" / "custom_favicon.png"
+    if (
+        (ts <= 0.0)
+        or (FAVICON_CACHE["path"] != raw_path)
+        or ((now_mono - ts) > STATIC_ASSET_CACHE_TTL)
+    ):
+        if not raw_path:
+            value = (
+                "/static/img/custom_favicon.png"
+                if DEFAULT_CUSTOM_FAVICON_PATH.is_file()
+                else DEFAULT_FAVICON_URL
+            )
+        else:
+            target = custom_favicon_file()
 
-        FAVICON_CACHE["value"] = (
-            "custom_favicon.png" if custom_path.exists() else "favicon.png"
-        )
+            if target.is_file():
+                static_url = static_url_for(target)
+                value = static_url if (static_url is not None) else "/custom_favicon"
+            else:
+                value = DEFAULT_FAVICON_URL
 
+        FAVICON_CACHE["value"] = value
+        FAVICON_CACHE["path"] = raw_path
         FAVICON_CACHE["ts"] = now_mono
 
     return str(FAVICON_CACHE["value"])

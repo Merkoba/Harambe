@@ -73,7 +73,7 @@ Reactions:         `/get_icons`, `/react`, `/edit_reaction`, `/delete_reaction`,
 Auth & Users:      `/login`, `/login/otp`, `/recover`, `/register`, `/welcome`, `/logout`, `/captcha`, `/otp/status`, `/otp/setup`, `/otp/confirm`, `/otp/backup_codes`, `/otp/backup_codes/clear`, `/otp/disable`, `/edit_user`, `/edit_user/<user_id>`, `/mod_user`, `/delete_users`, `/delete_normal_users`, `/delete_user_posts`, `/delete_user_reactions`
 Contact & Inbox:   `/contact`, `/inbox`, `/inbox/read`, `/delete_messages`, `/delete_all_messages`
 Admin:             `/admin/<what>` (`posts`, `users`, `reactions`)
-Info / Misc:       `/message`, `/terms`, `/privacy`, `/robots.txt`
+Info / Misc:       `/message`, `/terms`, `/privacy`, `/robots.txt`, `/custom_banner/<name>`, `/custom_favicon`
 
 
 TEMPLATES (server/templates/)

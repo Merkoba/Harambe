@@ -2298,6 +2298,61 @@ def robots() -> Any:
     return send_info_page("robots.txt")
 
 
+# CUSTOM ASSETS
+
+
+@app.route("/custom_banner/<string:name>", methods=["GET"])
+@payload_check()
+def custom_banner(name: str) -> Any:
+    """Serve a banner file from the configured custom_banners_path directory."""
+
+    if not config.custom_banners_path.strip():
+        abort(404)
+
+    if (
+        (not name)
+        or name.startswith(".")
+        or ("/" in name)
+        or ("\\" in name)
+        or (name in (".", ".."))
+    ):
+        abort(404)
+
+    root = utils.custom_banners_dir().resolve()
+
+    if not root.is_dir():
+        abort(404)
+
+    target = (root / name).resolve()
+
+    if (target.parent != root) or (not target.is_file()):
+        abort(404)
+
+    return prepare_file_response(
+        target,
+        max_age=app.get_send_file_max_age(target.name),
+    )
+
+
+@app.route("/custom_favicon", methods=["GET"])
+@payload_check()
+def custom_favicon() -> Any:
+    """Serve the configured custom_favicon_path file."""
+
+    if not config.custom_favicon_path.strip():
+        abort(404)
+
+    target = utils.custom_favicon_file()
+
+    if not target.is_file():
+        abort(404)
+
+    return prepare_file_response(
+        target,
+        max_age=app.get_send_file_max_age(target.name),
+    )
+
+
 # CONTACT & INBOX
 
 
