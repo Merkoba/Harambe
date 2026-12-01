@@ -1191,7 +1191,7 @@ App.create_rotate_popup = () => {
     App.image_rotate(`counterclockwise`)
   })
 
-  buttons.append(clockwise_btn, counter_btn)
+  buttons.append(counter_btn, clockwise_btn)
   container.append(label, buttons)
   return container
 }
