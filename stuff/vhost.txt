@@ -1,6 +1,7 @@
 <VirtualHost *:443>
     ServerName metrodagger.com
     Protocols h2 http/1.1
+    H2WindowSize 1048576
     SSLEngine on
     SSLCertificateFile /etc/lego/certificates/metrodagger.com.crt
     SSLCertificateKeyFile /etc/lego/certificates/metrodagger.com.key
