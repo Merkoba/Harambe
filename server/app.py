@@ -470,7 +470,11 @@ def get_static_configs() -> tuple[
     return data
 
 
-def common_configs(user: User | None = None) -> dict[str, Any]:
+def common_configs(
+    user: User | None = None,
+    login_enabled: bool | None = None,
+    register_enabled: bool | None = None,
+) -> dict[str, Any]:
     theme = config.themes.get(config.theme, {})
     colors = theme.get("colors", {})
     magics, themes, theme_colors = get_static_configs()
@@ -485,13 +489,35 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
 
     font_size = str(min(max(font_size_num, config.min_font_size), config.max_font_size))
     favicon = utils.get_favicon()
+    is_user = bool(user)
+    is_admin = bool(user and user.admin)
+
+    is_reader = (not config.list_private) or (
+        (user.admin or user.reader) if user else False
+    )
+
+    can_login = config.login_enabled if login_enabled is None else login_enabled
+
+    can_register = (
+        config.register_enabled if register_enabled is None else register_enabled
+    )
+
+    menu_has_items = any(
+        [
+            is_user,
+            is_admin,
+            is_reader,
+            not config.list_private,
+            config.show_links,
+            (not is_user) and (can_login or can_register),
+        ]
+    )
 
     return {
-        "is_user": bool(user),
+        "is_user": is_user,
         "is_admin": user and user.admin,
         "is_mage": user and user.mage,
-        "is_reader": (not config.list_private)
-        or ((user.admin or user.reader) if user else False),
+        "is_reader": is_reader,
         "is_lister": user and user.lister,
         "user_id": user.id if user else 0,
         "username": user.username if user else "",
@@ -521,6 +547,9 @@ def common_configs(user: User | None = None) -> dict[str, Any]:
         "favicon": favicon,
         "show_overview": config.show_overview,
         "contact_enabled": config.contact_enabled,
+        "login_enabled": can_login,
+        "register_enabled": can_register,
+        "menu_has_items": menu_has_items,
     }
 
 
@@ -1323,10 +1352,9 @@ def login() -> Any:
         message_ok=message_ok,
         entered_username=entered_username,
         main_title=config.main_title,
-        register_enabled=bool(config.register_enabled or is_admin),
         otp_recover_enabled=recover_enabled(),
         captcha_enabled=utils.captcha_enabled("login"),
-        **common_configs(),
+        **common_configs(register_enabled=bool(config.register_enabled or is_admin)),
     )
 
 
@@ -1428,9 +1456,8 @@ def recover() -> Any:
         entered_username=entered_username,
         min_password_length=config.min_user_password_length,
         main_title=config.main_title,
-        login_enabled=bool(config.login_enabled or is_admin),
         captcha_enabled=utils.captcha_enabled("recover"),
-        **common_configs(),
+        **common_configs(login_enabled=bool(config.login_enabled or is_admin)),
     )
 
 
@@ -1607,10 +1634,9 @@ def register() -> Any:
         entered_code=entered_code,
         min_password_length=config.min_user_password_length,
         main_title=config.main_title,
-        login_enabled=bool(config.login_enabled or is_admin),
         register_code=config.register_code,
         captcha_enabled=utils.captcha_enabled("register"),
-        **common_configs(),
+        **common_configs(login_enabled=bool(config.login_enabled or is_admin)),
     )
 
 

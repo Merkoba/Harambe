@@ -54,6 +54,15 @@ App.make_opts = (args = {}) => {
   App[msg_name].hb_parent = args.parent
   args.setup()
 
+  // Show a placeholder message instead of rendering an empty menu box.
+  let container = DOM.el(`.dialog_container`, App[msg_name].content)
+
+  if (container && !DOM.el(`.aero_button`, container) && !DOM.el(`.dialog_empty`, container)) {
+    let empty = DOM.create(`div`, `dialog_empty`)
+    empty.textContent = `No items available`
+    container.appendChild(empty)
+  }
+
   if (args.parent) {
     let c = DOM.el(`.dialog_container`, App[msg_name].content)
     let btn = DOM.create(`div`, `aero_button`, `${name}_opts_back`)

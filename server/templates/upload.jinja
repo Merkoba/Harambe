@@ -114,8 +114,12 @@
         </div>
         {% endif %}
 
+        {% set show_buttons = menu_has_items or (is_user and upload_enabled) or ((not is_user) and (login_enabled or register_enabled)) %}
+        {% if show_buttons %}
         <div id="buttons">
+            {% if menu_has_items %}
             <button type="button" id="menu_btn" title="Shift + Shift">{{icons.menu}}&nbsp;&nbsp;Menu</button>
+            {% endif %}
 
             {% if is_user and upload_enabled and pastebin_enabled %}
             <button type="button" id="menu_text" title="Create a text file. You can create multiple files">{{icons.text}}&nbsp;&nbsp;Text</button>
@@ -126,10 +130,16 @@
             {% endif %}
 
             {% if not is_user %}
+            {% if login_enabled %}
             <button type="button" id="login_btn" title="Login to your user account">Login</button>
+            {% endif %}
+
+            {% if register_enabled %}
             <button type="button" id="register_btn" title="Register a new account">Register</button>
             {% endif %}
+            {% endif %}
         </div>
+        {% endif %}
     </form>
 
     <div id="legal_links" class="rowitem">

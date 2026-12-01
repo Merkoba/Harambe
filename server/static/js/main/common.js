@@ -1300,7 +1300,18 @@ App.timeago = (date) => {
 }
 
 App.login_feedback = () => {
-  App.pophtml(`You need to <a href="/login">login</a> or <a href="/register">register</a>`)
+  if (App.login_enabled && App.register_enabled) {
+    App.pophtml(`You need to <a href="/login">login</a> or <a href="/register">register</a>`)
+  }
+  else if (App.login_enabled) {
+    App.pophtml(`You need to <a href="/login">login</a>`)
+  }
+  else if (App.register_enabled) {
+    App.pophtml(`You need to <a href="/register">register</a>`)
+  }
+  else {
+    App.popmsg(`You are not logged in`)
+  }
 }
 
 App.to_top = (smooth = false) => {
@@ -2298,6 +2309,10 @@ App.show_main_menu = () => {
 }
 
 App.toggle_main_menu = () => {
+  if (!App.msg_menu || !App.menu_has_items) {
+    return
+  }
+
   // Blur focused elements (such as the video player) so modal shortcuts work
   if (document.activeElement && (document.activeElement !== document.body)) {
     document.activeElement.blur()

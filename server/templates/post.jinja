@@ -32,8 +32,16 @@
 
 <div id="main" class="colitem">
     <div id="top">
+        {% set has_max = post.flash_embed or post.iframe_embed or (post.text and (post.youtube_id or post.markdown_embed or (not post.zip_embed))) or ((not post.text) and (post.image_embed or post.video_embed or post.audio_embed)) %}
+        {% set has_cmd = post.video_embed or post.audio_embed or post.image_embed %}
+        {% set has_topbuttons = menu_has_items or has_max or has_cmd or owned %}
+        {% if has_topbuttons %}
+        {% set top_ns = namespace(has_prev=false) %}
         <div id="topbuttons" class="rowitem">
+            {% if menu_has_items %}
             <div id="menu" class="button" title="Shift + Shift">Menu</div>
+            {% set top_ns.has_prev = true %}
+            {% endif %}
 
             {# {% if is_user %}
             <div class="sep">|</div>
@@ -41,32 +49,39 @@
             {% endif %} #}
 
             {% if post.flash_embed %}
-                <div class="sep">|</div>
+                {% if top_ns.has_prev %}<div class="sep">|</div>{% endif %}
+                {% set top_ns.has_prev = true %}
 
                 <div class="rowitem nowrap">
                     <div id="max" data-max_type="flash" class="button" title="Maximize the flash player">Max</div>
                 </div>
             {% elif post.iframe_embed %}
-                <div class="sep">|</div>
+                {% if top_ns.has_prev %}<div class="sep">|</div>{% endif %}
+                {% set top_ns.has_prev = true %}
 
                 <div class="rowitem nowrap">
                     <div id="max" data-max_type="iframe" class="button" title="Maximize the iframe">Max</div>
                 </div>
             {% elif post.text %}
                 {% if post.youtube_id %}
-                <div class="sep">|</div>
+                {% if top_ns.has_prev %}<div class="sep">|</div>{% endif %}
+                {% set top_ns.has_prev = true %}
 
                 <div class="rowitem nowrap">
                     <div id="max" data-max_type="youtube" class="button" title="Maximize the video">Max</div>
                 </div>
+
                 {% elif (not post.markdown_embed) and (not post.zip_embed) %}
-                <div class="sep">|</div>
+                {% if top_ns.has_prev %}<div class="sep">|</div>{% endif %}
+                {% set top_ns.has_prev = true %}
 
                 <div class="rowitem nowrap">
                     <div id="max" data-max_type="editor" class="button" title="Maximize the editor">Max</div>
                 </div>
+
                 {% elif post.markdown_embed %}
-                <div class="sep">|</div>
+                {% if top_ns.has_prev %}<div class="sep">|</div>{% endif %}
+                {% set top_ns.has_prev = true %}
 
                 <div class="rowitem nowrap">
                     <div id="max" data-max_type="markdown" class="button" title="Maximize the markdown">Max</div>
@@ -74,13 +89,16 @@
                 {% endif %}
             {% else %}
                 {% if post.image_embed %}
-                <div class="sep">|</div>
+                {% if top_ns.has_prev %}<div class="sep">|</div>{% endif %}
+                {% set top_ns.has_prev = true %}
 
                 <div class="rowitem nowrap">
                     <div id="max" data-max_type="image" class="button" title="Maximize the image">Max</div>
                 </div>
+
                 {% elif post.video_embed or post.audio_embed %}
-                <div class="sep">|</div>
+                {% if top_ns.has_prev %}<div class="sep">|</div>{% endif %}
+                {% set top_ns.has_prev = true %}
 
                 <div class="rowitem nowrap">
                     <div id="max" data-max_type="video" class="button" title="Maximize the video | Wheel supported">Max</div>
@@ -96,8 +114,9 @@
             {# <div id="volume_feedback" class="hidden"></div> #}
             {# {% endif %} #}
 
-            {% if post.video_embed or post.audio_embed or post.image_embed %}
-            <div class="sep">|</div>
+            {% if has_cmd %}
+            {% if top_ns.has_prev %}<div class="sep">|</div>{% endif %}
+            {% set top_ns.has_prev = true %}
             <div id="cmd" class="button" title="Open the command menu">Cmd</div>
             {% endif %}
 
@@ -107,13 +126,17 @@
             {% endif %} #}
 
             {% if owned %}
-            <div class="sep">|</div>
+            {% if top_ns.has_prev %}<div class="sep">|</div>{% endif %}
+            {% set top_ns.has_prev = true %}
             <div id="edit" class="button" title="Edit this post">Edit</div>
             {% endif %}
         </div>
+        {% endif %}
 
         {% if post.title or post.original %}
+        {% if has_topbuttons %}
         <div class="sep">|</div>
+        {% endif %}
         <div id="title" title="{{post.title or post.original}}">{{post.title or post.original}}</div>
         {% endif %}
     </div>

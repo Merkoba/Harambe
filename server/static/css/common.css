@@ -193,6 +193,16 @@ a.linkbutton:hover {
     min-width: 0;
 }
 
+.dialog_empty {
+    color: var(--text_color);
+    opacity: 0.7;
+    text-align: center;
+    padding: 0.65em 1em;
+    min-width: 11.5em;
+    font-size: 0.92em;
+    user-select: none;
+}
+
 #prompt_container {
     display: flex;
     flex-direction: column;

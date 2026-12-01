@@ -118,6 +118,77 @@ def test_disabled_login_and_register_block_guests_but_allow_admin(
     assert b'name="password_2"' in admin_reg.data
 
 
+def test_upload_and_menu_hide_disabled_login_and_register_buttons(
+    client: FlaskClient,
+) -> None:
+    """Hide login and register buttons on upload page and menu when their configs are false."""
+    config.login_enabled = False
+    config.register_enabled = True
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert b'id="login_btn"' not in resp.data
+    assert b'id="menu_opts_login"' not in resp.data
+    assert b'id="register_btn"' in resp.data
+    assert b'id="menu_opts_register"' in resp.data
+    config.login_enabled = True
+    config.register_enabled = False
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert b'id="login_btn"' in resp.data
+    assert b'id="menu_opts_login"' in resp.data
+    assert b'id="register_btn"' not in resp.data
+    assert b'id="menu_opts_register"' not in resp.data
+    config.login_enabled = False
+    config.register_enabled = False
+    config.show_links = True
+    resp = client.get("/")
+    assert resp.status_code == 200
+    assert b'id="login_btn"' not in resp.data
+    assert b'id="register_btn"' not in resp.data
+    assert b'id="menu_opts_login"' not in resp.data
+    assert b'id="menu_opts_register"' not in resp.data
+    assert b'id="menu_btn"' in resp.data
+    assert b'id="menu_opts_links"' in resp.data
+
+
+def test_empty_menu_hides_menu_button_and_renders_fallback(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Hide menu triggers and render an empty-state placeholder when no menu items exist."""
+    owner = make_user("poster1", "password123", poster=True, lister=True)
+    login_as(client, owner)
+
+    up = client.post(
+        "/",
+        data={
+            "file": (BytesIO(b"hello world"), "hello.txt"),
+            "title": "Public Post",
+            "privacy": "public",
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert up.status_code == 302
+    post_name = up.headers["Location"].rsplit("/", 1)[-1]
+    client.get("/logout")
+    config.login_enabled = False
+    config.register_enabled = False
+    config.show_links = False
+    config.list_private = True
+    config.public_posts = True
+    index_resp = client.get("/")
+    assert index_resp.status_code == 200
+    assert b'id="menu_btn"' not in index_resp.data
+    assert b'id="buttons"' not in index_resp.data
+    assert b'class="dialog_empty"' in index_resp.data
+    post_resp = client.get(f"/post/{post_name}")
+    assert post_resp.status_code == 200
+    assert b'id="menu"' not in post_resp.data
+    assert b'class="dialog_empty"' in post_resp.data
+
+
 def test_password_change_invalidates_other_sessions_but_keeps_self_session(
     make_user: Callable[..., user_procs.User],
     login_as: Callable[[FlaskClient, user_procs.User], None],
