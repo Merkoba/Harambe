@@ -511,7 +511,11 @@ def test_archive_post_reactions_have_zip_media_type_and_filter(
 
     zip_post = database.get_posts(name="archive1234")[0]
     login_as(client, alice)
-    react_resp = client.post("/react", json={"post_id": zip_post.id, "text": "nice zip"})
+
+    react_resp = client.post(
+        "/react", json={"post_id": zip_post.id, "text": "nice zip"}
+    )
+
     assert react_resp.status_code == 200
     assert react_resp.get_json()["reaction"]["media_type"] == "zip"
 

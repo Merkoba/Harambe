@@ -1600,9 +1600,7 @@ def get_latest_post(
     params.extend(type_params)
     where_sql = " and ".join(where_parts)
 
-    query = (
-        f"select p.* from {from_clause} where {where_sql} order by p.date desc, p.id desc limit 1"
-    )
+    query = f"select p.* from {from_clause} where {where_sql} order by p.date desc, p.id desc limit 1"
 
     connection = get_conn()
     conn, c = connection.tuple()
