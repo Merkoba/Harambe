@@ -741,7 +741,11 @@ def render_captcha_token(
     margin = 8 * scale
     inner_w = text_w + (2 * pad_x)
     inner_h = text_h + (2 * pad_y)
-    tile = Image.new("RGBA", (inner_w + (2 * margin), inner_h + (2 * margin)), (0, 0, 0, 0))
+
+    tile = Image.new(
+        "RGBA", (inner_w + (2 * margin), inner_h + (2 * margin)), (0, 0, 0, 0)
+    )
+
     draw = ImageDraw.Draw(tile)
     cursor_x = margin + pad_x
     base_y = margin + pad_y
@@ -766,10 +770,22 @@ def render_captcha_token(
         jitter = max(1, int(1.4 * scale))
 
         corners = [
-            (x0 + CAPTCHA_RNG.randint(-jitter, jitter), y0 + CAPTCHA_RNG.randint(-jitter, jitter)),
-            (x1 + CAPTCHA_RNG.randint(-jitter, jitter), y0 + CAPTCHA_RNG.randint(-jitter, jitter)),
-            (x1 + CAPTCHA_RNG.randint(-jitter, jitter), y1 + CAPTCHA_RNG.randint(-jitter, jitter)),
-            (x0 + CAPTCHA_RNG.randint(-jitter, jitter), y1 + CAPTCHA_RNG.randint(-jitter, jitter)),
+            (
+                x0 + CAPTCHA_RNG.randint(-jitter, jitter),
+                y0 + CAPTCHA_RNG.randint(-jitter, jitter),
+            ),
+            (
+                x1 + CAPTCHA_RNG.randint(-jitter, jitter),
+                y0 + CAPTCHA_RNG.randint(-jitter, jitter),
+            ),
+            (
+                x1 + CAPTCHA_RNG.randint(-jitter, jitter),
+                y1 + CAPTCHA_RNG.randint(-jitter, jitter),
+            ),
+            (
+                x0 + CAPTCHA_RNG.randint(-jitter, jitter),
+                y1 + CAPTCHA_RNG.randint(-jitter, jitter),
+            ),
         ]
 
         draw.polygon(corners, outline=(*ink, 255), width=stroke)
@@ -803,7 +819,10 @@ def draw_captcha_noise(
             dx = CAPTCHA_RNG.randint(4 * scale, width - (4 * scale))
             dy = CAPTCHA_RNG.randint(top + (2 * scale), bottom)
             radius = CAPTCHA_RNG.randint(1, max(1, scale))
-            draw.ellipse((dx - radius, dy - radius, dx + radius, dy + radius), fill=dot_color)
+
+            draw.ellipse(
+                (dx - radius, dy - radius, dx + radius, dy + radius), fill=dot_color
+            )
 
         line_color = shift_rgb(bg, -26)
 
@@ -870,7 +889,10 @@ def render_captcha_image(
     prompt_y = ((header_px - prompt_h) // 2) - int(prompt_bbox[1])
     draw.text((prompt_x, prompt_y), prompt, font=prompt_font, fill=(34, 42, 54))
 
-    draw_captcha_noise(draw, canvas_w, header_px + scale, canvas_h, bg, scale, front=False)
+    draw_captcha_noise(
+        draw, canvas_w, header_px + scale, canvas_h, bg, scale, front=False
+    )
+
     font_sizes: tuple[int, ...]
 
     if num_digits >= 5:
@@ -891,7 +913,11 @@ def render_captcha_image(
         for col_idx in range(row_cols):
             num, kind = tokens[token_idx]
             token_idx += 1
-            tile = render_captcha_token(str(num), kind, CAPTCHA_RNG.choice(font_sizes), scale)
+
+            tile = render_captcha_token(
+                str(num), kind, CAPTCHA_RNG.choice(font_sizes), scale
+            )
+
             cell_left = (pad_x * scale) + (col_idx * cell_w_px)
             max_jx = min(10 * scale, max(0, (cell_w_px - tile.width) // 3))
             max_jy = min(6 * scale, max(0, (cell_h_px - tile.height) // 3))
@@ -901,7 +927,10 @@ def render_captcha_image(
             paste_y = row_top + ((cell_h_px - tile.height) // 2) + jy
             canvas.paste(tile, (paste_x, paste_y), tile)
 
-    draw_captcha_noise(draw, canvas_w, header_px + scale, canvas_h, bg, scale, front=True)
+    draw_captcha_noise(
+        draw, canvas_w, header_px + scale, canvas_h, bg, scale, front=True
+    )
+
     final_image = canvas.resize((width, height), Image.Resampling.LANCZOS)
     stream = BytesIO()
     final_image.save(stream, format="PNG", optimize=True)

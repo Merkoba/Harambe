@@ -87,7 +87,10 @@ def test_shape_captcha_generation_and_clamping() -> None:
     assert 2 <= ans_min <= 18
 
     # Wide 6-digit captchas stay within range and render valid PNGs.
-    img_wide, key_wide = utils.get_captcha(items=2, purpose="register", digits=6, decoys=2)
+    img_wide, key_wide = utils.get_captcha(
+        items=2, purpose="register", digits=6, decoys=2
+    )
+
     assert img_wide.getvalue().startswith(b"\x89PNG\r\n\x1a\n")
     ans_wide = read_captcha_answer(key_wide)
     assert 200_000 <= ans_wide <= 1_999_998
