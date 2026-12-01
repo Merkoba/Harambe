@@ -907,10 +907,13 @@ def delete_post(post_id: int, user: User) -> tuple[str, int]:
     db_post = database.get_posts_by_ids(clean_ids).get(clean_ids[0])
 
     if not db_post:
+        if not user.admin:
+            return utils.bad("You can't delete this")
+
         return utils.bad("Post not found")
 
     if (not user.admin) and (db_post.user != user.id):
-        return utils.bad("You are not the uploader")
+        return utils.bad("You can't delete this")
 
     do_delete_db_post(db_post)
     return utils.ok("Post deleted successfully")

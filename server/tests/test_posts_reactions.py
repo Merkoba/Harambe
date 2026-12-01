@@ -87,7 +87,7 @@ def test_post_edit_ownership_and_allow_edit_toggle(
     assert not (utils.files_dir() / f"{db_post.name}.txt").exists()
     assert (utils.files_dir() / f"{db_post.name}.md").is_file()
 
-    # Non-owner Bob cannot edit or delete Alice's post.
+    # Non-owner Bob cannot edit or delete Alice's post, and cannot probe post_id existence via /delete_post.
     login_as(client, bob)
 
     assert (
@@ -97,7 +97,19 @@ def test_post_edit_ownership_and_allow_edit_toggle(
         == 400
     )
 
+    non_owner_del = client.post("/delete_post", json={"post_id": db_post.id})
+    missing_del = client.post("/delete_post", json={"post_id": 999999})
+    assert non_owner_del.status_code == 400
+    assert missing_del.status_code == 400
+    assert non_owner_del.get_json()["message"] == missing_del.get_json()["message"]
+
+    # When allow_delete is False, owner Alice cannot delete and the Delete menu item is hidden.
+    config.allow_delete = False
+    login_as(client, alice)
+    assert 'id="edit_post_opts_delete"' not in client.get(f"/post/{db_post.name}").get_data(as_text=True)
     assert client.post("/delete_post", json={"post_id": db_post.id}).status_code == 400
+    assert database.get_posts(post_id=db_post.id)
+    config.allow_delete = True
 
     # When allow_edit is False, even owner Alice is blocked, while admin still succeeds.
     config.allow_edit = False

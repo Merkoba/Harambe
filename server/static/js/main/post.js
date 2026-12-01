@@ -438,9 +438,25 @@ App.do_delete_post = async () => {
     body: JSON.stringify({post_id}),
   })
 
+  if (response.redirected) {
+    App.location(response.url)
+    return
+  }
+
   if (response.ok) {
     let icon = App.icon(`deleted`)
-    DOM.el(`#title`).textContent = `DELETED ${icon}`
+    let title_el = DOM.el(`#title`)
+
+    if (title_el) {
+      title_el.textContent = `DELETED ${icon}`
+    }
+
+    document.title = `DELETED`
+    let edit_el = DOM.el(`#edit`)
+
+    if (edit_el) {
+      DOM.hide(edit_el)
+    }
   }
   else {
     App.feedback(response)

@@ -640,6 +640,11 @@ App.do_delete_reaction = async (id) => {
     body: JSON.stringify({id}),
   })
 
+  if (response.redirected) {
+    App.location(response.url)
+    return
+  }
+
   if (response.ok) {
     App.remove_reaction(id)
   }
@@ -649,6 +654,12 @@ App.do_delete_reaction = async (id) => {
 }
 
 App.remove_reaction = (id) => {
+  let num_id = parseInt(id, 10)
+
+  if (App.post && Array.isArray(App.post.reactions)) {
+    App.post.reactions = App.post.reactions.filter(r => r.id !== num_id)
+  }
+
   let reactions = DOM.el(`#reactions`)
   let item = reactions.querySelector(`[data-id="${id}"]`)
 
@@ -656,10 +667,19 @@ App.remove_reaction = (id) => {
     item.remove()
   }
 
-  if (!reactions.children.length) {
-    DOM.hide(reactions)
+  let count = reactions.children.length
+
+  if (count <= 1) {
+    DOM.hide(`#reverse_container`)
+  }
+
+  if (count < 3) {
     DOM.hide(`#to_bottom_container`)
     DOM.hide(`#totopia`)
+  }
+
+  if (!count) {
+    DOM.hide(reactions)
   }
 }
 

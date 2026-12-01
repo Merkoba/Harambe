@@ -561,6 +561,7 @@ def common_configs(
         "favicon": favicon,
         "show_overview": config.show_overview,
         "contact_enabled": config.contact_enabled,
+        "allow_delete": config.allow_delete,
         "login_enabled": can_login,
         "register_enabled": can_register,
         "menu_has_items": menu_has_items,
@@ -782,7 +783,7 @@ def post(name: str) -> Any:
         return over()
 
     if user:
-        owned = user.admin or ((post.username == user.username) and config.allow_edit)
+        owned = user.admin or ((post.user_id == user.id) and config.allow_edit)
     else:
         owned = False
 
