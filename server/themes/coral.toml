@@ -1,0 +1,15 @@
+name = "Coral Sun"
+description = "Warm bright coral and peach tones"
+
+[colors]
+background_color = "255, 246, 240"
+accent_color = "190, 52, 20"
+accent_color_text = "255, 255, 255"
+text_color = "56, 26, 18"
+link_color = "156, 38, 12"
+alt_color = "8, 102, 114"
+button_background_color_1 = "172, 46, 18"
+button_background_color_2 = "124, 30, 10"
+button_background_color_3 = "200, 62, 28"
+button_text_color = "255, 255, 255"
+

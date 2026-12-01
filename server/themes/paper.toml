@@ -1,0 +1,15 @@
+name = "Paper White"
+description = "Crisp light monochrome"
+
+[colors]
+background_color = "248, 248, 248"
+accent_color = "44, 44, 46"
+accent_color_text = "255, 255, 255"
+text_color = "22, 22, 24"
+link_color = "46, 82, 122"
+alt_color = "142, 70, 24"
+button_background_color_1 = "62, 62, 66"
+button_background_color_2 = "36, 36, 40"
+button_background_color_3 = "88, 88, 94"
+button_text_color = "255, 255, 255"
+

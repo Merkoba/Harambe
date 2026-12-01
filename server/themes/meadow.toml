@@ -1,0 +1,15 @@
+name = "Meadow Green"
+description = "Fresh light botanical and sage greens"
+
+[colors]
+background_color = "242, 249, 241"
+accent_color = "42, 114, 40"
+accent_color_text = "255, 255, 255"
+text_color = "22, 44, 24"
+link_color = "24, 94, 30"
+alt_color = "134, 76, 12"
+button_background_color_1 = "38, 104, 38"
+button_background_color_2 = "22, 70, 26"
+button_background_color_3 = "54, 128, 48"
+button_text_color = "255, 255, 255"
+

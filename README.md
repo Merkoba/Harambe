@@ -18,7 +18,7 @@ See more screenshots [here](docs/main.md).
 - **Media Commands**: In-browser playback effects for audio/video (speed, pitch, reverb, bass/treble, fade, jump, rewind, copy URL with effects) and rotation for images.
 - **User System & Admin Panel**: Role-based permissions, self-registration with optional invite code and CAPTCHA, optional TOTP two-factor authentication with one-time backup codes and password recovery, per-user upload limits and rate limits, and admin management for posts, users, and reactions.
 - **Privacy & Storage Controls**: Public/unlisted posts, SHA-256 deduplication, hotlink control, metadata stripping (`exiftool`), and automatic cleanup when post count or storage limits are reached.
-- **Hot-Reloadable Config & Themes**: Edit `server/config.toml` without restarting the server, and choose from 14 built-in themes.
+- **Hot-Reloadable Config & Themes**: Edit `server/config.toml` without restarting the server, and choose from 18 built-in themes.
 
 ---
 
