@@ -1210,7 +1210,8 @@ App.show_rotate_popup = () => {
   })
 }
 
-App.image_rotate = (direction) => {
+// Rotates the modal image 90 degrees clockwise or counterclockwise.
+App.image_rotate = (direction, show_popup = true) => {
   if (!App.msg_image || !App.msg_image.is_open()) {
     App.show_modal_image()
   }
@@ -1238,7 +1239,10 @@ App.image_rotate = (direction) => {
 
   image.dataset.rotation = current_rotation
   App.update_modal_image_rotation()
-  App.show_rotate_popup()
+
+  if (show_popup) {
+    App.show_rotate_popup()
+  }
 }
 
 App.update_modal_image_rotation = () => {

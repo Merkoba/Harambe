@@ -213,6 +213,14 @@ App.setup_keyboard = () => {
       if (App.explore_open() && App.no_mod(e) && !e.altKey && !e.metaKey && App.move_explore_overview(e.key)) {
         e.preventDefault()
       }
+      else if (App.is_post() && App.modal_image_open() && App.no_mod(e) && !e.altKey && !e.metaKey && !App.input_focused()) {
+        e.preventDefault()
+
+        if (!e.repeat && App.image_rotate) {
+          let direction = e.key === `ArrowRight` ? `clockwise` : `counterclockwise`
+          App.image_rotate(direction, false)
+        }
+      }
     }
     else if ((e.code === `Space`) || (e.key === ` `)) {
       if (App.explore_open() && App.show_overview && App.no_mod(e) && !e.altKey && !e.metaKey) {
@@ -1176,6 +1184,20 @@ App.settings_open = () => {
   }
 
   return Boolean(App.msg_otp && App.msg_otp.is_open() && (highest === App.msg_otp))
+}
+
+// Check whether the image modal is open and active (allowing the rotate corner popup above it).
+App.modal_image_open = () => {
+  if (!App.msg_image || !App.msg_image.is_open()) {
+    return false
+  }
+
+  if (!Msg.msg) {
+    return true
+  }
+
+  let highest = Msg.msg.highest_instance()
+  return (highest === App.msg_image) || (highest === App.msg_corner)
 }
 
 App.input_focused = () => {
