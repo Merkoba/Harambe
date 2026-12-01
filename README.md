@@ -18,7 +18,7 @@ See more screenshots [here](docs/main.md).
 - **Media Commands**: In-browser playback effects for audio/video (speed, pitch, reverb, bass/treble, fade, jump, rewind, copy URL with effects) and rotation for images.
 - **User System & Admin Panel**: Role-based permissions, self-registration with optional invite code and CAPTCHA, optional TOTP two-factor authentication with one-time backup codes and password recovery, per-user upload limits and rate limits, and admin management for posts, users, and reactions.
 - **Privacy & Storage Controls**: Public/unlisted posts, SHA-256 deduplication, hotlink control, metadata stripping (`exiftool`), and automatic cleanup when post count or storage limits are reached.
-- **Hot-Reloadable Config & Themes**: Edit `server/config.toml` without restarting the server, and choose from 16 built-in themes.
+- **Hot-Reloadable Config & Themes**: Edit `server/config.toml` without restarting the server, and choose from 14 built-in themes.
 
 ---
 
@@ -404,7 +404,7 @@ Harambe supports optional TOTP two-factor authentication (`pyotp` + `segno` SVG 
 - Open **You -> Settings -> Account -> Two-Factor Auth** while logged in.
 - The server generates a Base32 TOTP secret (stored temporarily in Redis for 10 minutes) and renders a high-contrast inline SVG QR code plus the manual key for any standard authenticator app (Aegis, Bitwarden, Google Authenticator, etc.).
 - Entering a valid 6-digit code activates OTP and generates **8 one-time backup codes** (`XXXX-XXXX`), stored PBKDF2-hashed in SQLite and shown once with **Copy** and **Download** options.
-- Once logged in, users can view remaining backup code counts, generate a fresh set of backup codes (invalidating unused old ones), or disable OTP directly from the same Settings dialog without re-entering an OTP code.
+- Once logged in, users can view remaining backup code counts, generate a fresh set of backup codes (invalidating unused old ones), or disable OTP directly from the same Settings dialog after confirming their current password.
 
 ### Two-Step Login
 
@@ -518,7 +518,7 @@ info = "Collection of favorite recipes"
 
 ## Database
 
-Harambe uses an SQLite database at `server/database.sqlite3` with three tables: `posts`, `users`, and `reactions`.
+Harambe uses an SQLite database at `server/database.sqlite3` with four tables: `posts`, `users`, `reactions`, and `messages`.
 
 Run `venv/bin/python schema.py` to initialize the database or migrate schema updates after pulling new changes.
 

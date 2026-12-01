@@ -10,6 +10,7 @@ import json
 import atexit
 import base64
 import hashlib
+import logging
 import string
 import random
 import secrets
@@ -27,7 +28,6 @@ from io import BytesIO
 
 # Libraries
 import redis
-import q as qlib  # type: ignore
 import libarchive  # type: ignore
 from flask import jsonify, Request, has_request_context, request as flask_request
 from werkzeug.datastructures import FileStorage
@@ -282,12 +282,37 @@ def samples_dir() -> Path:
     return path if path.is_absolute() else (SERVER_DIR / path)
 
 
+def get_logger() -> logging.Logger:
+    """Return Gunicorn's error logger under Gunicorn, else a stderr app logger."""
+    gunicorn_logger = logging.getLogger("gunicorn.error")
+
+    if gunicorn_logger.handlers:
+        return gunicorn_logger
+
+    app_logger = logging.getLogger("harambe")
+
+    if (not app_logger.handlers) and (not logging.getLogger().handlers):
+        handler = logging.StreamHandler()
+
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+        )
+
+        app_logger.addHandler(handler)
+        app_logger.setLevel(logging.INFO)
+
+    return app_logger
+
+
 def log(s: str) -> None:
-    q(s)
+    get_logger().info("%s", s)
 
 
 def error(e: Exception | str) -> None:
-    q(e)
+    if isinstance(e, BaseException):
+        get_logger().error("%s", e, exc_info=(type(e), e, e.__traceback__))
+    else:
+        get_logger().error("%s", e)
 
 
 def get_dtime(date: int) -> datetime:
@@ -348,10 +373,6 @@ def unescape_html(text: str) -> str:
         return ""
 
     return html.unescape(text)
-
-
-def q(*args: Any) -> None:
-    qlib.q(args)
 
 
 def count_graphemes(s: str) -> int:

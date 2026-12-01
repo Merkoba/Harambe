@@ -122,7 +122,7 @@ def make_reaction(reaction: DbReaction, now: int, include_ip: bool = False) -> R
 
     if reaction.parent and reaction.parent.mtype:
         media_type, sample_icon, media_type_str = post_procs.Post.check_media(
-            reaction.parent.mtype
+            reaction.parent.mtype, file_path=pfull or None
         )
 
     return Reaction(

@@ -569,7 +569,7 @@ class Config:
         self.upload_captcha_enabled: bool = True
 
         # Number of boxed/circled target numbers to sum in the captcha (minimum 2)
-        self.login_captcha_items: int = 2
+        self.login_captcha_items: int = 3
         self.register_captcha_items: int = 4
         self.recover_captcha_items: int = 4
         self.contact_captcha_items: int = 3

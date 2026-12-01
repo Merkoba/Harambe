@@ -154,9 +154,13 @@ function harambe_upload
         for i in (seq (count $_flag_pastebin))
             set -a curl_args --form-string "pastebin=$_flag_pastebin[$i]"
 
-            if test (count $_flag_pastebin_filename) -ge $i; and test -n "$_flag_pastebin_filename[$i]"
-                set -a curl_args --form-string "pastebin_filename=$_flag_pastebin_filename[$i]"
+            set -l pfn ""
+            if test (count $_flag_pastebin_filename) -ge $i
+                set pfn "$_flag_pastebin_filename[$i]"
             end
+
+            # Always emit a filename entry per pastebin so empty entries do not shift later indexes
+            set -a curl_args --form-string "pastebin_filename=$pfn"
         end
     end
 

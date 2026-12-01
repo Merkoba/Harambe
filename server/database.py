@@ -1570,10 +1570,10 @@ def get_next_post(
         type_clauses, type_params = type_filter
         where_parts.extend(type_clauses)
         params.extend(type_params)
-        where_parts.append("p.date < ?")
-        params.append(post.date)
+        where_parts.append("(p.date < ? or (p.date = ? and p.id < ?))")
+        params.extend([post.date, post.date, post.id])
         where_sql = " and ".join(where_parts)
-        query = f"select p.* from {from_clause} where {where_sql} order by p.date desc limit 1"
+        query = f"select p.* from {from_clause} where {where_sql} order by p.date desc, p.id desc limit 1"
         c.execute(query, params)
         row = c.fetchone()
     finally:
@@ -1601,7 +1601,7 @@ def get_latest_post(
     where_sql = " and ".join(where_parts)
 
     query = (
-        f"select p.* from {from_clause} where {where_sql} order by p.date desc limit 1"
+        f"select p.* from {from_clause} where {where_sql} order by p.date desc, p.id desc limit 1"
     )
 
     connection = get_conn()

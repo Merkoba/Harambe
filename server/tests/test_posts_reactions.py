@@ -484,3 +484,47 @@ def test_react_blocks_private_post_id_enumeration_and_missing_posts(
     login_as(client, admin)
     admin_ok = client.post("/react", json={"post_id": priv_post.id, "text": "mod"})
     assert admin_ok.status_code == 200
+
+
+def test_archive_post_reactions_have_zip_media_type_and_filter(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Reactions on archive posts resolve media_type='zip' and match media_type=zip filtering."""
+    alice = make_user("zipauthor", "pass12345", lister=True)
+
+    database.add_post(
+        alice.id,
+        "archive1234",
+        "zip",
+        "Archive Post",
+        "bundle.zip",
+        "application/zip",
+        128,
+        "hash_zip",
+        "public",
+        "",
+        "",
+        ip="127.0.0.1",
+    )
+
+    zip_post = database.get_posts(name="archive1234")[0]
+    login_as(client, alice)
+    react_resp = client.post("/react", json={"post_id": zip_post.id, "text": "nice zip"})
+    assert react_resp.status_code == 200
+    assert react_resp.get_json()["reaction"]["media_type"] == "zip"
+
+    # Exercise both the SQL fast path and the Python query-filter path for media_type=zip.
+    reactions, total, _ = react_procs.get_reactions(media_type="zip", only_listed=True)
+    assert total == "1"
+    assert len(reactions) == 1
+    assert reactions[0].pname == "archive1234"
+
+    filtered, ftotal, _ = react_procs.get_reactions(
+        query="nice", media_type="zip", only_listed=True
+    )
+
+    assert ftotal == "1"
+    assert len(filtered) == 1
+    assert filtered[0].pname == "archive1234"

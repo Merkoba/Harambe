@@ -347,3 +347,27 @@ def test_list_max_limits_apply_only_to_public_lists_not_user_history_or_admins(
     assert "CapReact1" in admin_reacts
     assert "CapReact2" in admin_reacts
     assert "CapReact3" in admin_reacts
+
+
+def test_next_and_fresh_do_not_skip_same_second_posts(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """/fresh and /next break same-second timestamp ties using post ID descending."""
+    author = make_user("tieauthor", "pass12345", lister=True)
+    p1 = insert_post(author.id, "tie1", ext="txt", mtype="text/plain", date=500)
+    p2 = insert_post(author.id, "tie2", ext="txt", mtype="text/plain", date=500)
+    p3 = insert_post(author.id, "tie3", ext="txt", mtype="text/plain", date=500)
+    login_as(client, author)
+    fresh = client.get("/fresh")
+    assert fresh.status_code == 302
+    assert fresh.headers["Location"].endswith(f"/post/{p3.name}")
+    nxt1 = client.get(f"/next?post_id={p3.id}&json=true")
+    assert nxt1.status_code == 200
+    assert nxt1.get_json()["name"] == p2.name
+    nxt2 = client.get(f"/next?post_id={p2.id}&json=true")
+    assert nxt2.status_code == 200
+    assert nxt2.get_json()["name"] == p1.name
+    nxt_end = client.get(f"/next?post_id={p1.id}")
+    assert nxt_end.status_code == 204

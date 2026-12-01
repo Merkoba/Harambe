@@ -20,19 +20,6 @@ nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
           pkgs = nixpkgs.legacyPackages.${system};
           python = pkgs.python3;
 
-          # Custom derivation for 'q' (not in nixpkgs)
-          q-pkg = python.pkgs.buildPythonPackage rec {
-            pname = "q";
-            version = "2.7";
-            pyproject = true;
-            build-system = [python.pkgs.setuptools];
-            src = python.pkgs.fetchPypi {
-              inherit pname version;
-              sha256 = "8e0b792f6658ab9e1133b5ea17af1b530530e60124cf9743bc0fa051b8c64f4e";
-            };
-            doCheck = false;
-          };
-
           # Custom derivation for 'ulid-py' (nixpkgs only has 'python-ulid')
           ulid-py = python.pkgs.buildPythonPackage rec {
             pname = "ulid-py";
@@ -47,7 +34,6 @@ nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
           };
 
           pythonEnv = python.withPackages (ps: [
-            q-pkg
             ulid-py
             ps.flask
             ps.flask-cors
@@ -69,6 +55,8 @@ nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
             packages = [
               pythonEnv
               pkgs.redis
+              pkgs.ffmpeg
+              pkgs.exiftool
               pkgs.libarchive
               pkgs.nodejs
               pkgs.pyright

@@ -33,7 +33,7 @@ utils/
 
 BACKEND (server/)
 -----------------
-app.py                    Flask app, all HTTP routes (49 routes), auth/session helpers, file serving, rate limiting.
+app.py                    Flask app, all HTTP routes (57 routes), auth/session helpers, file serving, rate limiting.
 config.py                 Hot-reloaded TOML config (`Config` + watchdog observer) and theme loader.
 database.py               SQLite access layer, dataclasses (`Post`, `Reaction`, `User`, `Message`), schemas, indexes, queries.
 schema.py                 Initializes/migrates SQLite tables (`posts`, `users`, `reactions`, `messages`) and indexes.
@@ -46,8 +46,7 @@ otp_procs.py              TOTP setup/QR generation, one-time backup codes, step-
 react_procs.py            Post reactions (emoji/icon + text) CRUD, sorting, listing.
 contact_procs.py          Contact form submission, rate limiting, duplicate detection, inbox management.
 icons.py                  Loads reaction GIF icon catalog and media icons from `server/static/icons/`.
-utils.py                  Shared helpers: Redis/CAPTCHA, paths, MIME/archive inspection, formatting, metadata stripping (`exiftool`), network helpers.
-log.py                    Logging helpers (`info`, `error`).
+utils.py                  Shared helpers: Redis/CAPTCHA, paths, MIME/archive inspection, formatting, metadata stripping (`exiftool`), network helpers, logging.
 
 Standalone CLI / maintenance scripts in `server/`:
   add_admin.py            Create an admin user: `python add_admin.py <user> <pass>`.
@@ -73,7 +72,7 @@ Files & Samples:   `/<file_path>/<name>`, `/<file_path>/<name>/<original>`, `/sa
 Reactions:         `/get_icons`, `/react`, `/edit_reaction`, `/delete_reaction`, `/delete_reactions`, `/delete_all_reactions`
 Auth & Users:      `/login`, `/login/otp`, `/recover`, `/register`, `/welcome`, `/logout`, `/captcha`, `/otp/status`, `/otp/setup`, `/otp/confirm`, `/otp/backup_codes`, `/otp/backup_codes/clear`, `/otp/disable`, `/edit_user`, `/edit_user/<user_id>`, `/mod_user`, `/delete_users`, `/delete_normal_users`
 Contact & Inbox:   `/contact`, `/inbox`, `/inbox/read`, `/delete_messages`, `/delete_all_messages`
-Admin:             `/admin/<what>` (`posts`, `users`, `reactions`, `inbox`)
+Admin:             `/admin/<what>` (`posts`, `users`, `reactions`)
 Info / Misc:       `/message`, `/terms`, `/privacy`, `/robots.txt`
 
 
@@ -179,4 +178,3 @@ server/config.toml                Local config overrides.
 server/.secret_key                Flask session secret key.
 server/files/                     Uploaded media storage (unless overridden by `files_dir` in `config.toml`).
 server/samples/                   Generated thumbnails/samples (unless overridden by `samples_dir`).
-server/debug.log                  Debug log output.
