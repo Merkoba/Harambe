@@ -162,7 +162,7 @@ a.linkbutton:hover {
     border: 1px solid var(--frame_color);
 }
 
-.explore_overview_item:hover .explore_overview_thumb {
+.explore_overview_item.selected .explore_overview_thumb {
     outline: 5px solid var(--button_background_color_1);
 }
 

@@ -95,15 +95,29 @@ App.setup_keyboard = () => {
           }
         }
         else {
-          let content = Msg.msg.highest_instance().content
-          let dialog = DOM.el(`.dialog_container`, content)
+          let selected = App.explore_open() ? App.get_selected_explore_overview() : null
 
-          if (dialog) {
-            let first = DOM.el(`.aero_button`, dialog)
+          if (selected) {
+            e.preventDefault()
 
-            if (first) {
-              e.preventDefault()
-              first.click()
+            if (e.shiftKey || e.ctrlKey) {
+              App.auxclick(selected)
+            }
+            else {
+              selected.click()
+            }
+          }
+          else if (!App.explore_overview_visible()) {
+            let content = Msg.msg.highest_instance().content
+            let dialog = DOM.el(`.dialog_container`, content)
+
+            if (dialog) {
+              let first = DOM.el(`.aero_button`, dialog)
+
+              if (first) {
+                e.preventDefault()
+                first.click()
+              }
             }
           }
         }
@@ -170,7 +184,10 @@ App.setup_keyboard = () => {
       }
     }
     else if (e.key === `ArrowUp`) {
-      if (App.is_post()) {
+      if (App.explore_open() && App.no_mod(e) && !e.altKey && !e.metaKey && App.move_explore_overview(e.key)) {
+        e.preventDefault()
+      }
+      else if (App.is_post()) {
         if (App.image_expanded) {
           App.scroll_modal_up()
         }
@@ -180,12 +197,29 @@ App.setup_keyboard = () => {
       }
     }
     else if (e.key === `ArrowDown`) {
-      if (App.is_post()) {
+      if (App.explore_open() && App.no_mod(e) && !e.altKey && !e.metaKey && App.move_explore_overview(e.key)) {
+        e.preventDefault()
+      }
+      else if (App.is_post()) {
         if (App.image_expanded) {
           App.scroll_modal_down()
         }
         else if (App.msg_image && App.msg_image.is_open()) {
           App.expand_modal_image()
+        }
+      }
+    }
+    else if ((e.key === `ArrowLeft`) || (e.key === `ArrowRight`)) {
+      if (App.explore_open() && App.no_mod(e) && !e.altKey && !e.metaKey && App.move_explore_overview(e.key)) {
+        e.preventDefault()
+      }
+    }
+    else if ((e.code === `Space`) || (e.key === ` `)) {
+      if (App.explore_open() && App.show_overview && App.no_mod(e) && !e.altKey && !e.metaKey) {
+        e.preventDefault()
+
+        if (!e.repeat) {
+          App.reroll_explore_overview()
         }
       }
     }
@@ -1783,6 +1817,134 @@ App.explore_overview_status = (text) => {
   container.appendChild(status)
 }
 
+// Check whether the Explore modal is currently open and topmost.
+App.explore_open = () => {
+  if (!Msg.msg || !App.msg_explore || !App.msg_explore.is_open()) {
+    return false
+  }
+
+  return Msg.msg.highest_instance() === App.msg_explore
+}
+
+// Return the currently rendered Explore overview item elements.
+App.explore_overview_items = () => {
+  let container = DOM.el(`#explore_overview`)
+
+  if (!container) {
+    return []
+  }
+
+  return DOM.els(`.explore_overview_item`, container)
+}
+
+// Check whether the Explore overview panel is open and showing content.
+App.explore_overview_visible = () => {
+  if (!App.explore_open() || !App.show_overview) {
+    return false
+  }
+
+  let container = DOM.el(`#explore_overview`)
+  return Boolean(container && container.children.length)
+}
+
+// Mark one Explore overview item as selected, clearing any previous selection.
+App.select_explore_overview_item = (item, scroll = false) => {
+  if (!item) {
+    return
+  }
+
+  let items = App.explore_overview_items()
+
+  for (let el of items) {
+    el.classList.toggle(`selected`, el === item)
+  }
+
+  if (scroll) {
+    item.scrollIntoView({block: `nearest`})
+  }
+}
+
+// Return the selected Explore overview item, falling back to the first item if none is selected.
+App.get_selected_explore_overview = () => {
+  let items = App.explore_overview_items()
+
+  if (!items.length) {
+    return null
+  }
+
+  let selected = items.find(el => el.classList.contains(`selected`))
+
+  if (!selected) {
+    selected = items[0]
+    App.select_explore_overview_item(selected)
+  }
+
+  return selected
+}
+
+// Return the active CSS grid column count for the Explore overview container.
+App.explore_overview_columns = (container) => {
+  if (container && window.getComputedStyle) {
+    let template = window.getComputedStyle(container).gridTemplateColumns
+
+    if (template && (template !== `none`)) {
+      let cols = template.trim().split(/\s+/).length
+
+      if (cols >= 1) {
+        return cols
+      }
+    }
+  }
+
+  return 2
+}
+
+// Move the Explore overview selection across the grid with arrow keys, wrapping within the active row or column.
+App.move_explore_overview = (direction) => {
+  let items = App.explore_overview_items()
+
+  if (!items.length) {
+    return false
+  }
+
+  let selected = App.get_selected_explore_overview()
+  let idx = items.indexOf(selected)
+  let container = DOM.el(`#explore_overview`)
+  let cols = App.explore_overview_columns(container)
+  let row = Math.floor(idx / cols)
+  let col = idx % cols
+  let next_idx = idx
+
+  if ((direction === `ArrowLeft`) || (direction === `ArrowRight`)) {
+    let row_start = row * cols
+    let row_end = Math.min(items.length - 1, row_start + cols - 1)
+    let row_len = row_end - row_start + 1
+    let step = direction === `ArrowRight` ? 1 : -1
+    next_idx = row_start + ((col + step + row_len) % row_len)
+  }
+  else if ((direction === `ArrowUp`) || (direction === `ArrowDown`)) {
+    let last_row = Math.floor((items.length - 1 - col) / cols)
+    let col_len = last_row + 1
+    let step = direction === `ArrowDown` ? 1 : -1
+    let next_row = (row + step + col_len) % col_len
+    next_idx = (next_row * cols) + col
+  }
+
+  App.select_explore_overview_item(items[next_idx], true)
+  return true
+}
+
+// Re-roll the Explore overview for the currently active media type.
+App.reroll_explore_overview = () => {
+  if (!App.explore_open() || !App.show_overview) {
+    return false
+  }
+
+  let media_type = App.overview_media_type || ``
+  App.load_explore_overview(media_type, App.explore_user_id, true)
+  return true
+}
+
 App.render_explore_overview = (items = []) => {
   let container = DOM.el(`#explore_overview`)
 
@@ -1791,6 +1953,8 @@ App.render_explore_overview = (items = []) => {
   }
 
   container.innerHTML = ``
+  App.overview_mouse_x = null
+  App.overview_mouse_y = null
 
   if (!items.length) {
     App.explore_overview_status(`No results`)
@@ -1819,14 +1983,25 @@ App.render_explore_overview = (items = []) => {
     })
 
     DOM.ev(card, `middle_click`, (e) => {
+      App.select_explore_overview_item(card)
       App.open_tab(item.url || `/post/${item.name}`)
     })
+  }
+
+  let first = DOM.el(`.explore_overview_item`, container)
+
+  if (first) {
+    App.select_explore_overview_item(first)
+  }
+  else {
+    App.explore_overview_status(`No results`)
   }
 }
 
 App.clear_explore_overview = () => {
   App.overview_req_id = (App.overview_req_id || 0) + 1
   App.overview_loaded_key = ``
+  App.overview_media_type = ``
   App.overview_user_id = undefined
   App.set_explore_highlight()
   let container = DOM.el(`#explore_overview`)
@@ -1930,11 +2105,14 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id, fo
     return
   }
 
+  App.overview_media_type = media_type
   App.set_explore_highlight(media_type)
   let target_user_id = user_id || 0
   let cache_key = `${media_type}:${target_user_id}`
 
   if (!force && (App.overview_loaded_key === cache_key) && container.children.length) {
+    App.get_selected_explore_overview()
+
     if (scroll) {
       App.scroll_explore_overview()
     }
@@ -2015,6 +2193,13 @@ App.show_explore = (what = `menu`, back_button = false, user_id = 0, parent = `m
     App.msg_explore.hb_parent = parent
   }
 
+  // Blur focused elements (such as the video player or form inputs) so Explore shortcuts work.
+  if (document.activeElement && (document.activeElement !== document.body)) {
+    document.activeElement.blur()
+  }
+
+  App.overview_mouse_x = null
+  App.overview_mouse_y = null
   App.msg_show(`explore`, back_button, title, title_tooltip)
 
   if (App.is_mobile()) {
@@ -2381,6 +2566,32 @@ App.setup_overview = () => {
 
     DOM.ev(btn, `click`, () => {
       App.load_explore_overview(media_type, App.explore_user_id, true, true)
+    })
+  }
+
+  let main = DOM.el(`#explore_main`)
+
+  // Track real pointer movement so hovering changes the selected card while ignoring synthetic events on render.
+  if (main) {
+    DOM.ev(main, `mousemove`, (e) => {
+      let moved = Boolean(e.movementX || e.movementY)
+
+      if (typeof App.overview_mouse_x === `number`) {
+        moved = moved || (e.clientX !== App.overview_mouse_x) || (e.clientY !== App.overview_mouse_y)
+      }
+
+      App.overview_mouse_x = e.clientX
+      App.overview_mouse_y = e.clientY
+
+      if (!moved) {
+        return
+      }
+
+      let card = e.target.closest(`.explore_overview_item`)
+
+      if (card) {
+        App.select_explore_overview_item(card)
+      }
     })
   }
 
