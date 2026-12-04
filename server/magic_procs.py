@@ -326,7 +326,9 @@ def slide_frame(index: int, w: str, h: str, out: str) -> str:
     src = f"[{index}:v:0]trim=end_frame=1,setpts=PTS-STARTPTS"
 
     if config.visual_magic_fill != "blur":
-        return f"{src},{fit(w, h, str(config.visual_magic_color))},format=yuv420p[{out}]"
+        return (
+            f"{src},{fit(w, h, str(config.visual_magic_color))},format=yuv420p[{out}]"
+        )
 
     # Blurred, zoomed copy fills the frame; the whole image is centered on top.
     # Only one frame is processed here, so the blur is cheap.
