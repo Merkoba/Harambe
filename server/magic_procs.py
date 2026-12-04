@@ -203,7 +203,7 @@ def is_album_magic(request: Request, files: list[FileStorage]) -> bool:
 
 
 def is_visual_magic(request: Request, files: list[FileStorage]) -> bool:
-    if not utils.get_checkbox(request, "album_magic"):
+    if not utils.get_checkbox(request, "visual_magic"):
         return False
 
     if not config.visual_magic_enabled:

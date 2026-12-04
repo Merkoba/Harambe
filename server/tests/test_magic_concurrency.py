@@ -139,7 +139,7 @@ def test_multi_file_magic_eligibility_rules() -> None:
     with app_module.app.test_request_context(
         "/",
         method="POST",
-        data={"album_magic": "on", "gif_magic": "on"},
+        data={"album_magic": "on", "visual_magic": "on", "gif_magic": "on"},
     ):
         req = app_module.request
 
@@ -158,6 +158,22 @@ def test_multi_file_magic_eligibility_rules() -> None:
         assert magic_procs.is_gif_magic(req, [img1, img2]) is True
         assert magic_procs.is_gif_magic(req, [img1, gif]) is False
         assert magic_procs.is_gif_magic(req, [img1, img2, txt]) is False
+
+    # Visual magic must respond only to visual_magic, not album_magic.
+    with app_module.app.test_request_context(
+        "/",
+        method="POST",
+        data={"album_magic": "on"},
+    ):
+        assert magic_procs.is_visual_magic(app_module.request, [img1, a1]) is False
+
+    with app_module.app.test_request_context(
+        "/",
+        method="POST",
+        data={"visual_magic": "on"},
+    ):
+        assert magic_procs.is_visual_magic(app_module.request, [img1, a1]) is True
+        assert magic_procs.is_album_magic(app_module.request, [a1, a2]) is False
 
 
 def test_multi_file_magic_requires_mage_permission_on_upload(
@@ -228,6 +244,48 @@ def test_multi_file_magic_requires_mage_permission_on_upload(
     assert (
         utils.files_dir() / f"{wizard_slug}.mp3"
     ).read_bytes() == b"ID3fake-merged-mp3"
+
+
+def test_visual_magic_upload_creates_mp4_instead_of_zip(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mage uploading an image + audio with visual_magic=on invokes visual magic and saves an .mp4."""
+    config.magic_enabled = True
+    config.visual_magic_enabled = True
+    calls: list[str] = []
+
+    def fake_do_magic(what: str, files: list[FileStorage]) -> tuple[bytes, str]:
+        del files
+        calls.append(what)
+        return b"ftypmp4fake-visual", ".mp4"
+
+    monkeypatch.setattr(magic_procs, "do_magic", fake_do_magic)
+    wizard = make_user("visualmage", "pass12345", poster=True, mage=True)
+    login_as(client, wizard)
+
+    resp = client.post(
+        "/",
+        data={
+            "visual_magic": "on",
+            "title": "Visual Track",
+            "file": [
+                (BytesIO(b"fakeimg"), "cover.png"),
+                (BytesIO(b"fakeaudio"), "song.mp3"),
+            ],
+        },
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 302
+    assert calls == ["visual"]
+    slug = resp.headers["Location"].split("?", 1)[0].rsplit("/", 1)[-1]
+    post = database.get_posts(name=slug)[0]
+    assert post.ext == "mp4"
+    assert (utils.files_dir() / f"{slug}.mp4").read_bytes() == b"ftypmp4fake-visual"
+    assert not (utils.files_dir() / f"{slug}.zip").exists()
 
 
 def test_ffmpeg_input_whitelists_block_playlist_and_network_demuxers() -> None:

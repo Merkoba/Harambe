@@ -1478,7 +1478,16 @@ def url_cache_set(key: str, value: dict[str, Any], expire: int | None = None) ->
 
 
 def get_content_type(file: FileStorage) -> str:
-    return file.content_type or mimetypes.guess_type(file.filename or "")[0] or ""
+    """Return a normalized MIME type, falling back to filename guessing for generic uploads."""
+    ct = (file.content_type or "").split(";", 1)[0].strip().lower()
+
+    if (not ct) or (ct == "application/octet-stream"):
+        guessed = mimetypes.guess_type(file.filename or "")[0]
+
+        if guessed:
+            ct = guessed.lower()
+
+    return ct
 
 
 def is_media_file(what: str, file: FileStorage, ignore: list[str]) -> bool:

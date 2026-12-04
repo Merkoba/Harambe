@@ -22,6 +22,8 @@ App.init = () => {
 
     App.clicked = false
     App.make_file_declined = false
+    App.clear_magic_checkboxes()
+    App.update_magic_indicator()
 
     if (e.persisted && App.captcha) {
       App.captcha.reset()
@@ -433,6 +435,8 @@ App.remove_picker = (picker, reflect = true) => {
 App.on_picker_change = () => {
   App.check_files_used()
   App.update_size()
+  App.clear_magic_checkboxes()
+  App.update_magic_indicator()
 }
 
 App.reset_file_media = (picker) => {
@@ -590,10 +594,8 @@ App.check_media_magic = (what) => {
   let file = files[0].files[0]
   let min_size = App[`${what}_magic_min_size`]
 
-  if (min_size > 0) {
-    if (file.size > min_size) {
-      return false
-    }
+  if ((min_size > 0) && (file.size < min_size)) {
+    return false
   }
 
   if (!App[`is_${what}`](file, false)) {
@@ -611,7 +613,7 @@ App.check_album_magic = () => {
   let checkbox = DOM.el(`#album_magic`)
 
   if (!checkbox) {
-    return
+    return false
   }
 
   let audio_count = 0
@@ -638,7 +640,7 @@ App.check_visual_magic = () => {
   let checkbox = DOM.el(`#visual_magic`)
 
   if (!checkbox) {
-    return
+    return false
   }
 
   let image_count = 0
@@ -673,7 +675,7 @@ App.check_gif_magic = () => {
   let checkbox = DOM.el(`#gif_magic`)
 
   if (!checkbox) {
-    return
+    return false
   }
 
   let image_count = 0
@@ -692,13 +694,55 @@ App.check_gif_magic = () => {
   return image_count >= 2
 }
 
+// Reset all hidden magic checkboxes so stale selections never carry over.
+App.clear_magic_checkboxes = () => {
+  let names = [`image`, `audio`, `video`, `album`, `visual`, `gif`]
+
+  for (let name of names) {
+    let cb = DOM.el(`#${name}_magic`)
+
+    if (cb) {
+      cb.checked = false
+    }
+  }
+}
+
+// Toggle the animated glow on the More button whenever any magic effect applies.
+App.update_magic_indicator = () => {
+  let btn = DOM.el(`#actions_btn`)
+
+  if (!btn) {
+    return
+  }
+
+  let eligible = App.check_all_magic()
+  btn.classList.toggle(`magic_ready`, eligible)
+  btn.title = eligible ? `More actions (Magic available)` : `More actions`
+}
+
 App.check_all_magic = () => {
-  return App.check_album_magic() ||
+  if (!App.magic_enabled || !App.is_mage) {
+    return false
+  }
+
+  let zip = DOM.el(`#zip`)
+
+  if (zip && zip.checked) {
+    return false
+  }
+
+  if (App.get_texts().length) {
+    return false
+  }
+
+  return Boolean(
+    App.check_album_magic() ||
     App.check_visual_magic() ||
     App.check_gif_magic() ||
     App.check_media_magic(`image`) ||
     App.check_media_magic(`audio`) ||
-    App.check_media_magic(`video`)
+    App.check_media_magic(`video`),
+  )
 }
 
 App.check_magic = () => {
@@ -739,6 +783,7 @@ App.check_magic = () => {
       message: `Do <b>${what}</b> magic?\n${msg}`,
       question: false,
       callback_yes: () => {
+        App.clear_magic_checkboxes()
         cb.checked = true
 
         App.submit_form(true, {
@@ -864,14 +909,19 @@ App.get_file_title = (file) => {
 
 App.setup_zip = () => {
   let zip = DOM.el(`#zip_container`)
+  let zip_input = DOM.el(`#zip`)
 
-  if (zip) {
+  if (zip && zip_input) {
     DOM.ev(zip, `click`, (e) => {
       if (e.target.id === `zip`) {
         return
       }
 
-      DOM.el(`#zip`).click()
+      zip_input.click()
+    })
+
+    DOM.ev(zip_input, `change`, () => {
+      App.update_magic_indicator()
     })
   }
 }
@@ -1095,8 +1145,13 @@ App.add_pastebin = () => {
 
   let text = DOM.el(`.pastebin`, c)
 
+  DOM.ev(text, `input`, () => {
+    App.update_magic_indicator()
+  })
+
   DOM.ev(text, `blur`, () => {
     text.value = App.untab_string(text.value)
+    App.update_magic_indicator()
   })
 
   DOM.show(main)
@@ -1123,6 +1178,8 @@ App.remove_pastebin = (c) => {
   if (length === 1) {
     DOM.hide(`#pastebins`)
   }
+
+  App.update_magic_indicator()
 }
 
 App.toggle_max_pastebin = (c) => {
@@ -1133,6 +1190,7 @@ App.toggle_max_pastebin = (c) => {
 App.clear_pastebin = (c) => {
   let pastebin = DOM.el(`.pastebin`, c)
   pastebin.value = ``
+  App.update_magic_indicator()
   App.focus_pastebin(c)
 }
 
@@ -1226,6 +1284,12 @@ App.check_multi_files = (input) => {
 
 App.file_title = (input) => {
   let file = input.files[0]
+
+  if (!file) {
+    input.title = ``
+    return
+  }
+
   input.title = `${file.name} | ${App.size_string(file.size)}`
 }
 
@@ -1240,6 +1304,7 @@ App.ask_make_file = () => {
       pastebin.value = App.untab_string(App.get_description())
       App.clear_title()
       App.clear_description()
+      App.update_magic_indicator()
     },
     callback_no: () => {
       App.make_file_declined = true
