@@ -148,11 +148,14 @@ def test_multi_file_magic_eligibility_rules() -> None:
         assert magic_procs.is_album_magic(req, [a1]) is False
         assert magic_procs.is_album_magic(req, [a1, txt]) is False
 
-        # Visual magic requires exactly 1 image + >=1 audio file and no other types.
+        # Visual magic requires >=1 image + >=1 audio file and no other types.
         assert magic_procs.is_visual_magic(req, [img1, a1]) is True
         assert magic_procs.is_visual_magic(req, [img1, a1, a2]) is True
-        assert magic_procs.is_visual_magic(req, [img1, img2, a1]) is False
+        assert magic_procs.is_visual_magic(req, [img1, img2, a1]) is True
+        assert magic_procs.is_visual_magic(req, [img1, img2]) is False
+        assert magic_procs.is_visual_magic(req, [a1]) is False
         assert magic_procs.is_visual_magic(req, [img1, txt]) is False
+        assert magic_procs.is_visual_magic(req, [img1, a1, txt]) is False
 
         # Gif magic requires >=2 non-GIF images and no non-image files.
         assert magic_procs.is_gif_magic(req, [img1, img2]) is True
