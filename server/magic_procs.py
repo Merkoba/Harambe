@@ -348,10 +348,7 @@ def slideshow(first: int, n: int, w: str, h: str, out: str) -> str:
     forever so the video always lasts as long as the audio (-shortest cuts it).
     """
     frames = max(1, int(config.visual_magic_image_seconds))
-    chains: list[str] = []
-
-    for i in range(n):
-        chains.append(slide_frame(first + i, w, h, f"s{i}"))
+    chains: list[str] = [slide_frame(first + i, w, h, f"s{i}") for i in range(n)]
 
     if n == 1:
         chains.append(f"[s0]loop=loop=-1:size=1,settb=1,setpts=N,fps=1[{out}]")
