@@ -380,7 +380,7 @@ Converts a single video file to `.mp4` (`libx264` + `libmp3lame`). Ignores `mp4`
 Concatenates multiple audio files into a single `.mp3`.
 
 ### Visual Magic
-Combines one image and one or more audio files into an `.mp4` video.
+Combines one or more images and one or more audio files into an `.mp4` video. Audio files are joined in order; images are shown as a slideshow in upload order, each for `visual_magic_image_seconds` (default `10`). The last image stays on screen until the audio ends, and extra images are dropped if the audio is shorter than the slideshow. Images of any size/aspect ratio are fitted into `visual_magic_width` x `visual_magic_height`, with empty space filled by a blurred copy of the image (`visual_magic_fill = "blur"`) or a solid `visual_magic_color` (`visual_magic_fill = "color"`).
 
 ### Gif Magic
 Combines multiple non-GIF images into an animated `.gif`.
@@ -546,7 +546,8 @@ Edit `url`, `username`, `password`, and `endpoint` (matching `api_upload_endpoin
 | `--image-magic` | Applies Image Magic if applicable. |
 | `--audio-magic` | Applies Audio Magic if applicable. |
 | `--video-magic` | Applies Video Magic if applicable. |
-| `--album-magic` | Applies Album Magic (or Visual Magic when uploading 1 image + audio). |
+| `--album-magic` | Applies Album Magic if applicable. |
+| `--visual-magic` | Applies Visual Magic (images + audio slideshow video) if applicable. |
 | `--gif-magic` | Applies Gif Magic if applicable. |
 | `--pastebin TEXT` | Creates a text file from `TEXT` (can be repeated). |
 | `--pastebin-filename NAME` | Sets the filename for the corresponding `--pastebin` entry. |

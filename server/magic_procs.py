@@ -220,10 +220,8 @@ def is_visual_magic(request: Request, files: list[FileStorage]) -> bool:
         else:
             return False
 
-    if img_count != 1:
-        return False
-
-    return audio_count >= 1
+    # One or more images (slideshow) plus one or more audio tracks
+    return (img_count >= 1) and (audio_count >= 1)
 
 
 def is_gif_magic(request: Request, files: list[FileStorage]) -> bool:
@@ -323,6 +321,49 @@ def audio_concat(n: int, out: str) -> str:
     return ";".join([*chains, f"{joined}concat=n={n}:v=0:a=1[{out}]"])
 
 
+def slide_frame(index: int, w: str, h: str, out: str) -> str:
+    """Build a filter chain that turns the first frame of an input into one WxH slide."""
+    src = f"[{index}:v:0]trim=end_frame=1,setpts=PTS-STARTPTS"
+
+    if config.visual_magic_fill != "blur":
+        return f"{src},{fit(w, h, str(config.visual_magic_color))},format=yuv420p[{out}]"
+
+    # Blurred, zoomed copy fills the frame; the whole image is centered on top.
+    # Only one frame is processed here, so the blur is cheap.
+    return (
+        f"{src},format=yuv420p,split[bg{index}][fg{index}];"
+        f"[bg{index}]scale={w}:{h}:force_original_aspect_ratio=increase,"
+        f"crop={w}:{h},boxblur=20:2,eq=brightness=-0.12[bgb{index}];"
+        f"[fg{index}]scale={w}:{h}:force_original_aspect_ratio=decrease[fgs{index}];"
+        f"[bgb{index}][fgs{index}]overlay=(W-w)/2:(H-h)/2,setsar=1,format=yuv420p[{out}]"
+    )
+
+
+def slideshow(first: int, n: int, w: str, h: str, out: str) -> str:
+    """Build a 1 fps slideshow of n image inputs starting at input index `first`.
+
+    Each image is held for visual_magic_image_seconds; the sequence loops
+    forever so the video always lasts as long as the audio (-shortest cuts it).
+    """
+    frames = max(1, int(config.visual_magic_image_seconds))
+    chains: list[str] = []
+
+    for i in range(n):
+        chains.append(slide_frame(first + i, w, h, f"s{i}"))
+
+    if n == 1:
+        chains.append(f"[s0]loop=loop=-1:size=1,settb=1,setpts=N,fps=1[{out}]")
+        return ";".join(chains)
+
+    joined = "".join(f"[s{i}]" for i in range(n))
+    chains.append(
+        f"{joined}concat=n={n}:v=1:a=0,"
+        f"loop=loop=-1:size={n}:start=0,"
+        f"settb=1,setpts=N*{frames},fps=1[{out}]"
+    )
+    return ";".join(chains)
+
+
 # --- Magic ---
 
 
@@ -410,10 +451,11 @@ def do_album_magic(files: list[FileStorage]) -> bytes | None:
 
 
 def do_visual_magic(files: list[FileStorage]) -> bytes | None:
-    image = next((f for f in files if utils.is_image_file(f)), None)
+    # Images keep their upload order and become slides
+    images = [f for f in files if utils.is_image_file(f)]
     audios = [f for f in files if utils.is_audio_file(f)]
 
-    if (not image) or (not audios):
+    if (not images) or (not audios):
         return None
 
     with temp_dir() as d:
@@ -423,20 +465,18 @@ def do_visual_magic(files: list[FileStorage]) -> bytes | None:
             src = save(file, Path(d) / f"audio_{i}.bin")
             inputs += get_input(src, AUDIO_FORMATS)
 
-        img = save(image, Path(d) / "image.bin")
-        inputs += get_input(img, IMAGE_FORMATS)
+        for i, file in enumerate(images):
+            img = save(file, Path(d) / f"image_{i}.bin")
+            inputs += get_input(img, IMAGE_FORMATS)
+
         n = len(audios)
         w = str(config.visual_magic_width)
         h = str(config.visual_magic_height)
-        bg = str(config.visual_magic_color)
 
-        # Scale the still image once, then repeat that frame at 1 fps.
-        # The output ends with the real audio (-shortest), never with a
-        # duration read from a (spoofable) file header; -t is a hard cap.
-        video = (
-            f"[{n}:v:0]trim=end_frame=1,{fit(w, h, bg)},format=yuv420p,"
-            "loop=loop=-1:size=1,fps=1[v]"
-        )
+        # Slides repeat at 1 fps until the audio ends. The output ends with the
+        # real audio (-shortest), never with a duration read from a (spoofable)
+        # file header; -t is a hard cap.
+        video = slideshow(n, len(images), w, h, "v")
 
         return ffmpeg(
             [

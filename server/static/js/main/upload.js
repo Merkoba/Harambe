@@ -22,6 +22,7 @@ App.init = () => {
 
     App.clicked = false
     App.make_file_declined = false
+    App.magic_choice = null
     App.clear_magic_checkboxes()
     App.update_magic_indicator()
 
@@ -72,6 +73,7 @@ App.setup_upload_captcha = () => {
       })
     },
     on_submit: () => {
+      App.apply_magic_choice()
       App.clicked = true
       App.uploading()
       form.submit()
@@ -171,6 +173,7 @@ App.validate = (args = {}) => {
     }
   }
 
+  App.apply_magic_choice()
   App.clicked = true
 
   if (App.captcha) {
@@ -435,7 +438,6 @@ App.remove_picker = (picker, reflect = true) => {
 App.on_picker_change = () => {
   App.check_files_used()
   App.update_size()
-  App.clear_magic_checkboxes()
   App.update_magic_indicator()
 }
 
@@ -660,11 +662,8 @@ App.check_visual_magic = () => {
     }
   }
 
-  if (image_count !== 1) {
-    return false
-  }
-
-  return audio_count >= 1
+  // One or more images (slideshow) plus one or more audio tracks
+  return (image_count >= 1) && (audio_count >= 1)
 }
 
 App.check_gif_magic = () => {
@@ -708,6 +707,52 @@ App.clear_magic_checkboxes = () => {
 }
 
 // Toggle the animated glow on the More button whenever any magic effect applies.
+// Check whether a specific kind of magic applies to the current files.
+App.check_magic_kind = (what) => {
+  if (what === `album`) {
+    return App.check_album_magic()
+  }
+
+  if (what === `visual`) {
+    return App.check_visual_magic()
+  }
+
+  if (what === `gif`) {
+    return App.check_gif_magic()
+  }
+
+  return App.check_media_magic(what)
+}
+
+// Fingerprint of the active files so a magic choice only applies to the files it was made for.
+App.files_signature = () => {
+  return App.get_active_files().map((input) => {
+    let file = input.files[0]
+    return `${file.name}:${file.size}:${file.type}`
+  }).join(`|`)
+}
+
+// Set the hidden magic checkbox right before the form is sent.
+// The choice survives the captcha step, but is dropped if the files changed since.
+App.apply_magic_choice = () => {
+  App.clear_magic_checkboxes()
+  let choice = App.magic_choice
+
+  if (!choice || (choice.signature !== App.files_signature())) {
+    return
+  }
+
+  if (!App.check_magic_kind(choice.what)) {
+    return
+  }
+
+  let cb = DOM.el(`#${choice.what}_magic`)
+
+  if (cb) {
+    cb.checked = true
+  }
+}
+
 App.update_magic_indicator = () => {
   let btn = DOM.el(`#actions_btn`)
 
@@ -759,23 +804,7 @@ App.check_magic = () => {
   }
 
   function check_media(what, msg) {
-    let cb = DOM.el(`#${what}_magic`)
-    let ok = false
-
-    if (what === `album`) {
-      ok = App.check_album_magic()
-    }
-    else if (what === `visual`) {
-      ok = App.check_visual_magic()
-    }
-    else if (what === `gif`) {
-      ok = App.check_gif_magic()
-    }
-    else {
-      ok = App.check_media_magic(what)
-    }
-
-    if (!ok) {
+    if (!App.check_magic_kind(what)) {
       return false
     }
 
@@ -783,8 +812,7 @@ App.check_magic = () => {
       message: `Do <b>${what}</b> magic?\n${msg}`,
       question: false,
       callback_yes: () => {
-        App.clear_magic_checkboxes()
-        cb.checked = true
+        App.magic_choice = {what, signature: App.files_signature()}
 
         App.submit_form(true, {
           make_file: false,
@@ -792,7 +820,7 @@ App.check_magic = () => {
         })
       },
       callback_no: () => {
-        cb.checked = false
+        App.magic_choice = null
 
         App.submit_form(true, {
           make_file: false,
@@ -828,7 +856,7 @@ App.check_magic = () => {
   }
 
   if (check_media(`visual`,
-    `This means the image and audio tracks will be joined into an mp4`)) {
+    `This means the audio tracks will be joined into an mp4 slideshow of the image(s)`)) {
     return false
   }
 

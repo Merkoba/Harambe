@@ -500,8 +500,16 @@ class Config:
         # Higher = lower quality
         self.visual_magic_video_quality: int = 28
 
-        # Background color for visual magic
+        # Background color for visual magic (used when visual_magic_fill is "color")
         self.visual_magic_color: str = "black"
+
+        # Seconds each image is shown in visual magic slideshows
+        # The last image stays on screen until the audio ends
+        self.visual_magic_image_seconds: int = 10
+
+        # How to fill empty space when an image doesn't match the video aspect ratio
+        # "blur" uses a blurred, zoomed copy of the image, "color" uses visual_magic_color
+        self.visual_magic_fill: str = "blur"
 
         # Enable or disable album magic
         self.visual_magic_enabled: bool = True

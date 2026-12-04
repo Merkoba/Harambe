@@ -1,5 +1,5 @@
 function harambe_upload
-    argparse 'prompt' 'zip' 'private' 'public' 'image-magic' 'audio-magic' 'video-magic' 'album-magic' 'gif-magic' 'pastebin=+' 'pastebin-filename=+' 'h/help' -- $argv
+    argparse 'prompt' 'zip' 'private' 'public' 'image-magic' 'audio-magic' 'video-magic' 'album-magic' 'visual-magic' 'gif-magic' 'pastebin=+' 'pastebin-filename=+' 'h/help' -- $argv
     or return 1
 
     if set -ql _flag_help
@@ -17,6 +17,7 @@ function harambe_upload
     set -l audio_magic "off"
     set -l video_magic "off"
     set -l album_magic "off"
+    set -l visual_magic "off"
     set -l gif_magic "off"
 
     set url (string trim -r -c '/' -- "$url")
@@ -49,6 +50,10 @@ function harambe_upload
 
     if set -ql _flag_album_magic
         set album_magic "on"
+    end
+
+    if set -ql _flag_visual_magic
+        set visual_magic "on"
     end
 
     if set -ql _flag_gif_magic
@@ -175,6 +180,7 @@ function harambe_upload
     set -a curl_args --form-string "audio_magic=$audio_magic"
     set -a curl_args --form-string "video_magic=$video_magic"
     set -a curl_args --form-string "album_magic=$album_magic"
+    set -a curl_args --form-string "visual_magic=$visual_magic"
     set -a curl_args --form-string "gif_magic=$gif_magic"
 
     # Use HTTP/1.1 and disable Expect: 100-continue to avoid Apache mod_http2
