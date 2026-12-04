@@ -355,11 +355,13 @@ def slideshow(first: int, n: int, w: str, h: str, out: str) -> str:
         return ";".join(chains)
 
     joined = "".join(f"[s{i}]" for i in range(n))
+
     chains.append(
         f"{joined}concat=n={n}:v=1:a=0,"
         f"loop=loop=-1:size={n}:start=0,"
         f"settb=1,setpts=N*{frames},fps=1[{out}]"
     )
+
     return ";".join(chains)
 
 
