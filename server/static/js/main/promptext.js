@@ -78,7 +78,7 @@ class Promptext {
     buttons.appendChild(button)
     msg.set(c)
 
-    // Get the clean string mode
+  // Get the clean string mode
     let cl_mode
 
     if (args.multi) {
@@ -89,13 +89,45 @@ class Promptext {
     }
 
     DOM.ev(input, `input`, (e) => {
+      let old_val = input.value
+      let val = old_val
+      let pos = input.selectionStart
+
       if (args.clean) {
-        input.value = App.clean_string(input.value, 0, cl_mode, `none`)
+        let cleaned = App.clean_string(val, 0, cl_mode, `none`)
+
+        if (cleaned !== val) {
+          if (pos !== null) {
+            let after = val.slice(pos)
+
+            if (cleaned.endsWith(after)) {
+              pos = cleaned.length - after.length
+            }
+            else {
+              let before = App.clean_string(val.slice(0, pos), 0, cl_mode, `none`)
+              pos = Math.min(before.length, cleaned.length)
+            }
+          }
+
+          val = cleaned
+        }
       }
 
       if (args.max > 0) {
-        if (input.value.length > args.max) {
-          input.value = input.value.substring(0, args.max)
+        if (val.length > args.max) {
+          val = val.substring(0, args.max)
+
+          if ((pos !== null) && (pos > args.max)) {
+            pos = args.max
+          }
+        }
+      }
+
+      if (val !== old_val) {
+        input.value = val
+
+        if (pos !== null) {
+          input.setSelectionRange(pos, pos)
         }
       }
 
@@ -104,8 +136,14 @@ class Promptext {
       if (args.on_input) {
         let ans = args.on_input()
 
-        if (ans !== undefined) {
+        if ((ans !== undefined) && (ans !== input.value)) {
+          let cur_pos = input.selectionStart
           input.value = ans
+
+          if (cur_pos !== null) {
+            let new_pos = Math.min(cur_pos, ans.length)
+            input.setSelectionRange(new_pos, new_pos)
+          }
         }
       }
     })
