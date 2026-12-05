@@ -12,7 +12,8 @@ ROOT & TOOLING
 --------------
 AGENTS.md                 Coding/spacing rules, lint command (`utils/check2.sh`), test notes.
 CODEBASE_MAP.txt          This file (quick codebase index).
-README.md                 Project overview, features, setup.
+README.md                 Project overview, features, setup, license (dual: AGPLv3 / commercial).
+LICENSE                   GNU AGPLv3 full text.
 docs/                     Extended docs (`docs/main.md`) and screenshots (`docs/img/`).
 eslint.config.mjs         ESLint rules for `server/static/js/main/*.js`.
 package.json              npm scripts for JS linting (`lint`, `fix`).

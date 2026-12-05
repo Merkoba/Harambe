@@ -578,3 +578,16 @@ You can also pass `pytest` flags or specific test files directly:
 ## Also
 
 The reaction icons were an idea by `fourdrey`.
+
+---
+
+## License
+
+Copyright (C) Merkoba
+
+Harambe is dual-licensed:
+
+- **Open source**: [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). You may use, modify, and redistribute it under the AGPL's terms. Note that if you run a modified version as a network service, the AGPL requires you to offer that modified source code to the service's users.
+- **Commercial**: If the AGPL's obligations don't fit your use case (for example, a closed-source fork or a hosted service whose modifications you can't publish), a separate commercial license is available. Contact Merkoba through [GitHub](https://github.com/Merkoba) to discuss terms.
+
+Third-party components bundled in `server/static/` (e.g. Ruffle, Ace, Perfect Video Player) remain under their own licenses.

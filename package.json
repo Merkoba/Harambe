@@ -1,5 +1,6 @@
 {
   "name": "harambe",
+  "license": "AGPL-3.0-only",
   "scripts": {
 		"lint":	"eslint --cache -c eslint.config.mjs --no-warn-ignored",
 		"fix": "eslint --fix -c eslint.config.mjs --no-warn-ignored"
