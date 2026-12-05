@@ -2662,7 +2662,7 @@ App.clean_string = (text, n = 0, mode = `single`, strip_mode = `both`) => {
     text = text.replace(/\n{3,}/g, `\n\n`)
   }
 
-  if (strip_mode === `both` || strip_mode === `left`) {
+  if ((strip_mode === `both`) || (strip_mode === `left`)) {
     text = text.trimStart()
   }
 
@@ -2670,7 +2670,7 @@ App.clean_string = (text, n = 0, mode = `single`, strip_mode = `both`) => {
     text = Array.from(text).slice(0, n).join(``)
   }
 
-  if (strip_mode === `both` || strip_mode === `right`) {
+  if ((strip_mode === `both`) || (strip_mode === `right`)) {
     text = text.trimEnd()
   }
 

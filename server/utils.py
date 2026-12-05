@@ -407,7 +407,9 @@ def valid_file_name(name: str) -> bool:
     return True
 
 
-def clean_string(text: str, n: int = 0, mode: str = "single", strip_mode: str = "both") -> str:
+def clean_string(
+    text: str, n: int = 0, mode: str = "single", strip_mode: str = "both"
+) -> str:
     if mode == "single":
         text = re.sub(r"\s+", " ", text)
     else:
@@ -1864,9 +1866,7 @@ def get_url_info(url: str) -> tuple[str, str] | None:
 
 
 def clean_description(s: str) -> str:
-    return untab_string(
-        clean_string(s, config.max_description_length, "multi")
-    )
+    return untab_string(clean_string(s, config.max_description_length, "multi"))
 
 
 def clean_pastebin(s: str) -> str:
