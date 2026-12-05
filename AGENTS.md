@@ -113,3 +113,11 @@ At the end of a task, after summarizing what was done:
 
 - **Vibe check**: Add a short, honest note on how the changes felt — e.g. whether they came out clean, proper, useful, and well-fitted to the codebase, or if anything felt awkward, hacky, fragile, or odd.
 - **Suggested follow-ups**: If something obvious was left out of the request, or an adjacent, useful piece can be done right away to round out the work, briefly suggest it at the end so nothing important gets missed.
+
+## Dependencies
+
+When adding or removing dependencies, edit both requirements.txt and flake.nix
+
+## Readme
+
+If something changed and the readme must be updated then do that.

@@ -49,6 +49,7 @@ nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
             ps.ruff
             ps.mypy
             ps.pytest
+            ps.certifi
           ]);
         in {
           default = pkgs.mkShell {
