@@ -78,7 +78,7 @@ class Promptext {
     buttons.appendChild(button)
     msg.set(c)
 
-  // Get the clean string mode
+    // Get the clean string mode
     let cl_mode
 
     if (args.multi) {

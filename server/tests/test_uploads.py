@@ -851,9 +851,7 @@ def test_youtube_url_post_works_without_youtube_key(
     config.fetch_url = True
     config.youtube_key = ""
 
-    monkeypatch.setattr(
-        utils, "get_url_info", lambda url: ("Some Video - YouTube", "")
-    )
+    monkeypatch.setattr(utils, "get_url_info", lambda url: ("Some Video - YouTube", ""))
 
     user = make_user("yter", "pass12345", poster=True, lister=True)
     login_as(client, user)
