@@ -451,20 +451,12 @@ def delete_reaction(reaction_id: Any, user: User) -> tuple[str, int]:
             return utils.bad("Editing is disabled")
 
         if reaction.user_id != user.id:
-            if not user.admin:
-                return utils.bad("You can't delete this reaction")
+            return utils.bad("You can't delete this reaction")
 
-    do_delete_reaction(rid)
+    database.delete_reaction(rid)
     pname = reaction.pname if reaction.pname != "?" else None
     post_procs.invalidate_post_cache(post_id=reaction.post_id, name=pname)
     return utils.ok("Reaction deleted successfully")
-
-
-def do_delete_reaction(reaction_id: int) -> None:
-    if not reaction_id:
-        return
-
-    database.delete_reaction(reaction_id)
 
 
 def delete_user_reactions(user_id: Any) -> tuple[Any, int]:

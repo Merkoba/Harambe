@@ -406,13 +406,6 @@ def fetch_user_counts(
     return post_counts, reaction_counts
 
 
-def row_conn() -> tuple[sqlite3.Connection, sqlite3.Cursor]:
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    c = conn.cursor()
-    return conn, c
-
-
 def post_name_exists(name: str) -> bool:
     """Return True if a post with the given name already exists."""
 
@@ -1043,39 +1036,6 @@ def edit_posts_description(post_ids: list[int], description: str) -> None:
         conn.close()
 
 
-def edit_post_original(post_id: int, original: str) -> None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-
-    try:
-        c.execute("update posts set original = ? where id = ?", (original, post_id))
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def edit_post_ext(post_id: int, ext: str) -> None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-
-    try:
-        c.execute("update posts set ext = ? where id = ?", (ext, post_id))
-        conn.commit()
-    finally:
-        conn.close()
-
-
-def edit_post_mtype(post_id: int, mtype: str) -> None:
-    connection = get_conn()
-    conn, c = connection.tuple()
-
-    try:
-        c.execute("update posts set mtype = ? where id = ?", (mtype, post_id))
-        conn.commit()
-    finally:
-        conn.close()
-
-
 def edit_post_file_fields(
     post_id: int,
     *,
@@ -1348,40 +1308,6 @@ def get_users_page(
         conn.close()
 
 
-def get_user_post_files(user_id: int) -> list[tuple[str, str]]:
-    connection = get_conn()
-    conn, c = connection.tuple()
-
-    try:
-        c.execute("select name, ext from posts where user = ?", (user_id,))
-
-        return [
-            (str(row["name"] or ""), str(row["ext"] or ""))
-            for row in c.fetchall()
-            if row and row["name"]
-        ]
-    finally:
-        conn.close()
-
-
-def get_normal_users_post_files() -> list[tuple[str, str]]:
-    connection = get_conn()
-    conn, c = connection.tuple()
-
-    try:
-        c.execute(
-            "select p.name, p.ext from posts p join users u on p.user = u.id where coalesce(u.admin, 0) != 1"
-        )
-
-        return [
-            (str(row["name"] or ""), str(row["ext"] or ""))
-            for row in c.fetchall()
-            if row and row["name"]
-        ]
-    finally:
-        conn.close()
-
-
 def delete_user(user_id: int) -> None:
     delete_users_and_get_post_files([user_id])
 
@@ -1502,6 +1428,27 @@ def update_user_backup_codes(user_id: int, otp_backup_codes: str) -> None:
         )
 
         conn.commit()
+    finally:
+        conn.close()
+
+
+def swap_user_backup_codes(user_id: int, expected: str, new_codes: str) -> bool:
+    """Replace a user's backup codes JSON only if it still equals `expected`.
+
+    Returns False when another request changed the codes first, so a one-time
+    backup code can never be consumed twice by concurrent requests.
+    """
+    connection = get_conn()
+    conn, c = connection.tuple()
+
+    try:
+        c.execute(
+            "update users set otp_backup_codes = ? where id = ? and otp_backup_codes = ?",
+            (new_codes, user_id, expected),
+        )
+
+        conn.commit()
+        return c.rowcount == 1
     finally:
         conn.close()
 
@@ -2000,53 +1947,6 @@ def get_reaction_counts_for_post(post_id: int, user_id: int) -> tuple[int, int]:
         conn.close()
 
 
-def get_reaction_count(
-    post_id: int | None = None,
-    user_id: int | None = None,
-    oconn: Connection | None = None,
-) -> int:
-    connection = get_conn(oconn)
-    conn, c = connection.tuple()
-
-    try:
-        if post_id and user_id:
-            c.execute(
-                "select count(*) from reactions where post = ? and user = ?",
-                (
-                    post_id,
-                    user_id,
-                ),
-            )
-        elif user_id:
-            c.execute(
-                "select count(*) from reactions where user = ?",
-                (user_id,),
-            )
-        elif post_id:
-            c.execute("select count(*) from reactions where post = ?", (post_id,))
-        else:
-            c.execute("select count(*) from reactions")
-
-        result = c.fetchone()
-        return result[0] if result is not None else 0
-    finally:
-        if not oconn:
-            conn.close()
-
-
-def get_post_count(user_id: int | None = None, oconn: Connection | None = None) -> int:
-    connection = get_conn(oconn)
-    conn, c = connection.tuple()
-
-    try:
-        c.execute("select count(*) from posts where user = ?", (user_id,))
-        result = c.fetchone()
-        return result[0] if result is not None else 0
-    finally:
-        if not oconn:
-            conn.close()
-
-
 def delete_reaction(reaction_id: int) -> None:
     delete_reactions([reaction_id])
 
@@ -2176,23 +2076,6 @@ def add_message_checked(
         conn.close()
 
 
-def add_message(
-    subject: str,
-    contact: str,
-    body: str,
-    username: str = "",
-) -> int | None:
-    message_id, _ = add_message_checked(
-        subject=subject,
-        contact=contact,
-        body=body,
-        username=username,
-        max_messages=0,
-    )
-
-    return message_id
-
-
 def make_message(row: dict[str, Any]) -> Message:
     return Message(
         id=int(row.get("id") or 0),
@@ -2317,10 +2200,6 @@ def set_messages_read(ids: list[int], read: bool) -> None:
         conn.commit()
     finally:
         conn.close()
-
-
-def delete_message(message_id: int) -> None:
-    delete_messages([message_id])
 
 
 def delete_messages(message_ids: list[int]) -> None:

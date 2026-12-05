@@ -12,9 +12,6 @@ from config import config
 from magic_procs import AUDIO_FORMATS, IMAGE_FORMATS, VIDEO_FORMATS
 
 
-SAMPLE_EXTS = ("jpg", "mp3", "txt", "png", "webp", "gif")
-
-
 def input_args(
     path: Path,
     formats: tuple[str, ...],
@@ -80,7 +77,22 @@ def run_ffmpeg(args: list[str], output: Path) -> CompletedProcess[str]:
 def sample_exists(path: Path) -> bool:
     samples_dir = utils.samples_dir()
     stem = path.stem
-    return any((samples_dir / f"{stem}.{ext}").is_file() for ext in SAMPLE_EXTS)
+    return any((samples_dir / f"{stem}.{ext}").is_file() for ext in utils.SAMPLE_EXTS)
+
+
+def sample_target(path: Path, ext: str) -> Path:
+    """Return the sample path for an uploaded file, creating the samples dir if needed."""
+    samples_dir = utils.samples_dir()
+    samples_dir.mkdir(parents=True, exist_ok=True)
+    return samples_dir / f"{path.stem}.{ext}"
+
+
+def fit_filter() -> str:
+    """Build the ffmpeg filter that fits a frame into the configured sample box."""
+    tw = config.sample_width
+    th = config.sample_height
+    tc = config.sample_color or "black"
+    return f"scale={tw}:{th}:force_original_aspect_ratio=decrease,pad={tw}:{th}:({tw}-iw)/2:({th}-ih)/2:color={tc}"
 
 
 def make_sample(
@@ -93,10 +105,7 @@ def make_sample(
         if zip_archive:
             get_zip_sample(path, files)
         elif mtype.startswith("image"):
-            if mtype == "image/gif":
-                get_gif_sample(path)
-            else:
-                get_image_sample(path)
+            get_image_sample(path)
         elif mtype.startswith("video"):
             get_video_sample(path)
         elif mtype.startswith("audio"):
@@ -116,12 +125,7 @@ def make_sample(
 
 
 def get_video_sample(path: Path) -> None:
-    sample_name = f"{path.stem}.jpg"
-    sample_path = utils.samples_dir() / Path(sample_name)
-
-    # Ensure the samples directory exists
-    utils.samples_dir().mkdir(parents=True, exist_ok=True)
-
+    sample_path = sample_target(path, "jpg")
     probe_timed_out = False
 
     try:
@@ -139,7 +143,7 @@ def get_video_sample(path: Path) -> None:
     tw = config.sample_width
     th = config.sample_height
     tc = config.sample_color or "black"
-    scale = f"scale={tw}:{th}:force_original_aspect_ratio=decrease,pad={tw}:{th}:({tw}-iw)/2:({th}-ih)/2:color={tc}"
+    scale = fit_filter()
     quality = str(config.sample_quality_image)
 
     # Try multiple strategies to extract a frame, starting with the most likely to succeed
@@ -234,14 +238,8 @@ def get_video_sample(path: Path) -> None:
 
 
 def get_image_sample(path: Path) -> None:
-    sample_name = f"{path.stem}.jpg"
-    sample_path = utils.samples_dir() / Path(sample_name)
-    utils.samples_dir().mkdir(parents=True, exist_ok=True)
-    tw = config.sample_width
-    th = config.sample_height
-    tc = config.sample_color or "black"
-    scale = f"scale={tw}:{th}:force_original_aspect_ratio=decrease,pad={tw}:{th}:({tw}-iw)/2:({th}-ih)/2:color={tc}"
-    quality = str(config.sample_quality_image)
+    """Make a fitted JPG sample from an image (the first frame for GIFs)."""
+    sample_path = sample_target(path, "jpg")
 
     try:
         run_ffmpeg(
@@ -250,37 +248,9 @@ def get_image_sample(path: Path) -> None:
                 "-frames:v",
                 "1",
                 "-vf",
-                scale,
+                fit_filter(),
                 "-q:v",
-                quality,
-            ],
-            sample_path,
-        )
-    except Exception:
-        sample_path.unlink(missing_ok=True)
-        raise
-
-
-def get_gif_sample(path: Path) -> None:
-    sample_name = f"{path.stem}.jpg"
-    sample_path = utils.samples_dir() / Path(sample_name)
-    utils.samples_dir().mkdir(parents=True, exist_ok=True)
-    tw = config.sample_width
-    th = config.sample_height
-    tc = config.sample_color or "black"
-    scale = f"scale={tw}:{th}:force_original_aspect_ratio=decrease,pad={tw}:{th}:({tw}-iw)/2:({th}-ih)/2:color={tc}"
-    quality = str(config.sample_quality_image)
-
-    try:
-        run_ffmpeg(
-            [
-                *input_args(path, IMAGE_FORMATS),
-                "-vframes",
-                "1",
-                "-vf",
-                scale,
-                "-q:v",
-                quality,
+                str(config.sample_quality_image),
             ],
             sample_path,
         )
@@ -290,12 +260,8 @@ def get_gif_sample(path: Path) -> None:
 
 
 def get_audio_sample(path: Path) -> None:
-    sample_name = f"{path.stem}.mp3"
-    sample_path = utils.samples_dir() / Path(sample_name)
-    utils.samples_dir().mkdir(parents=True, exist_ok=True)
-    duration = probe_duration(path, AUDIO_FORMATS)
-    sample_duration = min(10.0, duration)
-    quality = str(config.sample_quality_audio)
+    """Make a 10 second MP3 clip (-t stops early on shorter files, so no probe is needed)."""
+    sample_path = sample_target(path, "mp3")
 
     try:
         run_ffmpeg(
@@ -303,11 +269,11 @@ def get_audio_sample(path: Path) -> None:
                 *input_args(path, AUDIO_FORMATS),
                 "-vn",
                 "-t",
-                str(sample_duration),
+                "10",
                 "-acodec",
                 "libmp3lame",
                 "-q:a",
-                quality,
+                str(config.sample_quality_audio),
             ],
             sample_path,
         )
@@ -317,8 +283,7 @@ def get_audio_sample(path: Path) -> None:
 
 
 def get_text_sample(path: Path) -> None:
-    sample_name = f"{path.stem}.txt"
-    sample_path = utils.samples_dir() / Path(sample_name)
+    sample_path = sample_target(path, "txt")
     max_bytes = config.sample_text_bytes
 
     with path.open("r", encoding="utf-8", errors="replace") as file:
@@ -371,9 +336,7 @@ def get_zip_sample(path: Path, files: list[FileStorage]) -> None:
 
     sample = "\n".join(lines)
     sample = sample[: config.sample_zip_chars].strip()
-    sample_name = f"{path.stem}.txt"
-    sample_path = utils.samples_dir() / Path(sample_name)
-    sample_path.write_text(sample)
+    sample_target(path, "txt").write_text(sample)
 
 
 def get_application_sample(path: Path, files: list[FileStorage]) -> None:
@@ -384,12 +347,8 @@ def get_application_sample(path: Path, files: list[FileStorage]) -> None:
         names.append(filename)
 
     sample = "\n".join(names)
-    sample_name = f"{path.stem}.txt"
-    sample_path = utils.samples_dir() / Path(sample_name)
-    sample_path.write_text(sample)
+    sample_target(path, "txt").write_text(sample)
 
 
 def save_presample(path: Path, presample: bytes, presample_ext: str) -> None:
-    sample_name = f"{path.stem}.{presample_ext}"
-    sample_path = utils.samples_dir() / Path(sample_name)
-    sample_path.write_bytes(presample)
+    sample_target(path, presample_ext).write_bytes(presample)

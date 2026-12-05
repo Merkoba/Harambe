@@ -1032,11 +1032,18 @@ def get_overview() -> Any:
 # ADMIN
 
 
+ADMIN_TITLES = {
+    "posts": "Posts Admin",
+    "users": "Users Admin",
+    "reactions": "Reactions Admin",
+}
+
+
 @app.route("/admin/<string:what>", methods=["GET"])
 @payload_check()
 @admin_required
 def admin(what: str) -> Any:
-    if what not in ["posts", "users", "reactions"]:
+    if what not in ADMIN_TITLES:
         return def_url()
 
     user = get_user()
@@ -1056,73 +1063,48 @@ def admin(what: str) -> Any:
         request.args.get("page_size"), admin=True
     )
 
-    post_items: list[Post] = []
-    user_items: list[User] = []
-    reaction_items: list[Reaction] = []
-
-    if what == "posts":
-        post_items, total, next_page = post_procs.get_posts(
-            page,
-            page_size,
-            query=query,
-            sort=sort,
-            user_id=user_id,
-            media_type=media_type,
-            random=random,
-            admin=True,
-        )
-    elif what == "users":
-        user_items, total, next_page = user_procs.get_users(
-            page,
-            page_size,
-            query=query,
-            sort=sort,
-            user_id=user_id,
-            random=random,
-            admin=True,
-        )
-    elif what == "reactions":
-        reaction_items, total, next_page = react_procs.get_reactions(
-            page,
-            page_size,
-            query=query,
-            sort=sort,
-            admin=True,
-            media_type=media_type,
-            random=random,
-            user_id=user_id,
-        )
-    else:
-        return over()
-
-    html_page = f"admin_{what}.jinja"
-
-    if what == "posts":
-        title = "Posts Admin"
-    elif what == "reactions":
-        title = "Reactions Admin"
-    elif what == "users":
-        title = "Users Admin"
-    else:
-        return over()
-
     items: list[Post] | list[User] | list[Reaction]
-    mode = f"admin_{what}"
 
     if what == "posts":
-        items = post_items
+        items, total, next_page = post_procs.get_posts(
+            page,
+            page_size,
+            query=query,
+            sort=sort,
+            user_id=user_id,
+            media_type=media_type,
+            random=random,
+            admin=True,
+        )
     elif what == "users":
-        items = user_items
-    elif what == "reactions":
-        items = reaction_items
+        items, total, next_page = user_procs.get_users(
+            page,
+            page_size,
+            query=query,
+            sort=sort,
+            user_id=user_id,
+            random=random,
+            admin=True,
+        )
+    else:
+        items, total, next_page = react_procs.get_reactions(
+            page,
+            page_size,
+            query=query,
+            sort=sort,
+            admin=True,
+            media_type=media_type,
+            random=random,
+            user_id=user_id,
+        )
 
     return render_template(
-        html_page,
-        mode=mode,
+        f"admin_{what}.jinja",
+        mode=f"admin_{what}",
         items=items,
         total=total,
         page=page,
-        title=title,
+        title=ADMIN_TITLES[what],
         next_page=next_page,
         page_size=page_size,
         media_type=media_type,
@@ -1273,9 +1255,6 @@ def edit_privacy() -> Any:
 # AUTH
 
 
-CAPTCHA_PURPOSES = ("login", "register", "recover", "contact", "upload")
-
-
 def make_captcha(purpose: str) -> tuple[str, str]:
     """Generate a base64-encoded captcha image and key if enabled for this form."""
 
@@ -1294,7 +1273,7 @@ def request_captcha() -> Any:
     data = request.get_json(silent=True) or {}
     purpose = data.get("purpose", "")
 
-    if (not isinstance(purpose, str)) or (purpose not in CAPTCHA_PURPOSES):
+    if (not isinstance(purpose, str)) or (purpose not in utils.CAPTCHA_PURPOSES):
         return error_json
 
     if purpose in ("login", "register", "recover"):
@@ -1862,8 +1841,7 @@ def show_list(what: str) -> Any:
     random = request.args.get("random", "false") == "true"
     media_type = request.args.get("media_type", None)
     only_listed = not history
-    post_items: list[Post] = []
-    reaction_items: list[Reaction] = []
+    items: list[Post] | list[Reaction]
 
     if admin or history:
         max_posts = 0
@@ -1873,7 +1851,9 @@ def show_list(what: str) -> Any:
         max_reactions = config.list_max_reactions
 
     if what == "posts":
-        post_items, total, next_page = post_procs.get_posts(
+        title = "Post History" if history else "List Posts"
+
+        items, total, next_page = post_procs.get_posts(
             page,
             page_size,
             max_posts=max_posts,
@@ -1886,7 +1866,9 @@ def show_list(what: str) -> Any:
             admin=False,
         )
     elif what == "reactions":
-        reaction_items, total, next_page = react_procs.get_reactions(
+        title = "Reaction History" if history else "List Reactions"
+
+        items, total, next_page = react_procs.get_reactions(
             page,
             page_size,
             max_reactions=max_reactions,
@@ -1901,26 +1883,9 @@ def show_list(what: str) -> Any:
     else:
         return over()
 
-    html_page = f"admin_{what}.jinja"
-
-    if what == "posts":
-        title = "List Posts" if not history else "Post History"
-    elif what == "reactions":
-        title = "List Reactions" if not history else "Reaction History"
-    else:
-        return over()
-
-    items: list[Post] | list[Reaction]
-    mode = f"list_{what}"
-
-    if what == "posts":
-        items = post_items
-    elif what == "reactions":
-        items = reaction_items
-
     return render_template(
-        html_page,
-        mode=mode,
+        f"admin_{what}.jinja",
+        mode=f"list_{what}",
         items=items,
         total=total,
         page=page,
@@ -2473,11 +2438,7 @@ def inbox() -> Any:
         status = "all"
 
     random = request.args.get("random", "false") == "true"
-
-    try:
-        page = max(1, int(request.args.get("page", 1)))
-    except ValueError:
-        page = 1
+    page = parse_int_arg(request.args.get("page", 1), default=1, min_val=1)
 
     _, page_size, def_page_size, max_page_size = utils.resolve_page_size(
         request.args.get("page_size"), admin=True

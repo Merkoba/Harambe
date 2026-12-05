@@ -137,43 +137,37 @@ def make_file(
 def make_url_file(
     url: str, files: list[FileStorage], seen_files: set[str]
 ) -> MadeURL | None:
-    if not url:
-        return None
+    """Add the url.txt file for a URL post and return its (title, description, presample, ext).
 
-    if len(url) > config.max_url_length:
+    Metadata fetching is best-effort: when YouTube info is unavailable (e.g. no
+    youtube_key) it falls back to the generic page fetch, and when fetching is
+    disabled or fails the post is still created with just the URL.
+    """
+
+    if (not url) or (len(url) > config.max_url_length):
         return None
 
     make_file(url, "url.txt", files, seen_files)
 
     if config.fetch_youtube and utils.is_youtube_url(url):
-        ans_1 = utils.get_youtube_info(url)
+        yt_info = utils.get_youtube_info(url)
 
-        if ans_1:
-            title, description, content = ans_1
-            return title, description, content, "jpg"
-    elif config.fetch_url:
-        ans_2 = utils.get_url_info(url)
-        info = url
-        title = ""
-        description = ""
+        if yt_info:
+            title, description, thumbnail = yt_info
+            return title, description, thumbnail, "jpg"
 
-        if ans_2:
-            if ans_2[0]:
-                title = ans_2[0]
-                info += f"\n\n{ans_2[0]}"
+    title = ""
+    description = ""
 
-            if ans_2[1]:
-                info += f"\n\n{ans_2[1]}"
-                description = ans_2[1]
+    if config.fetch_url:
+        page_info = utils.get_url_info(url)
 
-        content = info.encode("utf-8")
+        if page_info:
+            title, description = page_info
 
-        if len(content) > config.sample_text_bytes:
-            content = content[: config.sample_text_bytes]
-
-        return title, description, content, "txt"
-
-    return None
+    info = "\n\n".join(part for part in (url, title, description) if part)
+    content = info.encode("utf-8")[: config.sample_text_bytes]
+    return title, description, content, "txt"
 
 
 def make_empty_file(files: list[FileStorage], seen_files: set[str]) -> None:
@@ -217,6 +211,7 @@ def make_text_files(
 ) -> int:
     num = 0
     pastebins = request.form.getlist("pastebin")
+    pfilenames = request.form.getlist("pastebin_filename")
 
     for index, otext in enumerate(pastebins):
         text = utils.clean_pastebin(otext)
@@ -227,7 +222,6 @@ def make_text_files(
         if len(text) > config.max_pastebin_length:
             continue
 
-        pfilenames = request.form.getlist("pastebin_filename")
         filename = pfilenames[index].strip() if index < len(pfilenames) else ""
 
         if not filename:
@@ -241,6 +235,34 @@ def make_text_files(
         num += 1
 
     return num
+
+
+def pick_magic(request: Request, user: User, files: list[FileStorage]) -> str:
+    """Return the magic spell to apply to these files ('' for none)."""
+
+    if (not config.magic_enabled) or (not user.mage):
+        return ""
+
+    if len(files) == 1:
+        if magic_procs.is_image_magic(request, files[0]):
+            return "image"
+
+        if magic_procs.is_audio_magic(request, files[0]):
+            return "audio"
+
+        if magic_procs.is_video_magic(request, files[0]):
+            return "video"
+    elif len(files) > 1:
+        if magic_procs.is_album_magic(request, files):
+            return "album"
+
+        if magic_procs.is_visual_magic(request, files):
+            return "visual"
+
+        if magic_procs.is_gif_magic(request, files):
+            return "gif"
+
+    return ""
 
 
 def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
@@ -315,7 +337,7 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
 
             mtype = "mode/url"
         else:
-            return error("Failed to fetch URL")
+            return error("Invalid URL")
     elif utils.contains_url(title):
         return error("Title contains a URL")
 
@@ -389,101 +411,27 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
         return error("Upload is too big")
 
     zip_archive = utils.get_checkbox(request, "zip")
-    image_magic = False
-    audio_magic = False
-    video_magic = False
-    album_magic = False
-    visual_magic = False
-    gif_magic = False
 
-    if len(files) == 1:
-        if config.magic_enabled:
-            if magic_procs.is_image_magic(request, files[0]):
-                image_magic = True
-            elif magic_procs.is_audio_magic(request, files[0]):
-                audio_magic = True
-            elif magic_procs.is_video_magic(request, files[0]):
-                video_magic = True
-    elif len(files) > 1:
-        if (
-            user.mage
-            and config.magic_enabled
-            and magic_procs.is_album_magic(request, files)
-        ):
-            album_magic = True
-        elif (
-            user.mage
-            and config.magic_enabled
-            and magic_procs.is_visual_magic(request, files)
-        ):
-            visual_magic = True
-        elif (
-            user.mage
-            and config.magic_enabled
-            and magic_procs.is_gif_magic(request, files)
-        ):
-            gif_magic = True
-        else:
-            zip_archive = True
+    # SECURITY: All spells (single and multi-file) require the mage permission.
+    magic = pick_magic(request, user, files)
 
-    if (
-        image_magic
-        or audio_magic
-        or video_magic
-        or album_magic
-        or visual_magic
-        or gif_magic
-    ):
+    if magic:
         zip_archive = False
+    elif len(files) > 1:
+        zip_archive = True
 
     if zip_archive:
         try:
             content = make_zip(files)
             ext = ".zip"
-
         except Exception as e:
             utils.error(e)
             return error("Failed to zip files")
-    elif image_magic:
-        result = magic_procs.do_magic("image", files)
+    elif magic:
+        result = magic_procs.do_magic(magic, files)
 
         if not result:
-            return error("Failed to do image magic")
-
-        content, ext = result
-    elif audio_magic:
-        result = magic_procs.do_magic("audio", files)
-
-        if not result:
-            return error("Failed to do audio magic")
-
-        content, ext = result
-    elif video_magic:
-        result = magic_procs.do_magic("video", files)
-
-        if not result:
-            return error("Failed to do video magic")
-
-        content, ext = result
-    elif album_magic:
-        result = magic_procs.do_magic("album", files)
-
-        if not result:
-            return error("Failed to do album magic")
-
-        content, ext = result
-    elif visual_magic:
-        result = magic_procs.do_magic("visual", files)
-
-        if not result:
-            return error("Failed to do visual magic")
-
-        content, ext = result
-    elif gif_magic:
-        result = magic_procs.do_magic("gif", files)
-
-        if not result:
-            return error("Failed to do gif magic")
+            return error(f"Failed to do {magic} magic")
 
         content, ext = result
     else:
@@ -494,13 +442,12 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
         ext = f".{clean_ext}" if clean_ext else ""
         archfiles = utils.read_archive(content, filename)
 
+        # Uploaded archives keep their bytes; the extracted entries only feed the sample
         if archfiles:
-            original_content = content
             zip_archive = True
             files.clear()
             seen_files.clear()
             make_archive_files(archfiles, files, seen_files)
-            content = original_content
 
     # Strip metadata before hashing, quota checks, and publishing so raw EXIF
     # never lands in files_dir and DB size/hash match the stored file on disk.

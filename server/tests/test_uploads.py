@@ -450,11 +450,17 @@ def test_title_embedded_url_blocked_and_url_mode_upload_works(
     assert url_post.value == "https://example.org/article"
 
 
+@pytest.mark.parametrize("allow_delete", [True, False])
 def test_check_storage_evicts_oldest_post_when_max_posts_exceeded(
     make_user: Callable[..., user_procs.User],
+    allow_delete: bool,
 ) -> None:
-    """Evict the oldest file and DB post when max_posts limit is reached."""
+    """Evict the oldest file and DB post when max_posts limit is reached.
+
+    Retention cleanup must work even when manual deletion (allow_delete) is disabled.
+    """
     config.max_posts = 2
+    config.allow_delete = allow_delete
     user = make_user("storer", "pass12345")
     files_dir = utils.files_dir()
     names: list[str] = []
@@ -706,7 +712,10 @@ def test_magic_output_enforces_user_quota_before_saving(
     """Reject magic conversion outputs that exceed the user's max_size quota."""
     config.magic_enabled = True
     config.image_magic_enabled = True
-    user = make_user("mageuser", "pass12345", poster=True, lister=True, max_size=1)
+    user = make_user(
+        "mageuser", "pass12345", poster=True, lister=True, mage=True, max_size=1
+    )
+
     login_as(client, user)
     monkeypatch.setattr(magic_procs, "is_image_magic", lambda req, f: True)
 
@@ -797,3 +806,91 @@ def test_titles_collapse_whitespace_on_upload_and_edit(
     assert blank_resp.status_code == 302
     blank_name = extract_post_name(blank_resp.headers["Location"])
     assert database.get_posts(name=blank_name)[0].title == "Untitled"
+
+
+def test_single_file_magic_requires_mage_permission(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Non-mages requesting image magic keep the original file instead of running ffmpeg."""
+    config.magic_enabled = True
+    config.image_magic_enabled = True
+    calls: list[str] = []
+
+    def fake_do_magic(what: str, files: list[FileStorage]) -> tuple[bytes, str]:
+        del files
+        calls.append(what)
+        return b"converted-jpg", ".jpg"
+
+    monkeypatch.setattr(magic_procs, "do_magic", fake_do_magic)
+    muggle = make_user("plainuser", "pass12345", poster=True, mage=False)
+    login_as(client, muggle)
+
+    resp = client.post(
+        "/",
+        data={"file": (BytesIO(b"rawpng"), "pic.png"), "image_magic": "on"},
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 302
+    assert calls == []
+    db_post = database.get_posts(name=extract_post_name(resp.headers["Location"]))[0]
+    assert db_post.ext == "png"
+
+
+def test_youtube_url_post_works_without_youtube_key(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """YouTube URL posts fall back to the generic page fetch when no API key is set."""
+    config.fetch_youtube = True
+    config.fetch_url = True
+    config.youtube_key = ""
+
+    monkeypatch.setattr(
+        utils, "get_url_info", lambda url: ("Some Video - YouTube", "")
+    )
+
+    user = make_user("yter", "pass12345", poster=True, lister=True)
+    login_as(client, user)
+    url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+
+    resp = client.post(
+        "/",
+        data={"title": url, "privacy": "public"},
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 302
+    db_post = database.get_posts(name=extract_post_name(resp.headers["Location"]))[0]
+    assert db_post.mtype == "mode/url"
+    assert db_post.value == url
+    assert db_post.title == "Some Video - YouTube"
+
+
+def test_url_post_works_with_fetching_disabled(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """URL posts are still created (title = URL) when all metadata fetching is off."""
+    config.fetch_youtube = False
+    config.fetch_url = False
+    user = make_user("nofetch", "pass12345", poster=True, lister=True)
+    login_as(client, user)
+    url = "https://example.org/page"
+
+    resp = client.post(
+        "/",
+        data={"title": url, "privacy": "public"},
+        content_type="multipart/form-data",
+    )
+
+    assert resp.status_code == 302
+    db_post = database.get_posts(name=extract_post_name(resp.headers["Location"]))[0]
+    assert db_post.mtype == "mode/url"
+    assert db_post.value == url

@@ -188,7 +188,13 @@ def verify_backup_code(user: User, raw_code: str) -> bool:
 
     remaining = [h for idx, h in enumerate(hashes) if idx != matched_idx]
     remaining_json = json.dumps(remaining)
-    database.update_user_backup_codes(user.id, remaining_json)
+
+    # Compare-and-swap so two concurrent requests can't both spend the same code
+    if not database.swap_user_backup_codes(
+        user.id, user.otp_backup_codes, remaining_json
+    ):
+        return False
+
     user.otp_backup_codes = remaining_json
     return True
 

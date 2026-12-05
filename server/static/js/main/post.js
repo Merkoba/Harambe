@@ -1290,9 +1290,8 @@ App.format_description = () => {
   let truncated = false
 
   if (description) {
-    let text = App.safe_html(App.post.description)
-    text = App.text_html(text)
-    description.innerHTML = text
+    // text_html escapes < and > itself before adding any markup
+    description.innerHTML = App.text_html(App.post.description)
 
     if (App.is_ascii_art(App.post.description)) {
       description.classList.add(`mono`)

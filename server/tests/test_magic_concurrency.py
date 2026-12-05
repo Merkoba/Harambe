@@ -344,9 +344,11 @@ def test_sample_procs_hardens_ffmpeg_and_ffprobe_commands(
 
     sample_procs.get_video_sample(vid)
     sample_procs.get_image_sample(img)
-    sample_procs.get_gif_sample(gif)
+    sample_procs.get_image_sample(gif)
     sample_procs.get_audio_sample(aud)
-    assert len(recorded) == 6
+
+    # Video probes + extracts (2), image/gif/audio run ffmpeg once each (3).
+    assert len(recorded) == 5
 
     for cmd, timeout in recorded:
         assert timeout == 17

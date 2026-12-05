@@ -11,7 +11,6 @@ import atexit
 import base64
 import hashlib
 import logging
-import string
 import random
 import secrets
 import threading
@@ -48,6 +47,8 @@ SERVER_DIR = Path(__file__).resolve().parent
 SQLITE_MAX_INT = (1 << 63) - 1
 SQLITE_MIN_INT = -(1 << 63)
 Items = list[Post] | list[Reaction] | list[User] | list["ContactMessage"]
+CAPTCHA_PURPOSES = ("login", "register", "recover", "contact", "upload")
+SAMPLE_EXTS = ("jpg", "mp3", "txt", "png", "webp", "gif")
 CAPTCHA_KEY_PREFIX = "captcha_"
 CAPTCHA_KEY_RE = re.compile(r"^captcha_[0-9a-f]{32}$")
 URL_CACHE_PREFIX = "url_cache:"
@@ -184,23 +185,6 @@ def get_client_ip(req: Any = None) -> str:
         return ""
 
     return raw.strip()[:64]
-
-
-def numstring(n: int) -> str:
-    return "".join([str(random_int(0, 9)) for _ in range(n)])
-
-
-def file_name(name: str, max: int) -> str:
-    name = "".join([c for c in name if c.isalnum() or c in "_-"])
-    name = name[:max]
-
-    while name and (not name[-1].isalnum()):
-        name = name[:-1]
-
-    while name and (not name[0].isalnum()):
-        name = name[1:]
-
-    return name or "file"
 
 
 def get_size(n: int) -> str:
@@ -570,15 +554,6 @@ def get_banners() -> list[str]:
     return items
 
 
-def get_banner() -> str:
-    items = get_banners()
-
-    if not items:
-        return ""
-
-    return random.choice(items)
-
-
 def clean_filename(name: str) -> str:
     return re.sub(r"[^a-zA-Z0-9_-]", "", name)[:50].strip()
 
@@ -713,91 +688,37 @@ def do_sort(
         )
 
 
-def random_int(min: int, max: int) -> int:
-    return random.randint(min, max)
+def captcha_setting(purpose: str, setting: str) -> Any:
+    """Read a per-form captcha option like `login_captcha_items` (unknown forms use register's)."""
 
+    if purpose not in CAPTCHA_PURPOSES:
+        purpose = "register"
 
-def random_letter() -> str:
-    return random.choice(string.ascii_lowercase)
-
-
-def random_string(n: int) -> str:
-    return "".join(random_letter() for _ in range(n))
+    return getattr(config, f"{purpose}_captcha_{setting}")
 
 
 def captcha_enabled(purpose: str) -> bool:
     """Return whether captcha is enabled for the given form ('login', 'register', 'recover', 'contact', or 'upload')."""
 
-    if not config.captcha_enabled:
+    if (not config.captcha_enabled) or (purpose not in CAPTCHA_PURPOSES):
         return False
 
-    if purpose == "login":
-        return bool(config.login_captcha_enabled)
-
-    if purpose == "register":
-        return bool(config.register_captcha_enabled)
-
-    if purpose == "recover":
-        return bool(config.recover_captcha_enabled)
-
-    if purpose == "contact":
-        return bool(config.contact_captcha_enabled)
-
-    if purpose == "upload":
-        return bool(config.upload_captcha_enabled)
-
-    return False
+    return bool(captcha_setting(purpose, "enabled"))
 
 
 def captcha_items(purpose: str) -> int:
     """Return the configured number of target numbers to sum for the given form (2-12)."""
-
-    if purpose == "login":
-        raw = config.login_captcha_items
-    elif purpose == "recover":
-        raw = config.recover_captcha_items
-    elif purpose == "contact":
-        raw = config.contact_captcha_items
-    elif purpose == "upload":
-        raw = config.upload_captcha_items
-    else:
-        raw = config.register_captcha_items
-
-    return max(2, min(int(raw), 12))
+    return max(2, min(int(captcha_setting(purpose, "items")), 12))
 
 
 def captcha_digits(purpose: str) -> int:
     """Return the configured number of digits per captcha number for the given form (1-6)."""
-
-    if purpose == "login":
-        raw = config.login_captcha_digits
-    elif purpose == "recover":
-        raw = config.recover_captcha_digits
-    elif purpose == "contact":
-        raw = config.contact_captcha_digits
-    elif purpose == "upload":
-        raw = config.upload_captcha_digits
-    else:
-        raw = config.register_captcha_digits
-
-    return max(1, min(int(raw), 6))
+    return max(1, min(int(captcha_setting(purpose, "digits")), 6))
 
 
 def captcha_decoys(purpose: str) -> int:
     """Return the configured number of decoy numbers for the given form (0-12)."""
-
-    if purpose == "login":
-        raw = config.login_captcha_decoys
-    elif purpose == "recover":
-        raw = config.recover_captcha_decoys
-    elif purpose == "contact":
-        raw = config.contact_captcha_decoys
-    elif purpose == "upload":
-        raw = config.upload_captcha_decoys
-    else:
-        raw = config.register_captcha_decoys
-
-    return max(0, min(int(raw), 12))
+    return max(0, min(int(captcha_setting(purpose, "decoys")), 12))
 
 
 def load_captcha_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -1893,7 +1814,7 @@ def untab_string(s: str) -> str:
     if len(lines) <= 1:
         return s
 
-    ns = []
+    # Remove the common leading indentation (only when every non-blank line is indented)
     pos = -1
 
     for line in lines:
@@ -1902,20 +1823,19 @@ def untab_string(s: str) -> str:
 
         m = re.match(r"^\s+", line)
 
-        if m:
-            n = len(m.group(0))
-
-            if pos == -1 or n < pos:
-                pos = n
-
-            ns.append(n)
-        else:
+        if not m:
             return s
 
-    new_lines = []
+        n = len(m.group(0))
+
+        if (pos == -1) or (n < pos):
+            pos = n
+
+    if pos <= 0:
+        return s
+
     spaces = " " * pos
-    new_lines = [re.sub(f"^{spaces}", "", line) for line in lines]
-    return "\n".join(new_lines)
+    return "\n".join(line.removeprefix(spaces) for line in lines)
 
 
 def remove_metadata(path: Path, timeout: float = METADATA_TIMEOUT) -> None:

@@ -527,40 +527,9 @@ def edit_user(
     args["max_size"] = request.form.get("max_size", "0")
     args["mark"] = request.form.get("mark", "")
 
-    if request.form.get("reader") is None:
-        args["reader"] = False
-    else:
-        args["reader"] = True
-
-    if request.form.get("admin") is None:
-        args["admin"] = False
-    else:
-        args["admin"] = True
-
-    if request.form.get("lister") is None:
-        args["lister"] = False
-    else:
-        args["lister"] = True
-
-    if request.form.get("poster") is None:
-        args["poster"] = False
-    else:
-        args["poster"] = True
-
-    if request.form.get("reacter") is None:
-        args["reacter"] = False
-    else:
-        args["reacter"] = True
-
-    if request.form.get("mage") is None:
-        args["mage"] = False
-    else:
-        args["mage"] = True
-
-    if request.form.get("apiuser") is None:
-        args["apiuser"] = False
-    else:
-        args["apiuser"] = True
+    # Unchecked HTML checkboxes are simply absent from the form
+    for key in ("reader", "admin", "lister", "poster", "reacter", "mage", "apiuser"):
+        args[key] = request.form.get(key) is not None
 
     n_args = {}
 
@@ -761,16 +730,6 @@ def refund_otp_attempt(user_id: int, username: str) -> None:
         utils.error(e)
 
 
-def register_auth_fail(username: str) -> None:
-    try:
-        limiter = get_auth_limiter()
-
-        for item, key in auth_limits(username):
-            limiter.hit(item, key)
-    except Exception as e:
-        utils.error(e)
-
-
 def check_auth_status(username: str, password: str) -> tuple[User | None, bool]:
     # SECURITY: Consume attempt atomically before slow password hashing
     # to prevent concurrent TOCTOU brute-force bursts.
@@ -779,13 +738,15 @@ def check_auth_status(username: str, password: str) -> tuple[User | None, bool]:
 
     user = get_user(username=username)
 
-    if user and (user.username == username):
-        if checkpass(user.password, password):
-            refund_auth_attempt(username)
-            return user, False
-    else:
-        # SECURITY: Equalize timing when username does not exist
+    # SECURITY: Always run exactly one password hash check so response timing does
+    # not reveal whether the username exists (including case-only mismatches).
+    if (not user) or (user.username != username):
         checkpass(DUMMY_PASSWORD_HASH, password)
+        return None, False
+
+    if checkpass(user.password, password):
+        refund_auth_attempt(username)
+        return user, False
 
     return None, False
 

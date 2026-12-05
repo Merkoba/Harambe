@@ -230,7 +230,6 @@ def get_original_name(original: str, dbpost: DbPost) -> str:
     return full
 
 
-SAMPLE_EXTS = ("jpg", "mp3", "txt", "png", "webp", "gif")
 POST_CACHE_TTL = 120
 POST_MISS_TTL = 30
 FILE_CACHE_TTL = 300
@@ -843,14 +842,16 @@ def parse_post_ids(ids: Any) -> list[int]:
     return clean
 
 
-def do_delete_db_post(db_post: DbPost) -> None:
-    if not config.allow_delete:
-        return
+def remove_post(post_id: int, name: str, full_name: str) -> None:
+    """Delete a post row, its file, its sample, and its cache entries.
 
-    database.delete_post(db_post.id)
-    try_delete_file(get_full_name(db_post))
-    delete_sample(db_post.name)
-    invalidate_post_cache(post_id=db_post.id, name=db_post.name)
+    Permission checks (including allow_delete) are the caller's job, so storage
+    retention cleanup keeps working even when manual deletion is disabled.
+    """
+    database.delete_post(post_id)
+    try_delete_file(full_name)
+    delete_sample(name)
+    invalidate_post_cache(post_id=post_id, name=name)
     invalidate_storage_cache()
 
 
@@ -915,23 +916,8 @@ def delete_post(post_id: int, user: User) -> tuple[str, int]:
     if (not user.admin) and (db_post.user != user.id):
         return utils.bad("You can't delete this")
 
-    do_delete_db_post(db_post)
+    remove_post(db_post.id, db_post.name, get_full_name(db_post))
     return utils.ok("Post deleted successfully")
-
-
-def do_delete_post(post: Post) -> None:
-    if not config.allow_delete:
-        return
-
-    if not post:
-        return
-
-    database.delete_post(post.id)
-    file_name = post.full
-    try_delete_file(file_name)
-    delete_sample(post.name)
-    invalidate_post_cache(post_id=post.id, name=post.name)
-    invalidate_storage_cache()
 
 
 def delete_sample(name: str, invalidate_cache: bool = True) -> None:
@@ -940,7 +926,7 @@ def delete_sample(name: str, invalidate_cache: bool = True) -> None:
 
     samples_dir = utils.samples_dir()
 
-    for ext in SAMPLE_EXTS:
+    for ext in utils.SAMPLE_EXTS:
         candidate = samples_dir / f"{name}.{ext}"
 
         if candidate.is_file():
@@ -1161,15 +1147,15 @@ def check_storage(incoming_size: int = 0) -> None:
             total_files -= 1
             total_size -= oldest_file[1]
             name = oldest_file[0].name.split(".")[0]
-            post = get_post(name=name)
+            file_info = database.get_post_file_info(name)
 
-            if post:
-                sample_file = get_sample(post.name)
+            if file_info:
+                sample_file = get_sample(name)
 
                 if sample_file and sample_file.exists():
                     total_size -= sample_file.stat().st_size
 
-                do_delete_post(post)
+                remove_post(file_info[0], name, file_info[1])
             else:
                 try_delete_file(oldest_file[0].name)
                 delete_sample(name)
@@ -1300,11 +1286,12 @@ def edit_post_filename(ids: list[int], filename: str, user: User) -> tuple[str, 
     for post in posts:
         new_mtype: str | None = None
 
-        if ext:
-            mtype, _ = mimetypes.guess_type(filename)
-            mtype = mtype or "text/plain"
+        # Talk/URL posts are defined by their "mode/*" mtype, so renaming their
+        # placeholder file must not turn them into plain text posts.
+        if ext and (not post.mtype.startswith("mode/")):
+            mtype = mimetypes.guess_type(filename)[0] or "text/plain"
 
-            if mtype and (mtype != post.mtype):
+            if mtype != post.mtype:
                 new_mtype = mtype
 
         # SECURITY: On-disk files are keyed by `<post.name>.<ext>`, never by
@@ -1359,22 +1346,6 @@ def edit_post_privacy(ids: list[int], privacy: str, user: User) -> tuple[str, in
     return utils.ok("Privacy updated")
 
 
-def get_latest_post(
-    user_id: int | None = None,
-    post_type: str | None = None,
-) -> Post | None:
-    db_post = database.get_latest_post(user_id=user_id, post_type=post_type)
-
-    if db_post:
-        return (
-            make_post(db_post, utils.now())
-            if post_type
-            else make_post(db_post, utils.now(), False)
-        )
-
-    return None
-
-
 def get_sample(name: str) -> Path | None:
     if not utils.valid_file_name(name):
         return None
@@ -1395,7 +1366,7 @@ def get_sample(name: str) -> Path | None:
             if candidate.is_file():
                 return candidate
 
-    for ext in SAMPLE_EXTS:
+    for ext in utils.SAMPLE_EXTS:
         candidate = samples_dir / f"{name}.{ext}"
 
         if candidate.is_file():
@@ -1438,29 +1409,6 @@ def get_overview(
             break
 
     return samples
-
-
-def can_edit_post(ids: list[int], user: User) -> bool:
-    if user.admin:
-        return True
-
-    if not config.allow_edit:
-        return False
-
-    clean_ids = parse_post_ids(ids)
-
-    if not clean_ids:
-        return False
-
-    posts_map = database.get_posts_by_ids(clean_ids)
-
-    for post_id in clean_ids:
-        db_post = posts_map.get(post_id)
-
-        if (not db_post) or (db_post.user != user.id):
-            return False
-
-    return True
 
 
 def get_data(name: str) -> Any:
