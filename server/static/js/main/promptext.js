@@ -90,7 +90,7 @@ class Promptext {
 
     DOM.ev(input, `input`, (e) => {
       if (args.clean) {
-        input.value = App.clean_string(input.value, 0, cl_mode, `left`)
+        input.value = App.clean_string(input.value, 0, cl_mode, `none`)
       }
 
       if (args.max > 0) {
