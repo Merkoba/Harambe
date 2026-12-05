@@ -2650,3 +2650,29 @@ App.setup_overview = () => {
 
   App.overview_done = true
 }
+
+App.clean_string = (text, n = 0, mode = `single`, strip_mode = `both`) => {
+  if (mode === `single`) {
+    text = text.replace(/\s+/g, ` `)
+  }
+  else {
+    text = text.replace(/\r\n?/g, `\n`)
+    text = text.replace(/[^\S\n]+/g, ` `)
+    text = text.replace(/ ?\n ?/g, `\n`)
+    text = text.replace(/\n{3,}/g, `\n\n`)
+  }
+
+  if (strip_mode === `both` || strip_mode === `left`) {
+    text = text.trimStart()
+  }
+
+  if (n > 0) {
+    text = Array.from(text).slice(0, n).join(``)
+  }
+
+  if (strip_mode === `both` || strip_mode === `right`) {
+    text = text.trimEnd()
+  }
+
+  return text
+}

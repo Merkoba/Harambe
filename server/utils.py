@@ -407,9 +407,29 @@ def valid_file_name(name: str) -> bool:
     return True
 
 
+def clean_string(text: str, n: int = 0, mode: str = "single", strip_mode: str = "both") -> str:
+    if mode == "single":
+        text = re.sub(r"\s+", " ", text)
+    else:
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        text = re.sub(r"[^\S\n]+", " ", text)
+        text = re.sub(r" ?\n ?", "\n", text)
+        text = re.sub(r"\n{3,}", "\n\n", text)
+
+    if strip_mode in ("both", "left"):
+        text = text.lstrip()
+
+    if n > 0:
+        text = text[:n]
+
+    if strip_mode in ("both", "right"):
+        text = text.rstrip()
+
+    return text
+
+
 def clean_title(title: str) -> str:
-    title = " ".join(title.split())
-    return title[: config.max_title_length].strip()
+    return clean_string(title, config.max_title_length)
 
 
 def load_icons() -> list[str]:
@@ -468,11 +488,6 @@ def contains_url(text: str) -> bool:
 
     pattern = r"\b\w+\.(" + "|".join(TLDS) + r")\b"
     return bool(re.search(pattern, text, re.IGNORECASE))
-
-
-def remove_multiple_lines(text: str) -> str:
-    text = text.replace("\r\n", "\n").replace("\r", "\n")
-    return re.sub(r"\n\s*\n", "\n\n", text)
 
 
 def space_string(text: str) -> str:
@@ -1850,7 +1865,7 @@ def get_url_info(url: str) -> tuple[str, str] | None:
 
 def clean_description(s: str) -> str:
     return untab_string(
-        remove_multiple_lines(s)[: config.max_description_length].rstrip()
+        clean_string(s, config.max_description_length, "multi")
     )
 
 

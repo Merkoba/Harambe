@@ -176,7 +176,7 @@ def submit_message(req: Request, user: User | None = None) -> tuple[bool, str]:
     subject = utils.single_line(raw_subject)
     contact = utils.single_line(raw_contact)
     body = raw_body.replace("\r\n", "\n").replace("\r", "\n").strip()
-    body = utils.remove_multiple_lines(body)
+    body = utils.clean_string(body, mode="multi")
 
     if not subject:
         return False, "Subject is required"

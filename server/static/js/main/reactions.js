@@ -460,6 +460,7 @@ App.react_prompt = (id, initial_value = ``) => {
     placeholder: `Write a text reaction`,
     max: App.max_reaction_length,
     multi: true,
+    clean: true,
     rows: 5,
     value,
     callback: (text) => {
@@ -476,8 +477,7 @@ App.react_prompt = (id, initial_value = ``) => {
       let n = App.max_reaction_length
       text = App.remove_multiple_empty_lines(text)
       text = App.replace_urls(text)
-      text = text.trim()
-      text = Array.from(text).slice(0, n).join(``).trim()
+      text = App.clean_string(text, n, `multi`)
 
       if (!text) {
         return

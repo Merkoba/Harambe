@@ -243,6 +243,7 @@ App.edit_title = () => {
     placeholder: `Edit Title`,
     value: App.post.title || App.post.original,
     max: App.max_title_length,
+    clean: true,
     callback: async (title) => {
       title = title.trim()
 
@@ -301,6 +302,7 @@ App.edit_description = () => {
     value: App.post.description,
     max: App.max_description_length,
     multi: true,
+    clean: true,
     callback: async (description) => {
       description = description.trimEnd()
 
@@ -352,6 +354,7 @@ App.edit_filename = () => {
     placeholder: `Edit Filename`,
     value: App.post.original_full,
     max: App.max_filename_length,
+    clean: true,
     callback: async (filename) => {
       filename = filename.trim()
 

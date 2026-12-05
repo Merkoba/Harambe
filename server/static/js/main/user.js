@@ -81,6 +81,7 @@ App.user_mod_input = (what, o_value, vtype, callback) => {
     placeholder,
     max,
     password: vtype === `password`,
+    clean: vtype !== `password`,
     callback: (value_1) => {
       if (!repeat) {
         send(value_1)

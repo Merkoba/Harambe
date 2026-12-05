@@ -11,6 +11,7 @@ class Promptext {
       value: ``,
       buttons: [],
       password: false,
+      clean: false,
     }
 
     App.fill_def_args(def_args, args)
@@ -77,7 +78,21 @@ class Promptext {
     buttons.appendChild(button)
     msg.set(c)
 
+    // Get the clean string mode
+    let cl_mode
+
+    if (args.multi) {
+      cl_mode = `multi`
+    }
+    else {
+      cl_mode = `single`
+    }
+
     DOM.ev(input, `input`, (e) => {
+      if (args.clean) {
+        input.value = App.clean_string(input.value, 0, cl_mode, `left`)
+      }
+
       if (args.max > 0) {
         if (input.value.length > args.max) {
           input.value = input.value.substring(0, args.max)

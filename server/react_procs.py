@@ -207,7 +207,7 @@ def add_reaction(
     if total_count >= config.post_reaction_limit:
         return utils.bad("Reaction limit reached")
 
-    text = utils.remove_multiple_lines(text).strip()
+    text = utils.clean_string(text, mode="multi")
 
     if not text:
         return utils.bad("Missing values")
@@ -503,7 +503,7 @@ def edit_reaction(reaction_id: int, text: str, user: User) -> tuple[str, int]:
     if not text:
         return utils.bad("Missing values")
 
-    text = utils.remove_multiple_lines(text).strip()
+    text = utils.clean_string(text, mode="multi")
 
     if not text:
         return utils.bad("Missing values")
