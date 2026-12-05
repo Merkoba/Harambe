@@ -252,22 +252,16 @@ App.edit_title = () => {
       }
 
       if (App.contains_url(title)) {
-        App.popmsg(`Title can't be a URL`)
+        App.popmsg(`Title can't contain a URL`)
         return
       }
 
-      App.flash(`Editing`)
       let ids = [App.post.id]
+      let response = await App.post_json(`/edit_title`, {ids, title}, `Editing`)
 
-      let response = await fetch(`/edit_title`, {
-        method: `POST`,
-        headers: {
-          "Content-Type": `application/json`,
-        },
-        body: JSON.stringify({ids, title}),
-      })
-
-      App.close_flash()
+      if (!response) {
+        return
+      }
 
       if (response.redirected) {
         App.location(response.url)
@@ -317,18 +311,12 @@ App.edit_description = () => {
         }
       }
 
-      App.flash(`Editing`)
       let ids = [App.post.id]
+      let response = await App.post_json(`/edit_description`, {ids, description}, `Editing`)
 
-      let response = await fetch(`/edit_description`, {
-        method: `POST`,
-        headers: {
-          "Content-Type": `application/json`,
-        },
-        body: JSON.stringify({ids, description}),
-      })
-
-      App.close_flash()
+      if (!response) {
+        return
+      }
 
       if (response.redirected) {
         App.location(response.url)
@@ -367,18 +355,12 @@ App.edit_filename = () => {
         return
       }
 
-      App.flash(`Editing`)
       let ids = [App.post.id]
+      let response = await App.post_json(`/edit_filename`, {ids, filename}, `Editing`)
 
-      let response = await fetch(`/edit_filename`, {
-        method: `POST`,
-        headers: {
-          "Content-Type": `application/json`,
-        },
-        body: JSON.stringify({ids, filename}),
-      })
-
-      App.close_flash()
+      if (!response) {
+        return
+      }
 
       if (response.redirected) {
         App.location(response.url)
@@ -447,14 +429,11 @@ App.delete_post = () => {
 
 App.do_delete_post = async () => {
   let post_id = App.post.id
+  let response = await App.post_json(`/delete_post`, {post_id})
 
-  let response = await fetch(`/delete_post`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({post_id}),
-  })
+  if (!response) {
+    return
+  }
 
   if (response.redirected) {
     App.location(response.url)
@@ -541,14 +520,21 @@ App.select_all_text = () => {
   }
 }
 
+// Return the id of the element the Max button resizes ('' when the post has none).
 App.get_max_type = () => {
   let max = DOM.el(`#max`)
-  return max.dataset.max_type
+  return max ? max.dataset.max_type || `` : ``
 }
 
 App.toggle_max = (max_on) => {
   let what = App.get_max_type()
-  let el = DOM.el(`#${what}`)
+  let el = what ? DOM.el(`#${what}`) : null
+
+  // Posts without a resizable embed (talk, url, zip) have nothing to maximize
+  if (!el) {
+    return
+  }
+
   let details = DOM.el(`#details`)
   let buttons = DOM.el(`#text_buttons`)
 
@@ -1084,7 +1070,8 @@ App.sanitize_markdown_fragment = (html) => {
   let allowed_protocols = new Set([`http:`, `https:`, `mailto:`])
 
   for (let el of Array.from(doc.body.querySelectorAll(`*`))) {
-    if (blocked_tags.has(el.tagName)) {
+    // SVG/MathML elements keep lowercase tagNames in HTML documents, so normalize
+    if (blocked_tags.has(el.tagName.toUpperCase())) {
       el.remove()
       continue
     }
@@ -1205,14 +1192,11 @@ App.edit_privacy = async (privacy) => {
   }
 
   let ids = [App.post.id]
+  let response = await App.post_json(`/edit_privacy`, {ids, privacy})
 
-  let response = await fetch(`/edit_privacy`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({ids, privacy}),
-  })
+  if (!response) {
+    return
+  }
 
   if (response.redirected) {
     App.location(response.url)
@@ -1233,11 +1217,14 @@ App.update_privacy = () => {
   privacy.textContent = App.capitalize(App.post.privacy)
   let url = new URL(window.location.href)
 
-  if (App.post.privacy !== `private`) {
-    url.searchParams.delete(`priv`)
-  }
-  else {
-    url.searchParams.set(`priv`, `true`)
+  // Mirror the server's private URL mark (only when mark_private_posts is enabled)
+  if (App.private_mark) {
+    if (App.post.privacy === `private`) {
+      url.searchParams.set(App.private_mark, `true`)
+    }
+    else {
+      url.searchParams.delete(App.private_mark)
+    }
   }
 
   App.change_menu_icon(`edit_post_opts_privacy`, App.icon(App.post.privacy))
@@ -1615,6 +1602,11 @@ App.reset_media_size = () => {
 }
 
 App.check_max_editor = () => {
+  // The Ace editor loads asynchronously and may not exist yet
+  if (!App.editor) {
+    return
+  }
+
   let mheight = parseInt(App.get_css_var(`max_height`))
 
   if (App.max_on) {
@@ -1735,7 +1727,7 @@ App.toggle_play = () => {
   }
 
   if (video.paused) {
-    video.play()
+    App.play_video(video)
   }
   else {
     video.pause()
@@ -1881,28 +1873,7 @@ App.list_zip = async () => {
     let entries = await zip_file.getEntries()
 
     let file_list = entries.map(entry => {
-      let size_str = ``
-
-      if (entry.directory) {
-        size_str = `(Dir)`
-      }
-      else {
-        let size = entry.uncompressedSize
-
-        if (size >= 1073741824) { // 1GB
-          size_str = `(${(size / 1073741824).toFixed(1)}gb)`
-        }
-        else if (size >= 1048576) { // 1MB
-          size_str = `(${(size / 1048576).toFixed(1)}mb)`
-        }
-        else if (size >= 1024) { // 1KB
-          size_str = `(${(size / 1024).toFixed(1)}kb)`
-        }
-        else {
-          size_str = `(${size}b)`
-        }
-      }
-
+      let size_str = entry.directory ? `(Dir)` : `(${App.size_string(entry.uncompressedSize)})`
       let div = DOM.create(`div`)
       div.classList.add(`zip_item`)
       div.textContent = `${entry.filename} ${size_str}`
@@ -1960,7 +1931,7 @@ App.video_percentage = (n) => {
 App.handle_cast = () => {
   let el = DOM.el(`#video`)
 
-  if (el.remote && (el.remote.state === `disconnected`)) {
+  if (el && el.remote && (el.remote.state === `disconnected`)) {
     el.remote.prompt()
   }
 }

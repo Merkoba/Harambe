@@ -1,5 +1,6 @@
 class Tooltip {
   static delay = 500
+  static active = null
 
   constructor(args = {}) {
     let def_args = {
@@ -25,15 +26,33 @@ class Tooltip {
 
     DOM.ev(args.element, `mouseout`, () => {
       Tooltip.debouncer.cancel()
-
-      if (this.tip) {
-        this.tip.remove()
-        this.tip = null
-      }
+      this.hide()
     })
   }
 
+  hide() {
+    if (this.tip) {
+      this.tip.remove()
+      this.tip = null
+    }
+
+    if (Tooltip.active === this) {
+      Tooltip.active = null
+    }
+  }
+
   show(e) {
+    // The element may have been re-rendered or removed while the delay was pending
+    if (!this.args.element.isConnected) {
+      return
+    }
+
+    // Only one tooltip at a time; drop one whose element vanished before mouseout fired
+    if (Tooltip.active && (Tooltip.active !== this)) {
+      Tooltip.active.hide()
+    }
+
+    Tooltip.active = this
     let tip = DOM.create(`div`, `tooltip`)
     tip.textContent = this.args.generate()
 

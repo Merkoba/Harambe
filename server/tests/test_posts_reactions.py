@@ -63,6 +63,15 @@ def test_post_edit_ownership_and_allow_edit_toggle(
     assert t_resp.status_code == 200
     assert t_resp.get_json()["title"] == "Beta"
 
+    # Titles can't contain URLs or bare domains, matching the upload rule.
+    for bad_title in ("see foo.com", "https://example.org"):
+        url_resp = client.post(
+            "/edit_title",
+            json={"ids": [db_post.id], "title": bad_title},
+        )
+
+        assert url_resp.status_code == 400
+
     d_resp = client.post(
         "/edit_description",
         json={"ids": [db_post.id], "description": "Updated desc"},

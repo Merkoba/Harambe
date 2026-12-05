@@ -359,7 +359,7 @@ def make_post(
                         text_file = candidate
 
             if text_file:
-                max_bytes = config.embed_max_size_text * 1024 * 1024
+                max_bytes = config.embed_max_size_text * 1_000_000
 
                 with text_file.open("r", encoding="utf-8", errors="replace") as f:
                     text = f.read(max_bytes) if max_bytes > 0 else f.read()
@@ -1209,8 +1209,9 @@ def edit_post_title(ids: list[int], title: str, user: User) -> tuple[str, int]:
     if not title:
         return utils.bad("Missing title")
 
-    if utils.is_url(title, True):
-        return utils.bad("Title can't be a URL")
+    # Same rule as uploads: titles can't contain URLs or bare domains like foo.com
+    if utils.contains_url(title):
+        return utils.bad("Title can't contain a URL")
 
     if len(title) > config.max_title_length:
         return utils.bad("Title is too long")

@@ -37,7 +37,6 @@ App.setup_reactions = () => {
         App.location(`/list/posts?user_id=${user_id}`)
       }
       else if (e.target.classList.contains(`reaction_edit`)) {
-        App.active_item.dataset.id
         App.delete_reaction(el.dataset.id)
       }
     })
@@ -264,44 +263,19 @@ App.hide_icons = () => {
   }
 }
 
-App.up_icons = () => {
+// Move the keyboard selection to the previous (-1) or next (1) visible icon.
+App.move_icon_selection = (step) => {
   let icons = DOM.el(`#icons`)
-  let children = Array.from(icons.children)
-  let visible = children.filter(c => !DOM.is_hidden(c))
+  let visible = Array.from(icons.children).filter(c => !DOM.is_hidden(c))
+  let idx = visible.findIndex(c => c.classList.contains(`selected`))
+  let next = visible[idx + step]
 
-  for (let [i, child] of visible.entries()) {
-    if (child.classList.contains(`selected`)) {
-      if (i > 0) {
-        let prev = visible[i - 1]
-        child.classList.remove(`selected`)
-        prev.classList.add(`selected`)
-        App.selected_icon = prev.textContent
-        prev.scrollIntoView({block: `center`})
-      }
-
-      break
-    }
+  if ((idx === -1) || !next) {
+    return
   }
-}
 
-App.down_icons = () => {
-  let icons = DOM.el(`#icons`)
-  let children = Array.from(icons.children)
-  let visible = children.filter(c => !DOM.is_hidden(c))
-
-  for (let [i, child] of visible.entries()) {
-    if (child.classList.contains(`selected`)) {
-      if (i < (visible.length - 1)) {
-        let next = visible[i + 1]
-        child.classList.remove(`selected`)
-        next.classList.add(`selected`)
-        App.selected_icon = next.textContent
-        next.scrollIntoView({block: `center`})
-      }
-
-      break
-    }
-  }
+  App.select_icon(next)
+  next.scrollIntoView({block: `center`})
 }
 
 App.add_reaction = (reaction, check = true) => {
@@ -329,14 +303,8 @@ App.check_reactions = () => {
 
 App.make_reaction = (reaction) => {
   let r = reaction
-  let vitem
-  vitem = DOM.create(`div`, `reaction_content`)
+  let vitem = DOM.create(`div`, `reaction_content`)
   vitem.innerHTML = App.text_html(r.value)
-
-  if (!vitem) {
-    return
-  }
-
   let t = DOM.el(`#template_reaction_item`)
   let item = DOM.create(`div`, `reaction_item`)
   item.innerHTML = t.innerHTML
@@ -523,20 +491,15 @@ App.send_reaction = async (text) => {
     return
   }
 
-  App.flash(`Sending`)
   let post_id = App.post.id
   let post_name = App.post.name
+  let response = await App.post_json(`/react`, {post_id, post_name, text}, `Sending`)
 
-  let response = await fetch(`/react`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({post_id, post_name, text}),
-  })
+  if (!response) {
+    return
+  }
 
   if (response.redirected) {
-    App.close_flash()
     App.location(response.url)
     return
   }
@@ -553,11 +516,8 @@ App.send_reaction = async (text) => {
         App.to_bottom()
       }
     }
-
-    App.close_flash()
   }
   else {
-    App.close_flash()
     App.feedback(response)
   }
 }
@@ -573,13 +533,11 @@ App.edit_reaction = async (id, text) => {
     return
   }
 
-  let response = await fetch(`/edit_reaction`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({id, text}),
-  })
+  let response = await App.post_json(`/edit_reaction`, {id, text})
+
+  if (!response) {
+    return
+  }
 
   if (response.redirected) {
     App.location(response.url)
@@ -651,13 +609,11 @@ App.delete_reaction = (id) => {
 }
 
 App.do_delete_reaction = async (id) => {
-  let response = await fetch(`/delete_reaction`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({id}),
-  })
+  let response = await App.post_json(`/delete_reaction`, {id})
+
+  if (!response) {
+    return
+  }
 
   if (response.redirected) {
     App.location(response.url)
@@ -732,11 +688,11 @@ App.add_icon_events = () => {
       e.stopPropagation()
     }
     else if (e.key === `ArrowUp`) {
-      App.up_icons()
+      App.move_icon_selection(-1)
       e.preventDefault()
     }
     else if (e.key === `ArrowDown`) {
-      App.down_icons()
+      App.move_icon_selection(1)
       e.preventDefault()
     }
   })
@@ -751,18 +707,34 @@ App.add_icon_events = () => {
 }
 
 App.fill_icons = async () => {
-  App.flash(`Fetching`)
   let container = DOM.el(`#icons`)
-  let response = await fetch(`/get_icons`)
-  App.close_flash()
+  let response
+  App.flash(`Fetching`)
+
+  try {
+    response = await fetch(`/get_icons`)
+  }
+  catch (err) {
+    App.print_error(err)
+    App.popmsg(`Network error, please try again`)
+    return
+  }
+  finally {
+    App.close_flash()
+  }
 
   if (!response.ok) {
     App.feedback(response)
     return
   }
 
-  App.icons_loaded = true
   let json = await App.json(response)
+
+  if (!Array.isArray(json.icons)) {
+    return
+  }
+
+  App.icons_loaded = true
   let fragment = document.createDocumentFragment()
 
   for (let icon of json.icons) {

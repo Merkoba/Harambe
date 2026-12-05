@@ -894,3 +894,33 @@ def test_url_post_works_with_fetching_disabled(
     db_post = database.get_posts(name=extract_post_name(resp.headers["Location"]))[0]
     assert db_post.mtype == "mode/url"
     assert db_post.value == url
+
+
+def test_api_upload_returns_existing_public_duplicate(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    api_upload_url: str,
+) -> None:
+    """Like web uploads, re-uploading an existing public file via the API returns that post."""
+    config.allow_same_hash = False
+    config.remove_metadata = False
+    make_user("dupapi", "apipass123", poster=True, apiuser=True)
+    names: list[str] = []
+
+    for _ in range(2):
+        resp = client.post(
+            api_upload_url,
+            headers=basic_auth_header("dupapi", "apipass123"),
+            data={
+                "file": (BytesIO(b"same api bytes"), "dup.txt"),
+                "privacy": "public",
+            },
+            content_type="multipart/form-data",
+        )
+
+        assert resp.status_code == 200
+        names.append(resp.get_data(as_text=True).strip())
+
+    assert names[0] == names[1]
+    assert len(database.get_posts(name=names[0])) == 1
+    assert len(database.get_posts()) == 1

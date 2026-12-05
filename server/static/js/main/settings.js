@@ -118,24 +118,7 @@ App.show_settings = () => {
 
   App.msg_settings.show()
 
-  if (created) {
-    let select = DOM.el(`#settings_theme`)
-    let font_size = DOM.el(`#settings_font_size`)
-    let font_family = DOM.el(`#settings_font_family`)
-
-    if (select) {
-      select.value = App.get_saved_theme() || App.theme
-    }
-
-    if (font_size) {
-      font_size.value = App.sanitize_font_size(App.get_setting(`font_size`, App.font_size))
-    }
-
-    if (font_family) {
-      font_family.value = App.get_setting(`font_family`, App.font_family)
-    }
-  }
-
+  // First open: fill the theme list and bind the inputs
   if (!created) {
     let select = DOM.el(`#settings_theme`)
 
@@ -156,11 +139,8 @@ App.show_settings = () => {
       }
     }
 
-    select.value = App.get_saved_theme() || App.theme
     let font_size = DOM.el(`#settings_font_size`)
-    font_size.value = App.sanitize_font_size(App.get_setting(`font_size`, App.font_size))
     let font_family = DOM.el(`#settings_font_family`)
-    font_family.value = App.get_setting(`font_family`, App.font_family)
 
     function apply_theme() {
       let value = select.value
@@ -280,6 +260,11 @@ App.show_settings = () => {
       font_family_debouncer.call()
     })
   }
+
+  // Every open: show the current saved values
+  DOM.el(`#settings_theme`).value = App.get_saved_theme() || App.theme
+  DOM.el(`#settings_font_size`).value = App.sanitize_font_size(App.get_setting(`font_size`, App.font_size))
+  DOM.el(`#settings_font_family`).value = App.get_setting(`font_family`, App.font_family)
 }
 
 App.register_cycle = (cycles, name, wrap = true, on_change = null) => {

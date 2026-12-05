@@ -140,52 +140,38 @@ App.setup_captcha = (args = {}) => {
       }
     }
 
-    let response
-
-    try {
-      response = await fetch(`/captcha`, {
-        method: `POST`,
-        headers: {
-          [`Content-Type`]: `application/json`,
-        },
-        body: JSON.stringify({purpose}),
-      })
-    }
-    catch (err) {
+    // Undo the busy state and report a load failure
+    function fail(text = `Could not load captcha, please try again`) {
       loading = false
       restore_refresh()
       restore_submit()
-      on_error(`Could not load captcha, please try again`, null)
-      return `error`
-    }
-
-    if (response.status === 429) {
-      loading = false
-      restore_refresh()
-      restore_submit()
-      on_error(`Too many requests, please wait a moment`, null)
-      return `error`
-    }
-
-    if (!response.ok) {
-      loading = false
-      restore_refresh()
-      restore_submit()
-      on_error(`Could not load captcha, please try again`, null)
+      on_error(text, null)
       return `error`
     }
 
     let data
 
     try {
+      let response = await fetch(`/captcha`, {
+        method: `POST`,
+        headers: {
+          "Content-Type": `application/json`,
+        },
+        body: JSON.stringify({purpose}),
+      })
+
+      if (response.status === 429) {
+        return fail(`Too many requests, please wait a moment`)
+      }
+
+      if (!response.ok) {
+        return fail()
+      }
+
       data = await response.json()
     }
     catch (err) {
-      loading = false
-      restore_refresh()
-      restore_submit()
-      on_error(`Could not load captcha, please try again`, null)
-      return `error`
+      return fail()
     }
 
     if (data.enabled === false) {
@@ -194,12 +180,8 @@ App.setup_captcha = (args = {}) => {
       return `disabled`
     }
 
-    if (!data.captcha || !data.captcha_key) {
-      loading = false
-      restore_refresh()
-      restore_submit()
-      on_error(`Could not load captcha, please try again`, null)
-      return `error`
+    if (!data || !data.captcha || !data.captcha_key) {
+      return fail()
     }
 
     if (img) {

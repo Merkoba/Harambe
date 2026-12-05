@@ -93,13 +93,11 @@ App.setup_user_delete_opts = (show = false) => {
 }
 
 App.delete_user_posts = async () => {
-  let response = await fetch(`/delete_user_posts`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({user_id: App.user.id}),
-  })
+  let response = await App.post_json(`/delete_user_posts`, {user_id: App.user.id})
+
+  if (!response) {
+    return
+  }
 
   if (response.redirected) {
     App.location(response.url)
@@ -118,13 +116,11 @@ App.delete_user_posts = async () => {
 }
 
 App.delete_user_reactions = async () => {
-  let response = await fetch(`/delete_user_reactions`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({user_id: App.user.id}),
-  })
+  let response = await App.post_json(`/delete_user_reactions`, {user_id: App.user.id})
+
+  if (!response) {
+    return
+  }
 
   if (response.redirected) {
     App.location(response.url)
@@ -144,14 +140,11 @@ App.delete_user_reactions = async () => {
 
 App.delete_user = async () => {
   let ids = [App.user.id]
+  let response = await App.post_json(`/delete_users`, {ids})
 
-  let response = await fetch(`/delete_users`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({ids}),
-  })
+  if (!response) {
+    return
+  }
 
   if (response.redirected) {
     App.location(response.url)

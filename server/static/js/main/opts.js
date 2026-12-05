@@ -1552,7 +1552,7 @@ App.setup_video_bass_opts = (show = false, parent = ``) => {
       App.bind_button({
         what: `${name}_opts_boost`,
         func: () => {
-          App.video_bass_boost_toggle()
+          App.video_eq_toggle(`bass`, `boost`)
         },
         close: false,
         icon: App.icon(`boost`),
@@ -1561,7 +1561,7 @@ App.setup_video_bass_opts = (show = false, parent = ``) => {
       App.bind_button({
         what: `${name}_opts_cut`,
         func: () => {
-          App.video_bass_cut_toggle()
+          App.video_eq_toggle(`bass`, `cut`)
         },
         close: false,
         icon: App.icon(`cut`),
@@ -1582,7 +1582,7 @@ App.setup_video_treble_opts = (show = false, parent = ``) => {
       App.bind_button({
         what: `${name}_opts_boost`,
         func: () => {
-          App.video_treble_boost_toggle()
+          App.video_eq_toggle(`treble`, `boost`)
         },
         close: false,
         icon: App.icon(`boost`),
@@ -1591,7 +1591,7 @@ App.setup_video_treble_opts = (show = false, parent = ``) => {
       App.bind_button({
         what: `${name}_opts_cut`,
         func: () => {
-          App.video_treble_cut_toggle()
+          App.video_eq_toggle(`treble`, `cut`)
         },
         close: false,
         icon: App.icon(`cut`),
@@ -1700,12 +1700,12 @@ App.show_video_reverb_menu = () => {
 
 App.show_video_bass_menu = () => {
   App.setup_video_bass_opts(true, `video_commands`)
-  App.sync_video_bass_menu()
+  App.sync_video_eq_menu(`bass`)
 }
 
 App.show_video_treble_menu = () => {
   App.setup_video_treble_opts(true, `video_commands`)
-  App.sync_video_treble_menu()
+  App.sync_video_eq_menu(`treble`)
 }
 
 App.show_video_more_menu = () => {

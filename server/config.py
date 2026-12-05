@@ -306,12 +306,14 @@ class Config:
 
         # Max size in megabytes to consider files for media embeds
         # Make it 0 to allow any size
+        # Text and markdown are read into memory and inlined into the post page,
+        # so keep those limits small (larger text files are truncated)
         self.embed_max_size_image: int = 500
         self.embed_max_size_video: int = 500
         self.embed_max_size_audio: int = 500
         self.embed_max_size_flash: int = 500
-        self.embed_max_size_text: int = 500
-        self.embed_max_size_markdown: int = 500
+        self.embed_max_size_text: int = 5
+        self.embed_max_size_markdown: int = 5
         self.embed_max_size_pdf: int = 500
 
         # Users can edit their own posts
@@ -339,7 +341,7 @@ class Config:
         self.reactions_enabled: bool = True
 
         # Max length for text reactions
-        self.max_reaction_length: int = 2000
+        self.max_reaction_length: int = 500
 
         # Max reactions a user can do
         self.max_user_reactions: int = 20
@@ -363,7 +365,7 @@ class Config:
         self.max_font_size: int = 42
 
         # Max length for user username
-        self.max_user_username_length: int = 240
+        self.max_user_username_length: int = 50
 
         # Min length for user passwords
         self.min_user_password_length: int = 3
@@ -390,8 +392,8 @@ class Config:
         self.max_reaction_name_length: int = 18
 
         # The compression level for zip files
-        # 1 is the fastest, 9 is the strongest
-        self.zip_level: int = 9
+        # 1 is the fastest, 9 is the strongest (much slower for little gain)
+        self.zip_level: int = 6
 
         # Allow files with the same hash
         self.allow_same_hash: bool = False
@@ -435,7 +437,7 @@ class Config:
         self.sample_max_pixels: int = 50_000_000
 
         # Lifetime of a user login session in days
-        self.session_days: int = 365 * 5
+        self.session_days: int = 365
 
         # Max length for post marks
         self.max_mark_length: int = 20
@@ -548,7 +550,7 @@ class Config:
         self.magic_max_pixels: int = 50_000_000
 
         # Max output duration in seconds for visual magic
-        self.visual_magic_max_duration: int = 3 * 60 * 60
+        self.visual_magic_max_duration: int = 60 * 60
 
         # Directory for magic temp files (empty = system default)
         # Use a disk-backed dir if /tmp is a tmpfs

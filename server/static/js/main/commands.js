@@ -10,10 +10,9 @@ App.reverb_node = null
 App.reverb_level = ``
 App.bass_node = null
 App.treble_node = null
-App.bass_boost_enabled = false
-App.bass_cut_enabled = false
-App.treble_boost_enabled = false
-App.treble_cut_enabled = false
+
+// Active EQ mode per band: `boost`, `cut`, or `` (off)
+App.eq = {bass: ``, treble: ``}
 App.current_audio_source = null
 App.playback_step = 0.05
 App.playback_rate_mode = ``
@@ -57,10 +56,16 @@ App.LIVE_EFFECT_PARAMS = [`speed`, `pitch`, `reverb`, `bass`, `treble`]
 App.EFFECT_PARAMS = [`speed`, `pitch`, `reverb`, `bass`, `treble`, `t`]
 App.pending_video_time = null
 App.audio_downloading = false
-App.BASS_BOOST_DB = 6
-App.BASS_CUT_DB = -8
-App.TREBLE_BOOST_DB = 6
-App.TREBLE_CUT_DB = -8
+App.EQ_BANDS = [`bass`, `treble`]
+
+// Shelf filter settings for each EQ band (shared by live playback and WAV rendering)
+App.EQ_FILTERS = {
+  bass: {type: `lowshelf`, frequency: 320},
+  treble: {type: `highshelf`, frequency: 3200},
+}
+
+// Gain in dB applied for each EQ mode
+App.EQ_GAINS = {boost: 6, cut: -8}
 
 App.toggle_commands = () => {
   if (App.multimedia_embed()) {
@@ -105,7 +110,7 @@ App.video_jump = (feedback = false) => {
     if (video.paused) {
       App.video_jump_enabled = true
       App.video_jump_feedback = feedback
-      video.play()
+      App.play_video(video)
     }
     else {
       App.video_jump_action(feedback)
@@ -182,7 +187,7 @@ App.video_rewind = (seconds = 0) => {
     }
 
     video.currentTime = Math.max(0, video.currentTime - seconds)
-    video.play()
+    App.play_video(video)
     return
   }
 
@@ -196,7 +201,7 @@ App.video_rewind = (seconds = 0) => {
       App.rewind_timeout = null
       video.volume = target_volume
       App.fade_saved_volume = null
-      video.play()
+      App.play_video(video)
     }, 200)
   }
 
@@ -341,7 +346,7 @@ App.video_fade_in = () => {
     App.clear_video_fade()
     App.fade_saved_volume = target_volume
     video.volume = 0
-    video.play()
+    App.play_video(video)
 
     App.fade_interval = setInterval(() => {
       if (video.volume < target_volume) {
@@ -420,8 +425,8 @@ App.init_audio_context = () => {
 
   try {
     App.audio_context = new (window.AudioContext || window.webkitAudioContext)()
-    App.create_bass_node()
-    App.create_treble_node()
+    App.create_eq_node(`bass`)
+    App.create_eq_node(`treble`)
     App.create_reverb_node()
     App.create_limiter_node()
     App.bass_node.output.connect(App.treble_node.input)
@@ -520,7 +525,7 @@ App.set_video_preserve_pitch = (value) => {
       }
     }
     catch (e) {
-      App.print_error(`Could not set pitch flag:`, e)
+      App.print_error(`Could not set pitch flag: ${e}`)
     }
   }
 }
@@ -615,7 +620,7 @@ App.create_reverb_node = () => {
             reverb.comp.disconnect(reverb.output)
           }
           catch (e) {
-            App.print_error(`Could not disconnect reverb wet path:`, e)
+            App.print_error(`Could not disconnect reverb wet path: ${e}`)
           }
 
           reverb.wet_connected = false
@@ -624,7 +629,7 @@ App.create_reverb_node = () => {
     }
   }
   catch (e) {
-    App.print_error(`Could not create reverb node:`, e)
+    App.print_error(`Could not create reverb node: ${e}`)
   }
 }
 
@@ -683,7 +688,7 @@ App.create_impulse_response = (preset = App.REVERB_LEVELS.mid, ac = App.audio_co
     return impulse
   }
   catch (e) {
-    App.print_error(`Could not create impulse response:`, e)
+    App.print_error(`Could not create impulse response: ${e}`)
     return null
   }
 }
@@ -703,63 +708,41 @@ App.get_reverb_buffer = (level) => {
   return buffers[level]
 }
 
-App.create_bass_node = () => {
+// Creates the shelf filter node for an EQ band ('bass' or 'treble') on the live audio context.
+App.create_eq_node = (band) => {
   if (!App.audio_context) {
     return
   }
 
   try {
-    let ac = App.audio_context
-    let bass_filter = ac.createBiquadFilter()
-    bass_filter.type = `lowshelf`
-    bass_filter.frequency.value = 320
-    bass_filter.gain.value = 0
+    let filter = App.audio_context.createBiquadFilter()
+    filter.type = App.EQ_FILTERS[band].type
+    filter.frequency.value = App.EQ_FILTERS[band].frequency
+    filter.gain.value = 0
 
-    App.bass_node = {
-      input: bass_filter,
-      bass_filter,
-      output: bass_filter,
+    App[`${band}_node`] = {
+      input: filter,
+      filter,
+      output: filter,
       is_active: false,
     }
   }
   catch (e) {
-    App.print_error(`Could not create bass boost node:`, e)
+    App.print_error(`Could not create ${band} node: ${e}`)
   }
 }
 
-App.create_treble_node = () => {
-  if (!App.audio_context) {
+// Smoothly sets an EQ band's shelf gain (dB) and updates its menu highlight.
+App.set_eq_gain = (band, gain_db) => {
+  let node = App[`${band}_node`]
+
+  if (!node || !App.audio_context) {
     return
   }
 
-  try {
-    let ac = App.audio_context
-    let treble_filter = ac.createBiquadFilter()
-    treble_filter.type = `highshelf`
-    treble_filter.frequency.value = 3200
-    treble_filter.gain.value = 0
-
-    App.treble_node = {
-      input: treble_filter,
-      treble_filter,
-      output: treble_filter,
-      is_active: false,
-    }
-  }
-  catch (e) {
-    App.print_error(`Could not create treble boost node:`, e)
-  }
-}
-
-App.set_bass_gain = (gain_db) => {
-  if (!App.bass_node || !App.audio_context) {
-    return
-  }
-
-  let ac = App.audio_context
-  let now = ac.currentTime
+  let now = App.audio_context.currentTime
   let clamped_gain = Math.max(-12, Math.min(12, gain_db))
-  let param = App.bass_node.bass_filter.gain
+  let param = node.filter.gain
 
   if (typeof param.cancelAndHoldAtTime === `function`) {
     param.cancelAndHoldAtTime(now)
@@ -769,44 +752,13 @@ App.set_bass_gain = (gain_db) => {
   }
 
   param.setTargetAtTime(clamped_gain, now, 0.015)
-
-  if (clamped_gain === 0) {
-    App.bass_node.is_active = false
-    App.button_highlight(`video_commands_opts_bass`, false)
-  }
-  else {
-    App.bass_node.is_active = true
-    App.button_highlight(`video_commands_opts_bass`)
-  }
+  node.is_active = clamped_gain !== 0
+  App.button_highlight(`video_commands_opts_${band}`, node.is_active)
 }
 
-App.set_treble_gain = (gain_db) => {
-  if (!App.treble_node || !App.audio_context) {
-    return
-  }
-
-  let ac = App.audio_context
-  let now = ac.currentTime
-  let clamped_gain = Math.max(-12, Math.min(12, gain_db))
-  let param = App.treble_node.treble_filter.gain
-
-  if (typeof param.cancelAndHoldAtTime === `function`) {
-    param.cancelAndHoldAtTime(now)
-  }
-  else {
-    param.cancelScheduledValues(now)
-  }
-
-  param.setTargetAtTime(clamped_gain, now, 0.015)
-
-  if (clamped_gain === 0) {
-    App.treble_node.is_active = false
-    App.button_highlight(`video_commands_opts_treble`, false)
-  }
-  else {
-    App.treble_node.is_active = true
-    App.button_highlight(`video_commands_opts_treble`)
-  }
+// Return the gain in dB for an EQ band's current mode (0 when off).
+App.eq_gain_db = (band) => {
+  return App.EQ_GAINS[App.eq[band]] || 0
 }
 
 App.ramp_audio_param = (param, value, now, ramp_time) => {
@@ -968,202 +920,41 @@ App.sync_video_reverb_menu = () => {
   App.button_highlight(`video_reverb_opts_high`, App.reverb_level === `high`)
 }
 
-App.video_bass_boost_toggle = () => {
-  if (App.bass_boost_enabled) {
-    App.video_bass_boost_off()
-  }
-  else {
-    App.video_bass_boost_on()
-  }
-}
-
-App.video_bass_boost_on = () => {
+// Set an EQ band to `boost`, `cut`, or `` (off) on the playing media.
+App.video_eq_set = (band, mode) => {
   let video = App.get_video()
 
-  if (video) {
-    if (!App.setup_audio_context(video)) {
-      return
-    }
-
-    if (App.bass_node) {
-      App.bass_cut_enabled = false
-      App.bass_boost_enabled = true
-      App.set_bass_gain(6)
-      App.sync_video_bass_menu()
-      App.sync_effects_url()
-    }
-  }
-}
-
-App.video_bass_boost_off = () => {
-  if (!App.bass_boost_enabled) {
+  if (!video) {
     return
   }
 
-  let video = App.get_video()
-
-  if (video) {
-    App.bass_boost_enabled = false
-    App.button_highlight(`video_commands_opts_bass`, false)
-
-    if (App.bass_node) {
-      App.set_bass_gain(0)
-    }
-
-    App.sync_video_bass_menu()
-    App.sync_effects_url()
-  }
-}
-
-App.video_bass_cut_toggle = () => {
-  if (App.bass_cut_enabled) {
-    App.video_bass_cut_off()
-  }
-  else {
-    App.video_bass_cut_on()
-  }
-}
-
-App.video_bass_cut_on = () => {
-  let video = App.get_video()
-
-  if (video) {
-    if (!App.setup_audio_context(video)) {
-      return
-    }
-
-    if (App.bass_node) {
-      App.bass_boost_enabled = false
-      App.bass_cut_enabled = true
-      App.set_bass_gain(-8)
-      App.sync_video_bass_menu()
-      App.sync_effects_url()
-    }
-  }
-}
-
-App.video_bass_cut_off = () => {
-  if (!App.bass_cut_enabled) {
+  // Turning an effect on needs the Web Audio graph; turning it off never does
+  if (mode && (!App.setup_audio_context(video) || !App[`${band}_node`])) {
     return
   }
 
-  let video = App.get_video()
-
-  if (video) {
-    App.bass_cut_enabled = false
-    App.button_highlight(`video_commands_opts_bass`, false)
-
-    if (App.bass_node) {
-      App.set_bass_gain(0)
-    }
-
-    App.sync_video_bass_menu()
-    App.sync_effects_url()
-  }
+  App.eq[band] = mode
+  App.set_eq_gain(band, App.eq_gain_db(band))
+  App.sync_video_eq_menu(band)
+  App.sync_effects_url()
 }
 
-App.sync_video_bass_menu = () => {
-  App.button_highlight(`video_bass_opts_boost`, App.bass_boost_enabled)
-  App.button_highlight(`video_bass_opts_cut`, App.bass_cut_enabled)
+// Toggle an EQ band mode: selecting the active mode turns the band off.
+App.video_eq_toggle = (band, mode) => {
+  App.video_eq_set(band, App.eq[band] === mode ? `` : mode)
 }
 
-App.video_treble_boost_toggle = () => {
-  if (App.treble_boost_enabled) {
-    App.video_treble_boost_off()
-  }
-  else {
-    App.video_treble_boost_on()
-  }
+// Highlight the active mode in an EQ band's submenu.
+App.sync_video_eq_menu = (band) => {
+  App.button_highlight(`video_${band}_opts_boost`, App.eq[band] === `boost`)
+  App.button_highlight(`video_${band}_opts_cut`, App.eq[band] === `cut`)
 }
 
-App.video_treble_boost_on = () => {
-  let video = App.get_video()
-
-  if (video) {
-    if (!App.setup_audio_context(video)) {
-      return
-    }
-
-    if (App.treble_node) {
-      App.treble_cut_enabled = false
-      App.treble_boost_enabled = true
-      App.set_treble_gain(6)
-      App.sync_video_treble_menu()
-      App.sync_effects_url()
-    }
+// Sync every EQ band submenu.
+App.sync_video_eq_menus = () => {
+  for (let band of App.EQ_BANDS) {
+    App.sync_video_eq_menu(band)
   }
-}
-
-App.video_treble_boost_off = () => {
-  if (!App.treble_boost_enabled) {
-    return
-  }
-
-  let video = App.get_video()
-
-  if (video) {
-    App.treble_boost_enabled = false
-    App.button_highlight(`video_commands_opts_treble`, false)
-
-    if (App.treble_node) {
-      App.set_treble_gain(0)
-    }
-
-    App.sync_video_treble_menu()
-    App.sync_effects_url()
-  }
-}
-
-App.video_treble_cut_toggle = () => {
-  if (App.treble_cut_enabled) {
-    App.video_treble_cut_off()
-  }
-  else {
-    App.video_treble_cut_on()
-  }
-}
-
-App.video_treble_cut_on = () => {
-  let video = App.get_video()
-
-  if (video) {
-    if (!App.setup_audio_context(video)) {
-      return
-    }
-
-    if (App.treble_node) {
-      App.treble_boost_enabled = false
-      App.treble_cut_enabled = true
-      App.set_treble_gain(-8)
-      App.sync_video_treble_menu()
-      App.sync_effects_url()
-    }
-  }
-}
-
-App.video_treble_cut_off = () => {
-  if (!App.treble_cut_enabled) {
-    return
-  }
-
-  let video = App.get_video()
-
-  if (video) {
-    App.treble_cut_enabled = false
-    App.button_highlight(`video_commands_opts_treble`, false)
-
-    if (App.treble_node) {
-      App.set_treble_gain(0)
-    }
-
-    App.sync_video_treble_menu()
-    App.sync_effects_url()
-  }
-}
-
-App.sync_video_treble_menu = () => {
-  App.button_highlight(`video_treble_opts_boost`, App.treble_boost_enabled)
-  App.button_highlight(`video_treble_opts_cut`, App.treble_cut_enabled)
 }
 
 // Builds the interactive corner popup content with clockwise and counterclockwise rotate buttons.
@@ -1291,7 +1082,7 @@ App.reset_image_rotation = () => {
 
 // Returns true when any Web Audio effect is currently enabled.
 App.has_audio_effects = () => {
-  return Boolean(App.reverb_level) || App.bass_boost_enabled || App.bass_cut_enabled || App.treble_boost_enabled || App.treble_cut_enabled
+  return Boolean(App.reverb_level || App.eq.bass || App.eq.treble)
 }
 
 // Applies the current Web Audio effect flags to the initialized audio nodes.
@@ -1300,24 +1091,12 @@ App.sync_audio_effects = () => {
     return
   }
 
-  if (App.bass_boost_enabled) {
-    App.set_bass_gain(6)
-  }
-  else if (App.bass_cut_enabled) {
-    App.set_bass_gain(-8)
-  }
-  else if (App.bass_node && App.bass_node.is_active) {
-    App.set_bass_gain(0)
-  }
+  for (let band of App.EQ_BANDS) {
+    let node = App[`${band}_node`]
 
-  if (App.treble_boost_enabled) {
-    App.set_treble_gain(6)
-  }
-  else if (App.treble_cut_enabled) {
-    App.set_treble_gain(-8)
-  }
-  else if (App.treble_node && App.treble_node.is_active) {
-    App.set_treble_gain(0)
+    if (App.eq[band] || (node && node.is_active)) {
+      App.set_eq_gain(band, App.eq_gain_db(band))
+    }
   }
 
   if (App.reverb_level) {
@@ -1335,8 +1114,8 @@ App.sync_video_commands_menu = () => {
   App.button_highlight(`video_commands_opts_speed`, App.playback_rate_mode === `speed`)
   App.button_highlight(`video_commands_opts_pitch`, App.playback_rate_mode === `pitch`)
   App.button_highlight(`video_commands_opts_reverb`, Boolean(App.reverb_level))
-  App.button_highlight(`video_commands_opts_bass`, App.bass_boost_enabled || App.bass_cut_enabled)
-  App.button_highlight(`video_commands_opts_treble`, App.treble_boost_enabled || App.treble_cut_enabled)
+  App.button_highlight(`video_commands_opts_bass`, Boolean(App.eq.bass))
+  App.button_highlight(`video_commands_opts_treble`, Boolean(App.eq.treble))
 }
 
 // Resets all playback and audio effects back to their default state.
@@ -1355,15 +1134,11 @@ App.video_reset_effects = () => {
   App.playback_titles.pitch = `Pitch`
   App.sync_playback_titles()
   App.reverb_level = ``
-  App.bass_boost_enabled = false
-  App.bass_cut_enabled = false
-  App.treble_boost_enabled = false
-  App.treble_cut_enabled = false
+  App.eq = {bass: ``, treble: ``}
   App.sync_audio_effects()
   App.sync_video_commands_menu()
   App.sync_video_reverb_menu()
-  App.sync_video_bass_menu()
-  App.sync_video_treble_menu()
+  App.sync_video_eq_menus()
   App.sync_effects_url()
 }
 
@@ -1390,7 +1165,7 @@ App.apply_pending_video_time = () => {
     video.currentTime = target
   }
   catch (e) {
-    App.print_error(`Could not seek to timestamp:`, e)
+    App.print_error(`Could not seek to timestamp: ${e}`)
   }
 }
 
@@ -1421,18 +1196,10 @@ App.write_effect_params = (url) => {
     url.searchParams.set(`reverb`, App.reverb_level)
   }
 
-  if (App.bass_boost_enabled) {
-    url.searchParams.set(`bass`, `boost`)
-  }
-  else if (App.bass_cut_enabled) {
-    url.searchParams.set(`bass`, `cut`)
-  }
-
-  if (App.treble_boost_enabled) {
-    url.searchParams.set(`treble`, `boost`)
-  }
-  else if (App.treble_cut_enabled) {
-    url.searchParams.set(`treble`, `cut`)
+  for (let band of App.EQ_BANDS) {
+    if (App.eq[band]) {
+      url.searchParams.set(band, App.eq[band])
+    }
   }
 }
 
@@ -1451,43 +1218,10 @@ App.sync_effects_url = () => {
 
 // Returns the canonical query string for all active live media effects, or empty string.
 App.get_active_cmd_query = () => {
-  let parts = []
-  let video = App.get_video()
-
-  if (video) {
-    let rate = Math.round(video.playbackRate * 100) / 100
-
-    if (Math.abs(rate - 1.0) >= 0.001) {
-      let formatted = App.format_playback_rate(rate)
-
-      if (App.playback_rate_mode === `pitch`) {
-        parts.push(`pitch=${formatted}`)
-      }
-      else if (App.playback_rate_mode === `speed`) {
-        parts.push(`speed=${formatted}`)
-      }
-    }
-  }
-
-  if (App.reverb_level && App.is_reverb_level(App.reverb_level)) {
-    parts.push(`reverb=${App.reverb_level}`)
-  }
-
-  if (App.bass_boost_enabled) {
-    parts.push(`bass=boost`)
-  }
-  else if (App.bass_cut_enabled) {
-    parts.push(`bass=cut`)
-  }
-
-  if (App.treble_boost_enabled) {
-    parts.push(`treble=boost`)
-  }
-  else if (App.treble_cut_enabled) {
-    parts.push(`treble=cut`)
-  }
-
-  return parts.join(`&`)
+  // Only live effect params are written and their values are [0-9a-z.], so no encoding changes
+  let url = new URL(window.location.origin)
+  App.write_effect_params(url)
+  return url.searchParams.toString()
 }
 
 // Returns the shareable /cmd/... reaction token for currently active live effects, or empty string.
@@ -1570,10 +1304,7 @@ App.apply_cmd_spec = (raw, opts = {}) => {
   }
 
   App.reverb_level = parsed.reverb
-  App.bass_boost_enabled = parsed.bass === `boost`
-  App.bass_cut_enabled = parsed.bass === `cut`
-  App.treble_boost_enabled = parsed.treble === `boost`
-  App.treble_cut_enabled = parsed.treble === `cut`
+  App.eq = {bass: parsed.bass, treble: parsed.treble}
 
   if (App.has_audio_effects()) {
     App.setup_audio_context(video)
@@ -1593,7 +1324,7 @@ App.apply_cmd_spec = (raw, opts = {}) => {
         video.currentTime = target
       }
       catch (e) {
-        App.print_error(`Could not seek to timestamp:`, e)
+        App.print_error(`Could not seek to timestamp: ${e}`)
       }
     }
     else {
@@ -1603,8 +1334,7 @@ App.apply_cmd_spec = (raw, opts = {}) => {
 
   App.sync_video_commands_menu()
   App.sync_video_reverb_menu()
-  App.sync_video_bass_menu()
-  App.sync_video_treble_menu()
+  App.sync_video_eq_menus()
   App.sync_effects_url()
   return true
 }
@@ -1731,30 +1461,15 @@ App.apply_url_effects = () => {
     App.reverb_level = reverb_level
   }
 
-  if (raw_bass !== null) {
-    let bass_val = raw_bass.trim().toLowerCase()
+  let bass_mode = App.parse_effect_eq(raw_bass)
+  let treble_mode = App.parse_effect_eq(raw_treble)
 
-    if (bass_val === `boost`) {
-      App.bass_boost_enabled = true
-      App.bass_cut_enabled = false
-    }
-    else if (bass_val === `cut`) {
-      App.bass_boost_enabled = false
-      App.bass_cut_enabled = true
-    }
+  if (bass_mode) {
+    App.eq.bass = bass_mode
   }
 
-  if (raw_treble !== null) {
-    let treble_val = raw_treble.trim().toLowerCase()
-
-    if (treble_val === `boost`) {
-      App.treble_boost_enabled = true
-      App.treble_cut_enabled = false
-    }
-    else if (treble_val === `cut`) {
-      App.treble_boost_enabled = false
-      App.treble_cut_enabled = true
-    }
+  if (treble_mode) {
+    App.eq.treble = treble_mode
   }
 
   let time_seconds = App.parse_effect_time(raw_time)
@@ -1787,8 +1502,7 @@ App.apply_url_effects = () => {
 
   App.sync_video_commands_menu()
   App.sync_video_reverb_menu()
-  App.sync_video_bass_menu()
-  App.sync_video_treble_menu()
+  App.sync_video_eq_menus()
   App.sync_cmd_links()
 }
 
@@ -1821,30 +1535,12 @@ App.get_active_audio_effects = () => {
     }
   }
 
-  let bass_db = 0
-
-  if (App.bass_boost_enabled) {
-    bass_db = App.BASS_BOOST_DB
-  }
-  else if (App.bass_cut_enabled) {
-    bass_db = App.BASS_CUT_DB
-  }
-
-  let treble_db = 0
-
-  if (App.treble_boost_enabled) {
-    treble_db = App.TREBLE_BOOST_DB
-  }
-  else if (App.treble_cut_enabled) {
-    treble_db = App.TREBLE_CUT_DB
-  }
-
   return {
     rate,
     rate_mode,
     reverb: App.is_reverb_level(App.reverb_level) ? App.reverb_level : ``,
-    bass_db,
-    treble_db,
+    bass_db: App.eq_gain_db(`bass`),
+    treble_db: App.eq_gain_db(`treble`),
   }
 }
 
@@ -2122,12 +1818,12 @@ App.time_stretch_audio_buffer = async (ctx, audio_buffer, rate) => {
 // Wires the live EQ, reverb, and limiter effect graph inside an OfflineAudioContext.
 App.build_offline_effects_chain = (offline_ctx, source, effects) => {
   let bass_filter = offline_ctx.createBiquadFilter()
-  bass_filter.type = `lowshelf`
-  bass_filter.frequency.value = 320
+  bass_filter.type = App.EQ_FILTERS.bass.type
+  bass_filter.frequency.value = App.EQ_FILTERS.bass.frequency
   bass_filter.gain.value = effects.bass_db
   let treble_filter = offline_ctx.createBiquadFilter()
-  treble_filter.type = `highshelf`
-  treble_filter.frequency.value = 3200
+  treble_filter.type = App.EQ_FILTERS.treble.type
+  treble_filter.frequency.value = App.EQ_FILTERS.treble.frequency
   treble_filter.gain.value = effects.treble_db
   let limiter = App.create_limiter_for_context(offline_ctx)
   source.connect(bass_filter)

@@ -463,9 +463,9 @@ def upload(request: Any, user: User, mode: str = "normal") -> tuple[bool, str]:
 
     file_hash, existing = check_hash(content)
 
+    # Re-uploading an existing public file returns that post (web and API alike)
     if existing and (privacy == "public") and content:
-        if mode == "normal":
-            return True, existing
+        return True, existing
 
     post_procs.check_storage(len(content) if content else 0)
 

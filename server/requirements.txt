@@ -10,3 +10,5 @@ libarchive-c == 5.3
 captcha == 0.7.1
 pyotp == 2.10.0
 segno == 1.6.6
+urllib3 >= 2.0
+certifi

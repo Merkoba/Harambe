@@ -149,14 +149,11 @@ App.edit_password = () => {
 
 App.do_user_edit = async (what, value, vtype, title, callback, extra = {}) => {
   let ids = [App.user_id]
+  let response = await App.post_json(`/mod_user`, {ids, what, value, vtype, ...extra})
 
-  let response = await fetch(`/mod_user`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({ids, what, value, vtype, ...extra}),
-  })
+  if (!response) {
+    return
+  }
 
   if (response.redirected) {
     App.location(response.url)
@@ -432,21 +429,10 @@ App.load_otp_modal = async () => {
 
 App.start_otp_setup = async (current_password) => {
   App.set_otp_view(`loading`)
+  let response = await App.post_json(`/otp/setup`, {current_password})
 
-  let response
-
-  try {
-    response = await fetch(`/otp/setup`, {
-      method: `POST`,
-      headers: {
-        "Content-Type": `application/json`,
-      },
-      body: JSON.stringify({current_password}),
-    })
-  }
-  catch (err) {
+  if (!response) {
     App.set_otp_view(`manage`)
-    App.popmsg(`Could not start OTP setup`)
     return
   }
 
@@ -495,24 +481,12 @@ App.confirm_otp_setup = async () => {
   }
 
   App.otp_busy = true
-  let response
+  let response = await App.post_json(`/otp/confirm`, {code})
+  App.otp_busy = false
 
-  try {
-    response = await fetch(`/otp/confirm`, {
-      method: `POST`,
-      headers: {
-        "Content-Type": `application/json`,
-      },
-      body: JSON.stringify({code}),
-    })
-  }
-  catch (err) {
-    App.otp_busy = false
-    App.popmsg(`Could not enable OTP`)
+  if (!response) {
     return
   }
-
-  App.otp_busy = false
 
   if (!response.ok) {
     App.feedback(response)
@@ -542,24 +516,12 @@ App.regenerate_otp_codes = async (current_password) => {
   }
 
   App.otp_busy = true
-  let response
+  let response = await App.post_json(`/otp/backup_codes`, {current_password})
+  App.otp_busy = false
 
-  try {
-    response = await fetch(`/otp/backup_codes`, {
-      method: `POST`,
-      headers: {
-        "Content-Type": `application/json`,
-      },
-      body: JSON.stringify({current_password}),
-    })
-  }
-  catch (err) {
-    App.otp_busy = false
-    App.popmsg(`Could not generate backup codes`)
+  if (!response) {
     return
   }
-
-  App.otp_busy = false
 
   if (!response.ok) {
     App.feedback(response)
@@ -578,24 +540,12 @@ App.clear_otp_codes = async (current_password) => {
   }
 
   App.otp_busy = true
-  let response
+  let response = await App.post_json(`/otp/backup_codes/clear`, {current_password})
+  App.otp_busy = false
 
-  try {
-    response = await fetch(`/otp/backup_codes/clear`, {
-      method: `POST`,
-      headers: {
-        "Content-Type": `application/json`,
-      },
-      body: JSON.stringify({current_password}),
-    })
-  }
-  catch (err) {
-    App.otp_busy = false
-    App.popmsg(`Could not clear backup codes`)
+  if (!response) {
     return
   }
-
-  App.otp_busy = false
 
   if (!response.ok) {
     App.feedback(response)
@@ -615,24 +565,12 @@ App.disable_otp = async (current_password) => {
   }
 
   App.otp_busy = true
-  let response
+  let response = await App.post_json(`/otp/disable`, {current_password})
+  App.otp_busy = false
 
-  try {
-    response = await fetch(`/otp/disable`, {
-      method: `POST`,
-      headers: {
-        "Content-Type": `application/json`,
-      },
-      body: JSON.stringify({current_password}),
-    })
-  }
-  catch (err) {
-    App.otp_busy = false
-    App.popmsg(`Could not disable OTP`)
+  if (!response) {
     return
   }
-
-  App.otp_busy = false
 
   if (!response.ok) {
     App.feedback(response)

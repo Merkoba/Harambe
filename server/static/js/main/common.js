@@ -160,6 +160,11 @@ App.setup_keyboard = () => {
       }
     }
     else if (!isNaN(n) && (n > -1)) {
+      // Don't hijack browser/OS shortcuts (Ctrl+C, Ctrl+1...) or typing in a field
+      if (e.ctrlKey || e.altKey || e.metaKey || App.input_focused()) {
+        return
+      }
+
       if (App.any_modal_open()) {
         let content = Msg.msg.highest_instance().content
         let dialog = DOM.el(`.dialog_container`, content)
@@ -298,51 +303,39 @@ App.select_all = (el) => {
   selection.addRange(range)
 }
 
-App.is_lossless_image = (file) => {
-  let allowed = [
-    `image/jpeg`,
-  ]
+// Whether single-file magic applies to this file's type, using the server's
+// magic_*_ignore lists (e.g. "jpeg" ignores image/jpeg) so client and server agree
+App.magic_accepts = (what, file) => {
+  let ignore = (App.magic_ignore && App.magic_ignore[what]) || []
+  return !ignore.some(sub => file.type === `${what}/${sub}`)
+}
 
-  return App.is_image(file) && !allowed.includes(file.type)
+App.is_lossless_image = (file) => {
+  return App.is_image(file) && App.magic_accepts(`image`, file)
 }
 
 App.is_lossless_audio = (file) => {
-  let allowed = [
-    `audio/mpeg`,
-    `audio/ogg`,
-    `audio/opus`,
-  ]
-
-  return App.is_audio(file) && !allowed.includes(file.type)
+  return App.is_audio(file) && App.magic_accepts(`audio`, file)
 }
 
 App.is_lossless_video = (file) => {
-  let allowed = [
-    `video/mp4`,
-    `video/webm`,
-  ]
-
-  return App.is_video(file) && !allowed.includes(file.type)
+  return App.is_video(file) && App.magic_accepts(`video`, file)
 }
 
 App.is_image = (file, include_gif = true) => {
-  let ok = file.type.match(`image/*`)
-
-  if (ok) {
-    if (!include_gif) {
-      return !file.type.match(`image/gif`)
-    }
+  if (!file.type.startsWith(`image/`)) {
+    return false
   }
 
-  return ok
+  return include_gif || (file.type !== `image/gif`)
 }
 
 App.is_audio = (file) => {
-  return file.type.match(`audio/*`)
+  return file.type.startsWith(`audio/`)
 }
 
 App.is_video = (file) => {
-  return file.type.match(`video/*`)
+  return file.type.startsWith(`video/`)
 }
 
 App.set_css_var = (name, value) => {
@@ -365,6 +358,15 @@ App.print_info = (msg) => {
 App.print_error = (msg) => {
   // eslint-disable-next-line no-console
   console.log(`Error: ${msg}`)
+}
+
+// Start media playback; play() rejects when the browser blocks it, which is not an app error
+App.play_video = (video) => {
+  let result = video.play()
+
+  if (result && result.catch) {
+    result.catch((err) => App.print_error(err))
+  }
 }
 
 App.contains_url = (text) => {
@@ -1271,115 +1273,31 @@ App.close_modals = () => {
 }
 
 App.timeago = (date) => {
-  let level = 0
   let diff = Date.now() - date
-  let places = 1
-  let result
 
   if (diff < App.MINUTE) {
-    result = `just now`
-    level = 1
-  }
-  else if (diff < App.HOUR) {
-    let n = parseFloat((diff / App.MINUTE).toFixed(places))
-
-    if (n === 1) {
-      result = `${n} min ago`
-    }
-    else {
-      result = `${n} mins ago`
-    }
-
-    level = 2
-  }
-  else if ((diff >= App.HOUR) && (diff < App.DAY)) {
-    let n = parseFloat((diff / App.HOUR).toFixed(places))
-
-    if (n === 1) {
-      result = `${n} hr ago`
-    }
-    else {
-      result = `${n} hrs ago`
-    }
-
-    level = 3
-  }
-  else if ((diff >= App.DAY) && (diff < App.MONTH)) {
-    let n = parseFloat((diff / App.DAY).toFixed(places))
-
-    if (n === 1) {
-      result = `${n} day ago`
-    }
-    else {
-      result = `${n} days ago`
-    }
-
-    level = 4
-  }
-  else if ((diff >= App.MONTH) && (diff < App.YEAR)) {
-    let n = parseFloat((diff / App.MONTH).toFixed(places))
-
-    if (n === 1) {
-      result = `${n} month ago`
-    }
-    else {
-      result = `${n} months ago`
-    }
-
-    level = 5
-  }
-  else if (diff >= App.YEAR) {
-    let n = parseFloat((diff / App.YEAR).toFixed(places))
-
-    if (n < 10) {
-      if (n === 1) {
-        result = `${n} year ago`
-      }
-      else {
-        result = `${n} years ago`
-      }
-
-      level = 6
-    }
-    else if (diff < App.CENTURY) {
-      n = parseFloat((diff / App.DECADE).toFixed(places))
-
-      if (n === 1) {
-        result = `${n} decade ago`
-      }
-      else {
-        result = `${n} decades ago`
-      }
-
-      level = 7
-    }
-    else if (diff < App.MILLENNIUM) {
-      n = parseFloat((diff / App.CENTURY).toFixed(places))
-
-      if (n === 1) {
-        result = `${n} century ago`
-      }
-      else {
-        result = `${n} centuries ago`
-      }
-
-      level = 8
-    }
-    else {
-      n = parseFloat((diff / App.MILLENNIUM).toFixed(places))
-
-      if (n === 1) {
-        result = `${n} millennium ago`
-      }
-      else {
-        result = `${n} millennia ago`
-      }
-
-      level = 9
-    }
+    return [`just now`, 1]
   }
 
-  return [result, level]
+  // [unit size, singular, plural, upper bound]; level is the index + 2
+  let units = [
+    [App.MINUTE, `min`, `mins`, App.HOUR],
+    [App.HOUR, `hr`, `hrs`, App.DAY],
+    [App.DAY, `day`, `days`, App.MONTH],
+    [App.MONTH, `month`, `months`, App.YEAR],
+    [App.YEAR, `year`, `years`, App.DECADE],
+    [App.DECADE, `decade`, `decades`, App.CENTURY],
+    [App.CENTURY, `century`, `centuries`, App.MILLENNIUM],
+    [App.MILLENNIUM, `millennium`, `millennia`, Infinity],
+  ]
+
+  for (let [index, [size, singular, plural, limit]] of units.entries()) {
+    if (diff < limit) {
+      let n = parseFloat((diff / size).toFixed(1))
+      let word = n === 1 ? singular : plural
+      return [`${n} ${word} ago`, index + 2]
+    }
+  }
 }
 
 App.login_feedback = () => {
@@ -1440,15 +1358,19 @@ App.msgbox = (value, mode = `text`) => {
   App.msg_info.show()
 }
 
+// Reuse a single flash modal so overlapping flashes can always be closed
+// (a new persistent instance per call leaked DOM and orphaned the older one)
 App.flash = (text) => {
-  App.msg_flash = Msg.factory({
-    close_on_overlay_click: false,
-    window_x: `none`,
-    class: `blue`,
-    after_show: () => {
-      App.current_msg = `flash`
-    },
-  })
+  if (!App.msg_flash) {
+    App.msg_flash = Msg.factory({
+      close_on_overlay_click: false,
+      window_x: `none`,
+      class: `blue`,
+      after_show: () => {
+        App.current_msg = `flash`
+      },
+    })
+  }
 
   App.msg_flash.show(text)
 }
@@ -1583,7 +1505,7 @@ App.untab_string = (s) => {
     return s
   }
 
-  let ns = []
+  // Remove the common leading indentation (only when every non-blank line is indented)
   let pos = -1
 
   for (let line of lines) {
@@ -1593,33 +1515,21 @@ App.untab_string = (s) => {
 
     let m = line.match(/^\s+/)
 
-    if (m) {
-      let n = m[0].length
-
-      if ((pos === -1) || (n < pos)) {
-        pos = n
-      }
-
-      ns.push(n)
-    }
-    else {
+    if (!m) {
       return s
     }
+
+    if ((pos === -1) || (m[0].length < pos)) {
+      pos = m[0].length
+    }
   }
 
-  let new_lines = []
-  let spaces = ``
-
-  for (let i = 0; i < pos; i++) {
-    spaces += ` `
+  if (pos <= 0) {
+    return s
   }
 
-  for (let line of lines) {
-    let re = new RegExp(`(^${spaces})`)
-    new_lines.push(line.replace(re, ``))
-  }
-
-  return new_lines.join(`\n`)
+  let spaces = ` `.repeat(pos)
+  return lines.map(line => line.startsWith(spaces) ? line.slice(pos) : line).join(`\n`)
 }
 
 App.is_ascii_art = (text) => {
@@ -1652,8 +1562,8 @@ App.is_ascii_art = (text) => {
   let total_chars = text.length
   let alpha_chars = (text.match(/[a-zA-Z]/g) || []).length
 
-  // eslint-disable-next-line no-useless-escape
-  let special_chars = (text.match(/[/\\|(){}\[\]<>*#-_+=^~`]/g) || []).length
+  // Keep "-" last so it is literal (inside "#-_" it was a range that matched digits and capitals)
+  let special_chars = (text.match(/[/\\|(){}[\]<>*#_+=^~`-]/g) || []).length
 
   // Calculate key ratios
   let alpha_ratio = alpha_chars / total_chars
@@ -1692,31 +1602,22 @@ App.is_ascii_art = (text) => {
   return score >= 4
 }
 
+// Format a byte count with decimal units (1 mb = 1,000,000 bytes), matching the server's sizes and limits
 App.size_string = (bytes) => {
-  if (bytes < 1024) {
+  if (bytes < 1000) {
     return `${bytes} b`
   }
 
-  let kb = bytes / 1024
+  let units = [`kb`, `mb`, `gb`, `tb`]
+  let value = bytes
 
-  if (kb < 1024) {
-    return `${kb.toFixed(1)} kb`
+  for (let unit of units) {
+    value /= 1000
+
+    if ((value < 1000) || (unit === `tb`)) {
+      return `${value.toFixed(1)} ${unit}`
+    }
   }
-
-  let mb = kb / 1024
-
-  if (mb < 1024) {
-    return `${mb.toFixed(1)} mb`
-  }
-
-  let gb = mb / 1024
-
-  if (gb < 1024) {
-    return `${gb.toFixed(1)} gb`
-  }
-
-  let tb = gb / 1024
-  return `${tb.toFixed(1)} tb`
 }
 
 App.feedback = async (response) => {
@@ -1732,6 +1633,35 @@ App.feedback = async (response) => {
 
 App.json = async (response) => {
   return await response.json().catch(() => ({}))
+}
+
+// POST a JSON body and return the Response, or null on a network error (already reported).
+// An optional flash message is shown during the request and always closed afterwards,
+// so a dropped connection can't leave the blocking flash modal stuck on screen.
+App.post_json = async (url, data = {}, flash = ``) => {
+  if (flash) {
+    App.flash(flash)
+  }
+
+  try {
+    return await fetch(url, {
+      method: `POST`,
+      headers: {
+        "Content-Type": `application/json`,
+      },
+      body: JSON.stringify(data),
+    })
+  }
+  catch (err) {
+    App.print_error(err)
+    App.popmsg(`Network error, please try again`)
+    return null
+  }
+  finally {
+    if (flash) {
+      App.close_flash()
+    }
+  }
 }
 
 App.num_lines = (text) => {

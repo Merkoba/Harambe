@@ -1095,14 +1095,6 @@ App.setup_keys = (e) => {
     }
   }
 
-  DOM.ev(document.querySelector(`#form`), `keydown`, (e) => {
-    if (e.key === `Enter`) {
-      if (e.id === `form`) {
-        e.preventDefault()
-      }
-    }
-  })
-
   DOM.ev(document, `keydown`, (e) => {
     if (e.key === `Enter`) {
       if ([`title`].includes(e.target.id)) {
@@ -1396,6 +1388,12 @@ App.add_drag_events = (el) => {
 
     e.preventDefault()
     e.stopPropagation()
+
+    // Only reorder when a picker is being dragged (not text, links, etc.)
+    if (!App.dragged_picker) {
+      return
+    }
+
     let direction = e.clientY > App.drag_y ? `down` : `up`
     let target = e.target.closest(`.picker`)
 
@@ -1469,7 +1467,8 @@ App.get_total_file_size = () => {
     }
   }
 
-  let mb = bytes / (1024 * 1024)
+  // Decimal MB, matching the server's max_size (MB * 1,000,000)
+  let mb = bytes / 1_000_000
   return mb.toFixed(2)
 }
 

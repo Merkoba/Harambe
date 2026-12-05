@@ -378,13 +378,11 @@ App.delete_posts = () => {
 }
 
 App.delete_selected_posts = async (ids) => {
-  let response = await fetch(`/delete_posts`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({ids}),
-  })
+  let response = await App.post_json(`/delete_posts`, {ids})
+
+  if (!response) {
+    return
+  }
 
   if (App.handle_action_response(response)) {
     App.remove_posts(ids)
@@ -414,13 +412,11 @@ App.remove_posts = (posts) => {
 }
 
 App.delete_all_posts = async () => {
-  let response = await fetch(`/delete_all_posts`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({}),
-  })
+  let response = await App.post_json(`/delete_all_posts`, {})
+
+  if (!response) {
+    return
+  }
 
   if (App.handle_action_response(response)) {
     App.location(`/admin/posts`)
@@ -445,23 +441,6 @@ App.unselect_all = () => {
   }
 
   App.sync_select_all_checkbox()
-}
-
-App.size_string = (size) => {
-  size /= 1000
-
-  if (size < 1000) {
-    return `${size.toFixed(2)} kb`
-  }
-
-  size /= 1000
-
-  if (size < 1000) {
-    return `${size.toFixed(2)} mb`
-  }
-
-  size /= 1000
-  return `${size.toFixed(2)} gb`
 }
 
 App.do_search = (query = ``, use_media_type = true, new_tab = false) => {
@@ -520,13 +499,11 @@ App.edit_post_title = (el) => {
     placeholder: `Enter new title`,
     max: App.max_title_length,
     callback: async (title) => {
-      let response = await fetch(`/edit_title`, {
-        method: `POST`,
-        headers: {
-          "Content-Type": `application/json`,
-        },
-        body: JSON.stringify({ids, title}),
-      })
+      let response = await App.post_json(`/edit_title`, {ids, title})
+
+      if (!response) {
+        return
+      }
 
       if (App.handle_action_response(response)) {
         let json = await App.json(response)
@@ -563,13 +540,11 @@ App.edit_post_privacy = (privacy) => {
   let confirm_args = {
     message,
     callback_yes: async () => {
-      let response = await fetch(`/edit_privacy`, {
-        method: `POST`,
-        headers: {
-          "Content-Type": `application/json`,
-        },
-        body: JSON.stringify({ids, privacy}),
-      })
+      let response = await App.post_json(`/edit_privacy`, {ids, privacy})
+
+      if (!response) {
+        return
+      }
 
       if (App.handle_action_response(response)) {
         let priv_label = privacy === `public` ? `Public` : `Private`
@@ -683,13 +658,11 @@ App.delete_users = () => {
 }
 
 App.delete_selected_users = async (ids) => {
-  let response = await fetch(`/delete_users`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({ids}),
-  })
+  let response = await App.post_json(`/delete_users`, {ids})
+
+  if (!response) {
+    return
+  }
 
   if (App.handle_action_response(response)) {
     App.remove_users(ids)
@@ -709,13 +682,11 @@ App.remove_users = (ids) => {
 }
 
 App.delete_normal_users = async () => {
-  let response = await fetch(`/delete_normal_users`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({}),
-  })
+  let response = await App.post_json(`/delete_normal_users`, {})
+
+  if (!response) {
+    return
+  }
 
   if (App.handle_action_response(response)) {
     App.location(`/admin/users`)
@@ -949,14 +920,11 @@ App.update_mod_user_ui = (items, what, value) => {
 
 App.do_mod_user = async (items, what, value, vtype) => {
   let ids = items.map(x => parseInt(x.dataset.user_id, 10))
+  let response = await App.post_json(`/mod_user`, {ids, what, value, vtype})
 
-  let response = await fetch(`/mod_user`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({ids, what, value, vtype}),
-  })
+  if (!response) {
+    return
+  }
 
   if (App.handle_action_response(response)) {
     App.update_mod_user_ui(items, what, value)
@@ -1001,60 +969,20 @@ App.do_filter = () => {
     return s.replace(/[\s:]/g, ``).trim()
   }
 
+  // Row dataset fields the filter matches against (any page type)
+  let keys = [
+    `post`, `ago`, `date`, `size_str`, `title`, `original`, `uploader`, `views`, `mage`, `apiuser`, `otp`,
+    `listed`, `mtype`, `uname`, `name`, `ext`, `username`, `rpm`, `max_size`, `mark`, `full`, `lister`,
+    `reg_date`, `last_date`, `admin`, `reader`, `value`, `num_posts`, `num_reactions`,
+    `privacy`, `regdate_ago`, `lastdate_ago`, `description`,
+    `subject`, `contact`, `sender`, `body`, `read_str`, `ip`,
+  ]
+
   let items = App.get_items()
-  let value = clean(App.filter_value().toLowerCase())
+  let value = clean(App.filter_value())
 
   for (let item of items) {
-    let post = item.dataset.post
-    let ago = item.dataset.ago
-    let date = item.dataset.date
-    let size = item.dataset.size_str
-    let title = item.dataset.title
-    let original = item.dataset.original
-    let uploader = item.dataset.uploader
-    let views = item.dataset.views
-    let listed = item.dataset.listed
-    let mtype = item.dataset.mtype
-    let uname = item.dataset.uname
-    let name = item.dataset.name
-    let ext = item.dataset.ext
-    let username = item.dataset.username
-    let rpm = item.dataset.rpm
-    let max_size = item.dataset.max_size
-    let mark = item.dataset.mark
-    let reg_date = item.dataset.reg_date
-    let last_date = item.dataset.last_date
-    let admin = item.dataset.admin
-    let lister = item.dataset.lister
-    let reader = item.dataset.reader
-    let mage = item.dataset.mage
-    let apiuser = item.dataset.apiuser
-    let otp = item.dataset.otp
-    let value_ = item.dataset.value
-    let num_posts = item.dataset.num_posts
-    let num_reactions = item.dataset.num_reactions
-    let full = item.dataset.full
-    let privacy = item.dataset.privacy
-    let regdate_ago = item.dataset.regdate_ago
-    let lastdate_ago = item.dataset.lastdate_ago
-    let description = item.dataset.description
-    let subject = item.dataset.subject
-    let contact = item.dataset.contact
-    let sender = item.dataset.sender
-    let body = item.dataset.body
-    let read_str = item.dataset.read_str
-    let ip = item.dataset.ip
-
-    let opts = [
-      post, ago, date, size, title, original, uploader, views, mage, apiuser, otp,
-      listed, mtype, uname, name, ext, username, rpm, max_size, mark, full, lister,
-      reg_date, last_date, admin, reader, value_, num_posts, num_reactions,
-      privacy, regdate_ago, lastdate_ago, description,
-      subject, contact, sender, body, read_str, ip,
-    ]
-
-    opts = opts.filter(x => x)
-    opts = opts.map(x => clean(x))
+    let opts = keys.map(k => item.dataset[k]).filter(x => x).map(x => clean(x))
 
     if (opts.some(x => x.includes(value))) {
       DOM.show(item)
@@ -1097,13 +1025,11 @@ App.delete_reactions = () => {
 }
 
 App.delete_selected_reactions = async (ids) => {
-  let response = await fetch(`/delete_reactions`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({ids}),
-  })
+  let response = await App.post_json(`/delete_reactions`, {ids})
+
+  if (!response) {
+    return
+  }
 
   if (App.handle_action_response(response)) {
     App.remove_reactions(ids)
@@ -1123,13 +1049,11 @@ App.remove_reactions = (reactions) => {
 }
 
 App.delete_all_reactions = async () => {
-  let response = await fetch(`/delete_all_reactions`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({}),
-  })
+  let response = await App.post_json(`/delete_all_reactions`, {})
+
+  if (!response) {
+    return
+  }
 
   if (App.handle_action_response(response)) {
     App.location(`/admin/reactions`)
@@ -1317,7 +1241,7 @@ App.key_events = () => {
         if (App.sample_open()) {
           App.close_sample()
         }
-        else if (filter.value) {
+        else if (filter && filter.value) {
           filter.value = ``
           App.do_filter()
         }
@@ -1488,7 +1412,7 @@ App.show_sample_video = (path, title) => {
   App.set_sample_title(title)
   let video = DOM.el(`#sample_video`)
   video.src = path
-  video.play()
+  App.play_video(video)
 }
 
 App.show_sample_text = async (path, title = ``, name = ``, req_id = 0) => {
@@ -1502,7 +1426,15 @@ App.show_sample_text = async (path, title = ``, name = ``, req_id = 0) => {
     return
   }
 
-  let response = await fetch(path)
+  let response
+
+  try {
+    response = await fetch(path)
+  }
+  catch (err) {
+    App.print_error(err)
+    return
+  }
 
   if (req_id && (req_id !== App.sample_req_id)) {
     return
@@ -1575,13 +1507,11 @@ App.show_sample = async (item, from = `normal`) => {
     return
   }
 
-  let response = await fetch(`/get_sample`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({name}),
-  })
+  let response = await App.post_json(`/get_sample`, {name})
+
+  if (!response) {
+    return
+  }
 
   let json = await App.json(response)
 
@@ -1939,13 +1869,11 @@ App.delete_messages = () => {
 }
 
 App.delete_selected_messages = async (ids) => {
-  let response = await fetch(`/delete_messages`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({ids}),
-  })
+  let response = await App.post_json(`/delete_messages`, {ids})
+
+  if (!response) {
+    return false
+  }
 
   if (App.handle_action_response(response)) {
     App.remove_messages(ids)
@@ -1968,13 +1896,11 @@ App.remove_messages = (ids) => {
 }
 
 App.delete_all_messages = async () => {
-  let response = await fetch(`/delete_all_messages`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({}),
-  })
+  let response = await App.post_json(`/delete_all_messages`, {})
+
+  if (!response) {
+    return
+  }
 
   if (App.handle_action_response(response)) {
     App.location(`/inbox`)
@@ -2026,13 +1952,11 @@ App.update_message_read_ui = (id, read) => {
 }
 
 App.mark_messages_read = async (ids, read) => {
-  let response = await fetch(`/inbox/read`, {
-    method: `POST`,
-    headers: {
-      "Content-Type": `application/json`,
-    },
-    body: JSON.stringify({ids, read}),
-  })
+  let response = await App.post_json(`/inbox/read`, {ids, read})
+
+  if (!response) {
+    return false
+  }
 
   if (App.handle_action_response(response)) {
     for (let id of ids) {

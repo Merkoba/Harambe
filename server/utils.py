@@ -18,6 +18,8 @@ import urllib.parse
 import unicodedata
 import subprocess
 import mimetypes
+import socket
+import ipaddress
 import requests
 from collections.abc import Callable
 from datetime import datetime
@@ -27,6 +29,8 @@ from io import BytesIO
 
 # Libraries
 import redis
+import certifi
+import urllib3
 import libarchive  # type: ignore
 from flask import jsonify, Request, has_request_context, request as flask_request
 from werkzeug.datastructures import FileStorage
@@ -55,6 +59,7 @@ URL_CACHE_PREFIX = "url_cache:"
 MAX_CACHED_THUMBNAIL_BYTES = 2 * 1024 * 1024
 MAX_URL_INFO_BYTES = 256 * 1024
 MAX_URL_INFO_SECONDS = 5.0
+URL_FETCH_USER_AGENT = "Mozilla/5.0 (compatible; Harambe link preview)"
 MAX_EXTENSION_LENGTH = 20
 METADATA_TIMEOUT = 30.0
 VIEW_PENDING_KEY = "post_views:pending"
@@ -1521,22 +1526,11 @@ def is_youtube_url(url: str) -> bool:
     return is_url(url) and bool(get_youtube_id(url))
 
 
-def is_url(s: str, allow_space: bool = False) -> bool:
+def is_url(s: str) -> bool:
     if (not isinstance(s, str)) or (not s):
         return False
 
     if len(s) > config.max_url_length:
-        return False
-
-    if allow_space:
-        low = s.lower()
-
-        if any(prefix in low for prefix in ("https://", "http://")):
-            if len(s) <= (low.find("://") + 3):
-                return False
-
-            return not s.endswith(("]", "'", '"'))
-
         return False
 
     if any(c.isspace() for c in s) or any(c in s for c in ('"', "'", "<", ">")):
@@ -1606,11 +1600,13 @@ def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
                         break
 
                 if thumbnail_url:
-                    thumbnail = read_bounded_bytes(
+                    thumb_fetch = fetch_public_url(
                         thumbnail_url,
                         max_bytes=MAX_CACHED_THUMBNAIL_BYTES,
                         max_seconds=MAX_URL_INFO_SECONDS,
                     )
+
+                    thumbnail = thumb_fetch[1] if thumb_fetch else None
 
                 thumb_payload = (
                     base64.b64encode(thumbnail).decode("ascii")
@@ -1642,51 +1638,24 @@ def get_youtube_info(url: str) -> tuple[str, str, bytes | None] | None:
     return None
 
 
-def read_bounded_bytes(url: str, max_bytes: int, max_seconds: float) -> bytes | None:
-    try:
-        with requests.get(
-            url, timeout=(3, 5), allow_redirects=False, stream=True
-        ) as response:
-            if response.status_code != 200:
-                return None
+def resolve_public_ip(url: str) -> str | None:
+    """Resolve an http(s) URL's host and return an IP to connect to, or None if not public.
 
-            buf = bytearray()
-            deadline = time.monotonic() + max_seconds
-
-            for chunk in response.iter_content(chunk_size=8192):
-                if not chunk:
-                    continue
-
-                if (len(buf) + len(chunk)) > max_bytes:
-                    return None
-
-                buf.extend(chunk)
-
-                if time.monotonic() > deadline:
-                    return None
-
-            return bytes(buf)
-    except Exception:
-        return None
-
-
-def is_public_url(url: str) -> bool:
-    # SECURITY: Block SSRF. Without this, posting a URL like
-    # http://127.0.0.1:xxxx/ or http://169.254.169.254/ made the server fetch
-    # internal services and leak their <title>/description into a public post.
-    import socket
-    import ipaddress
+    SECURITY: Blocks SSRF. Every resolved address must be public, otherwise a URL
+    like http://127.0.0.1:xxxx/ or http://169.254.169.254/ would make the server
+    fetch internal services and leak their <title>/description into a public post.
+    """
 
     try:
         parsed = urllib.parse.urlparse(url)
 
-        if parsed.scheme not in ("http", "https") or not parsed.hostname:
-            return False
+        if (parsed.scheme not in ("http", "https")) or (not parsed.hostname):
+            return None
 
         infos = socket.getaddrinfo(parsed.hostname, parsed.port or None)
 
         if not infos:
-            return False
+            return None
 
         for info in infos:
             ip = ipaddress.ip_address(info[4][0])
@@ -1700,18 +1669,124 @@ def is_public_url(url: str) -> bool:
                 or ip.is_reserved
                 or ip.is_unspecified
             ):
-                return False
+                return None
 
-        return True
+        return str(infos[0][4][0])
     except Exception:
-        return False
+        return None
+
+
+def is_public_url(url: str) -> bool:
+    return resolve_public_ip(url) is not None
+
+
+def fetch_public_url(
+    url: str,
+    max_bytes: int,
+    max_seconds: float,
+    truncate: bool = False,
+    allowed_types: tuple[str, ...] = (),
+) -> tuple[str, bytes] | None:
+    """GET a public URL with SSRF, size, and time limits and return (content_type, body).
+
+    SECURITY: The host is resolved and vetted once, then the connection goes to that
+    exact IP (sending the real Host header, SNI, and verifying the certificate for the
+    hostname). Resolving again inside the HTTP client would let a DNS rebinding server
+    answer the check with a public IP and the request with an internal one.
+    Redirects are never followed, so a public URL can't bounce to an internal one.
+
+    With truncate=True, hitting the byte/time cap returns the partial body instead of None.
+    allowed_types (substrings) rejects other Content-Types before reading the body.
+    """
+    ip = resolve_public_ip(url)
+
+    if not ip:
+        return None
+
+    parsed = urllib.parse.urlsplit(url)
+    hostname = parsed.hostname or ""
+    https = parsed.scheme == "https"
+    port = parsed.port or (443 if https else 80)
+    path = urllib.parse.urlunsplit(("", "", parsed.path or "/", parsed.query, ""))
+    host_header = parsed.netloc.rsplit("@", 1)[-1]
+    timeout = urllib3.Timeout(connect=3, read=5)
+    pool: urllib3.HTTPConnectionPool
+
+    if https:
+        pool = urllib3.HTTPSConnectionPool(
+            ip,
+            port,
+            timeout=timeout,
+            retries=False,
+            cert_reqs="CERT_REQUIRED",
+            ca_certs=certifi.where(),
+            server_hostname=hostname,
+            assert_hostname=hostname,
+        )
+    else:
+        pool = urllib3.HTTPConnectionPool(ip, port, timeout=timeout, retries=False)
+
+    try:
+        response = pool.urlopen(
+            "GET",
+            path,
+            headers={"Host": host_header, "User-Agent": URL_FETCH_USER_AGENT},
+            redirect=False,
+            preload_content=False,
+        )
+
+        try:
+            if response.status != 200:
+                return None
+
+            ctype = (response.headers.get("Content-Type") or "").lower()
+
+            if allowed_types and ctype and (not any(t in ctype for t in allowed_types)):
+                return None
+
+            buf = bytearray()
+            deadline = time.monotonic() + max_seconds
+
+            for chunk in response.stream(8192):
+                if (len(buf) + len(chunk)) > max_bytes:
+                    if not truncate:
+                        return None
+
+                    buf.extend(chunk[: max_bytes - len(buf)])
+                    break
+
+                buf.extend(chunk)
+
+                if time.monotonic() > deadline:
+                    if not truncate:
+                        return None
+
+                    break
+
+            return ctype, bytes(buf)
+        finally:
+            response.release_conn()
+    except Exception:
+        return None
+    finally:
+        pool.close()
+
+
+def decode_body(body: bytes, content_type: str) -> str:
+    """Decode an HTTP body using the Content-Type charset (UTF-8 when missing or unknown)."""
+    match = re.search(r"charset=[\"']?([\w.:-]+)", content_type, re.IGNORECASE)
+
+    if match:
+        try:
+            return body.decode(match.group(1), errors="replace")
+        except LookupError:
+            pass
+
+    return body.decode("utf-8", errors="replace")
 
 
 def get_url_info(url: str) -> tuple[str, str] | None:
     try:
-        if not is_public_url(url):
-            return None
-
         url_hash = hashlib.sha256(url.encode("utf-8")).hexdigest()
         cache_key = f"{URL_CACHE_PREFIX}web:{url_hash}"
         cached = url_cache_get(cache_key)
@@ -1719,39 +1794,19 @@ def get_url_info(url: str) -> tuple[str, str] | None:
         if cached is not None:
             return str(cached.get("title", "")), str(cached.get("description", ""))
 
-        # SECURITY: Redirects disabled so a public URL can't bounce to an internal
-        # one; stream with strict byte and wall-clock caps to prevent OOM/hang DoS.
-        with requests.get(
-            url, timeout=(3, 5), allow_redirects=False, stream=True
-        ) as response:
-            if response.status_code != 200:
-                return None
+        fetched = fetch_public_url(
+            url,
+            max_bytes=MAX_URL_INFO_BYTES,
+            max_seconds=MAX_URL_INFO_SECONDS,
+            truncate=True,
+            allowed_types=("html", "xml", "text/"),
+        )
 
-            ctype = (response.headers.get("Content-Type") or "").lower()
+        if not fetched:
+            return None
 
-            if ctype and (not any(tok in ctype for tok in ("html", "xml", "text/"))):
-                return None
-
-            buf = bytearray()
-            deadline = time.monotonic() + MAX_URL_INFO_SECONDS
-
-            for chunk in response.iter_content(chunk_size=8192):
-                if not chunk:
-                    continue
-
-                remaining = MAX_URL_INFO_BYTES - len(buf)
-
-                if remaining <= 0:
-                    break
-
-                buf.extend(chunk[:remaining])
-
-                if (len(buf) >= MAX_URL_INFO_BYTES) or (time.monotonic() > deadline):
-                    break
-
-            encoding = response.encoding or "utf-8"
-            body = buf.decode(encoding, errors="replace")
-
+        ctype, raw_body = fetched
+        body = decode_body(raw_body, ctype)
         title = ""
         description = ""
 

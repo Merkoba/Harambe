@@ -38,6 +38,8 @@
             App.max_username_length = {{max_username_length | default(0)}}
             App.max_password_length = {{max_password_length | default(0)}}
             App.max_mark_length = {{max_mark_length | default(0)}}
+            App.private_mark = {{private_mark | default('') | tojson}}
+            App.magic_ignore = {{magic_ignore | default({}) | tojson}}
             App.max_upload_files = {{max_upload_files | default(0)}}
             App.upload_enabled = {{upload_enabled | default(0) | tojson}}
             App.login_enabled = {{login_enabled | default(0) | tojson}}
