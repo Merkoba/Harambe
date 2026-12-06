@@ -237,7 +237,7 @@
 
         {% if post.video_embed or post.audio_embed %}
         <div class="embed">
-            <video id="video" src="/{{file_path}}/{{post.name}}/{{post.original_full}}" data-perfect-player controls playsinline preload="metadata"
+            <video id="video" src="/{{file_path}}/{{post.name}}/{{post.original_full}}" data-perfect-player data-pvp-theme="auto" controls playsinline preload="metadata"
             {% if post.video_embed %}
             poster="/sample/{{post.name}}">
             {% else %}
