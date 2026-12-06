@@ -259,6 +259,9 @@ App.reset_image = () => {
   if (App.banner) {
     let target = App.banner.startsWith(`/`) ? App.banner : `/static/img/${App.banner}`
 
+    // Only banners get the theme tint, never previews of picked files
+    image.classList.add(`banner`)
+
     if (image.getAttribute(`src`) !== target) {
       image.src = target
     }
@@ -905,6 +908,7 @@ App.check_file_media = (file) => {
     App.reset_video()
     App.revoke_media_url()
     App.media_object_url = URL.createObjectURL(the_file)
+    image.classList.remove(`banner`)
     image.src = App.media_object_url
     DOM.show(image)
     App.media_picker = file

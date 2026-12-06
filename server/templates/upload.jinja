@@ -43,7 +43,18 @@
     </div>
 
     {% if show_image %}
-    <img id="image" title="{{image_tooltip}}">
+    {% if banner_tint %}
+    <!-- Tints banners toward the theme accent hue (keeps image luminance, swaps hue/saturation) -->
+    <svg class="banner_tint_defs" width="0" height="0" aria-hidden="true">
+        <filter id="banner_tint" color-interpolation-filters="sRGB">
+            <feFlood class="banner_tint_flood" result="tint"/>
+            <feBlend in="tint" in2="SourceGraphic" mode="color" result="blended"/>
+            <feComposite in="blended" in2="SourceGraphic" operator="in"/>
+        </filter>
+    </svg>
+    {% endif %}
+
+    <img id="image" {% if banner_tint %}class="tinted" {% endif %}title="{{image_tooltip}}">
     <video id="video" preload="none" class="hidden" controls playsinline poster="/static/img/cover.jpg"></video>
     {% endif %}
 

@@ -121,6 +121,29 @@ a.dialog_button:hover {
     outline-color: var(--accent_color);
 }
 
+/* Strength of the theme tint applied to banners (0 = original colors, 1 = fully recolored) */
+:root {
+    --banner_tint_strength: 0.6;
+}
+
+.banner_tint_defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+/* Flood color/opacity come from CSS so the tint follows theme switches live */
+.banner_tint_flood {
+    flood-color: var(--accent_color);
+    flood-opacity: var(--banner_tint_strength);
+}
+
+/* .tinted is set server-side when the banner_tint config is enabled */
+#image.tinted.banner {
+    filter: url(#banner_tint);
+}
+
 #video {
     height: var(--media_height);
     width: auto;

@@ -670,6 +670,7 @@ def upload() -> Any:
         max_size_str=max_size_str,
         show_max_size=config.show_max_size,
         show_image=config.show_image,
+        banner_tint=config.banner_tint,
         main_title=config.main_title,
         image_tooltip=config.image_tooltip,
         allow_titles=config.allow_titles,

@@ -219,6 +219,9 @@ class Config:
         # Show the image in the web interface
         self.show_image: bool = True
 
+        # Tint the upload page banners toward the active theme's accent color
+        self.banner_tint: bool = True
+
         # Default page size for the admin page
         self.admin_page_size: int = 50
 
