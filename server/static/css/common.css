@@ -305,11 +305,13 @@ textarea#prompt_input {
     box-sizing: border-box;
     gap: 0.65em;
     min-height: 0 !important;
-    padding: 0.28em 1.65em 0.34em !important;
+    padding: 0.16em 1.65em !important;
     font-size: calc(var(--font_size) * 0.88) !important;
     font-weight: 600 !important;
     letter-spacing: 0.06em;
-    line-height: 1.2;
+
+    /* Tall enough to hold the font's full ascent/descent, since .menu_title clips overflow */
+    line-height: 1.5;
     user-select: none;
     color: var(--button_text_color);
     background-color: var(--button_background_color_1);
@@ -956,7 +958,7 @@ select option {
     }
 
     .Msg-titlebar.Msg-titlebar-default:not(#Msg-titlebar-modal_image) {
-        padding: 0.32em 2.1em 0.38em !important;
+        padding: 0.2em 2.1em !important;
         gap: 0.5em;
     }
 
