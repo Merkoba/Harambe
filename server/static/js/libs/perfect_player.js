@@ -60,12 +60,30 @@ class PerfectPlayer {
     particles: true,
     // Keyboard shortcuts while the player is focused
     keyboard: true,
-    // Color theme: one of PerfectPlayer.themes (blue is the default look)
+    // Color theme: one of PerfectPlayer.themes (blue is the default look),
+    // or `auto` to pick one that matches the page background
     theme: `blue`,
   }
 
   // Built-in color themes, each maps to a .pvp_theme_<name> class in the CSS
   static themes = [`blue`, `green`, `amber`, `red`, `purple`, `pink`, `graphite`]
+
+  // Hue ranges (degrees, checked in order) used by the `auto` theme
+  static theme_hues = [
+    {theme: `red`, max: 15},
+    {theme: `amber`, max: 50},
+    {theme: `green`, max: 165},
+    {theme: `blue`, max: 255},
+    {theme: `purple`, max: 295},
+    {theme: `pink`, max: 345},
+    {theme: `red`, max: 360},
+  ]
+
+  // Below this chroma (0 to 1) a background counts as neutral (white, black, gray)
+  static neutral_chroma = 0.04
+
+  // Shared 1x1 canvas used to normalize any CSS color syntax into RGBA
+  static color_canvas = null
 
   // Every player created so far
   static instances = []
@@ -311,6 +329,96 @@ class PerfectPlayer {
     }
   }
 
+  // Convert any CSS color string to {r, g, b, a} (a from 0 to 1), or null.
+  // The canvas does the parsing, so rgb(), hex, hsl(), oklch(), etc. all work.
+  static parse_color = (color) => {
+    if (!PerfectPlayer.color_canvas) {
+      let canvas = document.createElement(`canvas`)
+      canvas.width = 1
+      canvas.height = 1
+      PerfectPlayer.color_canvas = canvas.getContext(`2d`, {willReadFrequently: true})
+    }
+
+    let ctx = PerfectPlayer.color_canvas
+
+    if (!ctx) {
+      return null
+    }
+
+    // An invalid color leaves fillStyle unchanged, so reset it first
+    ctx.clearRect(0, 0, 1, 1)
+    ctx.fillStyle = `rgba(0, 0, 0, 0)`
+    ctx.fillStyle = color
+    ctx.fillRect(0, 0, 1, 1)
+    let [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
+    return {r, g, b, a: a / 255}
+  }
+
+  // Visible background color of one element: its background-color if it has
+  // one, otherwise the average of the colors in a background gradient
+  static element_background = (el) => {
+    let style = getComputedStyle(el)
+    let solid = PerfectPlayer.parse_color(style.backgroundColor)
+
+    if (solid && (solid.a >= 0.1)) {
+      return solid
+    }
+
+    let tokens = style.backgroundImage.match(/(?:rgba?|hsla?|color|oklch|oklab|lab|lch)\([^()]*\)|#[0-9a-f]{3,8}\b/gi) || []
+    let colors = tokens.map(PerfectPlayer.parse_color).filter((c) => c && (c.a >= 0.1))
+
+    if (!colors.length) {
+      return null
+    }
+
+    let avg = (key) => colors.reduce((sum, c) => sum + c[key], 0) / colors.length
+    return {r: avg(`r`), g: avg(`g`), b: avg(`b`), a: 1}
+  }
+
+  // Pick the theme whose hue is closest to a color (neutral colors get blue)
+  static theme_for_color = (color) => {
+    let r = color.r / 255
+    let g = color.g / 255
+    let b = color.b / 255
+    let max = Math.max(r, g, b)
+    let min = Math.min(r, g, b)
+    let chroma = max - min
+
+    if (chroma < PerfectPlayer.neutral_chroma) {
+      return `blue`
+    }
+
+    let hue = 0
+
+    if (max === r) {
+      hue = ((g - b) / chroma) % 6
+    }
+    else if (max === g) {
+      hue = ((b - r) / chroma) + 2
+    }
+    else {
+      hue = ((r - g) / chroma) + 4
+    }
+
+    hue = ((hue * 60) + 360) % 360
+    let range = PerfectPlayer.theme_hues.find((item) => hue < item.max)
+    return range ? range.theme : `blue`
+  }
+
+  // Walk up from an element to the first ancestor with a visible background
+  // and pick a matching theme for it
+  static detect_theme = (el) => {
+    for (let node = el; node && (node.nodeType === Node.ELEMENT_NODE); node = node.parentElement) {
+      let color = PerfectPlayer.element_background(node)
+
+      if (color) {
+        return PerfectPlayer.theme_for_color(color)
+      }
+    }
+
+    return `blue`
+  }
+
   constructor(video, options = {}) {
     this.video = (typeof video === `string`) ? document.querySelector(video) : video
 
@@ -367,6 +475,7 @@ class PerfectPlayer {
     this.over_controls = false
     this.last_pointer_type = ``
     this.last_icon = ``
+    this.theme = ``
     this.last_current_text = ``
     this.last_duration_text = ``
     this.had_controls = this.video.controls
@@ -552,6 +661,13 @@ class PerfectPlayer {
 
     window.addEventListener(`resize`, () => {
       this.sync_overlay()
+    }, {signal: this.abort.signal})
+
+    // Pages often restyle on light/dark changes, so re-pick an `auto` theme
+    window.matchMedia(`(prefers-color-scheme: dark)`).addEventListener(`change`, () => {
+      if (this.options.theme === `auto`) {
+        this.set_theme(`auto`)
+      }
     }, {signal: this.abort.signal})
 
     this.sync_visibility()
@@ -1706,11 +1822,17 @@ class PerfectPlayer {
   // Theme
   // ---------------------------------------------------------------------
 
-  // Switch the color theme at any time (unknown names fall back to blue)
+  // Switch the color theme at any time (unknown names fall back to blue).
+  // `auto` picks a theme from the page background behind the player;
+  // call set_theme(`auto`) again after restyling the page to re-detect.
   set_theme = (name) => {
     let theme = String(name || ``).trim().toLowerCase()
+    let auto = theme === `auto`
 
-    if (!PerfectPlayer.themes.includes(theme)) {
+    if (auto) {
+      theme = PerfectPlayer.detect_theme(this.root.parentElement)
+    }
+    else if (!PerfectPlayer.themes.includes(theme)) {
       if (theme) {
         console.warn(`PerfectPlayer: unknown theme "${theme}", using blue`)
       }
@@ -1722,7 +1844,8 @@ class PerfectPlayer {
       this.root.classList.toggle(`pvp_theme_${other}`, other === theme)
     }
 
-    this.options.theme = theme
+    this.options.theme = auto ? `auto` : theme
+    this.theme = theme
   }
 
   // ---------------------------------------------------------------------

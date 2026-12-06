@@ -4,9 +4,11 @@
 
   Look: clean and minimal, but with the glossy metal of Windows 98/XP,
   Winamp and FL Studio. Glossy "split" gradients, bevels, inset grooves
-  and green LCD readouts.
+  and glowing LCD readouts.
 
-  Theming: override the custom properties on .pvp (or a parent class).
+  Theming: pick a built-in theme with the `theme` option (adds a
+  .pvp_theme_<name> class, see the Themes section at the end), or override
+  the custom properties on .pvp (or a parent class).
 
   Performance notes:
   - Animations only touch transform and opacity where possible.
@@ -20,12 +22,15 @@
   --pvp_accent_mid: #3cb6ff;
   --pvp_accent_low: #1670e0;
   --pvp_accent_end: #0b4aa8;
+  --pvp_accent_rim: #1968c8;
   --pvp_glow: rgba(70, 185, 255, 0.65);
+  --pvp_glow_soft: rgba(60, 182, 255, 0.3);
 
   /* VFD / LCD readouts */
   --pvp_lcd_text: #8ceeff;
   --pvp_lcd_dim: rgba(154, 224, 255, 0.72);
   --pvp_lcd_glow: rgba(88, 214, 255, 0.55);
+  --pvp_lcd_edge: rgba(140, 238, 255, 0.45);
   --pvp_lcd_bg_top: #050c17;
   --pvp_lcd_bg_low: #0b192c;
 
@@ -360,6 +365,22 @@
     0 -1px 0 rgba(0, 0, 0, 0.7),
     0 -2px 0 rgba(255, 255, 255, 0.14);
   transition: box-shadow 0.2s ease;
+}
+
+/*
+  Keyboard focus ring drawn inside the track (the overlay clips outside rings),
+  on a top layer so the fill and buffer bars don't cover it
+*/
+.pvp_seek:focus-visible {
+  outline: none;
+}
+
+.pvp_seek:focus-visible .pvp_seek_track::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 2px var(--pvp_accent_mid);
+  pointer-events: none;
 }
 
 .pvp_seek.pvp_hovering .pvp_seek_track,
@@ -703,7 +724,7 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
     0 0 0 1px #0c121c,
     0 3px 8px rgba(0, 0, 0, 0.6),
-    0 0 14px rgba(60, 182, 255, 0.32);
+    0 0 14px var(--pvp_glow_soft);
 }
 
 .pvp_play_core {
@@ -717,11 +738,11 @@
   overflow: hidden;
   background: linear-gradient(
     180deg,
-    #a8f1ff 0%,
-    #35b8ff 44%,
-    #116ae0 52%,
-    #083b92 88%,
-    #1968c8 100%
+    var(--pvp_accent_top) 0%,
+    var(--pvp_accent_mid) 44%,
+    var(--pvp_accent_low) 52%,
+    var(--pvp_accent_end) 88%,
+    var(--pvp_accent_rim) 100%
   );
   box-shadow:
     inset 0 0 0 1px rgba(4, 24, 62, 0.6),
@@ -896,8 +917,8 @@
 .pvp_time.pvp_active {
   box-shadow:
     inset 0 2px 7px rgba(0, 0, 0, 0.92),
-    inset 0 0 0 1px rgba(140, 238, 255, 0.45),
-    0 0 12px rgba(70, 185, 255, 0.35),
+    inset 0 0 0 1px var(--pvp_lcd_edge),
+    0 0 12px var(--pvp_glow_soft),
     0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
@@ -935,7 +956,7 @@
   flex-direction: column;
   overflow: hidden;
   border-radius: 8px;
-  border: 1px solid rgba(130, 210, 255, 0.32);
+  border: 1px solid var(--pvp_lcd_edge);
   background:
     repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.025) 0 1px, transparent 1px 3px),
     linear-gradient(180deg, rgba(6, 13, 24, 0.94), rgba(11, 23, 40, 0.94));
@@ -944,7 +965,7 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 14px 36px rgba(0, 0, 0, 0.7),
-    0 0 24px rgba(60, 182, 255, 0.22);
+    0 0 24px var(--pvp_glow_soft);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -1096,8 +1117,8 @@
 .pvp_vol_dragging .pvp_vol_label {
   box-shadow:
     inset 0 2px 7px rgba(0, 0, 0, 0.92),
-    inset 0 0 0 1px rgba(140, 238, 255, 0.45),
-    0 0 12px rgba(70, 185, 255, 0.35),
+    inset 0 0 0 1px var(--pvp_lcd_edge),
+    0 0 12px var(--pvp_glow_soft),
     0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
@@ -1169,4 +1190,107 @@
   .pvp_info_popup {
     transition: none;
   }
+}
+
+/* ----------------------------------------------------------------------
+   Themes
+   Selected with the `theme` option (or data-pvp-theme), which adds a
+   .pvp_theme_<name> class. Blue is the default defined on .pvp above.
+   ---------------------------------------------------------------------- */
+
+.pvp.pvp_theme_green {
+  --pvp_accent_top: #d2ffc2;
+  --pvp_accent_mid: #4fdc5a;
+  --pvp_accent_low: #1f9e33;
+  --pvp_accent_end: #0e6a1f;
+  --pvp_accent_rim: #1d8a30;
+  --pvp_glow: rgba(90, 230, 110, 0.6);
+  --pvp_glow_soft: rgba(80, 220, 100, 0.3);
+  --pvp_lcd_text: #8dff8a;
+  --pvp_lcd_dim: rgba(160, 255, 160, 0.72);
+  --pvp_lcd_glow: rgba(90, 255, 110, 0.5);
+  --pvp_lcd_edge: rgba(150, 255, 150, 0.45);
+  --pvp_lcd_bg_top: #04100a;
+  --pvp_lcd_bg_low: #0a1f12;
+}
+
+.pvp.pvp_theme_amber {
+  --pvp_accent_top: #ffe0bd;
+  --pvp_accent_mid: #ff9a3c;
+  --pvp_accent_low: #e06216;
+  --pvp_accent_end: #a8420b;
+  --pvp_accent_rim: #c65412;
+  --pvp_glow: rgba(255, 150, 70, 0.6);
+  --pvp_glow_soft: rgba(255, 140, 60, 0.3);
+  --pvp_lcd_text: #ffcf5a;
+  --pvp_lcd_dim: rgba(255, 215, 130, 0.72);
+  --pvp_lcd_glow: rgba(255, 190, 70, 0.5);
+  --pvp_lcd_edge: rgba(255, 210, 130, 0.45);
+  --pvp_lcd_bg_top: #140b03;
+  --pvp_lcd_bg_low: #24160a;
+}
+
+.pvp.pvp_theme_red {
+  --pvp_accent_top: #ffc8c8;
+  --pvp_accent_mid: #ff4d5e;
+  --pvp_accent_low: #d01f33;
+  --pvp_accent_end: #8c0f1f;
+  --pvp_accent_rim: #b0182a;
+  --pvp_glow: rgba(255, 80, 95, 0.6);
+  --pvp_glow_soft: rgba(255, 70, 85, 0.3);
+  --pvp_lcd_text: #ff8f8f;
+  --pvp_lcd_dim: rgba(255, 175, 175, 0.72);
+  --pvp_lcd_glow: rgba(255, 90, 90, 0.5);
+  --pvp_lcd_edge: rgba(255, 160, 160, 0.45);
+  --pvp_lcd_bg_top: #150406;
+  --pvp_lcd_bg_low: #260a0e;
+}
+
+.pvp.pvp_theme_purple {
+  --pvp_accent_top: #ead2ff;
+  --pvp_accent_mid: #a86bff;
+  --pvp_accent_low: #6b2fd6;
+  --pvp_accent_end: #45189c;
+  --pvp_accent_rim: #5a24b8;
+  --pvp_glow: rgba(170, 110, 255, 0.6);
+  --pvp_glow_soft: rgba(160, 100, 255, 0.3);
+  --pvp_lcd_text: #d6a8ff;
+  --pvp_lcd_dim: rgba(220, 190, 255, 0.72);
+  --pvp_lcd_glow: rgba(180, 120, 255, 0.5);
+  --pvp_lcd_edge: rgba(210, 170, 255, 0.45);
+  --pvp_lcd_bg_top: #0c0517;
+  --pvp_lcd_bg_low: #170b2a;
+}
+
+.pvp.pvp_theme_pink {
+  --pvp_accent_top: #ffd6f0;
+  --pvp_accent_mid: #ff5fc0;
+  --pvp_accent_low: #d42a8e;
+  --pvp_accent_end: #8e125c;
+  --pvp_accent_rim: #b01c74;
+  --pvp_glow: rgba(255, 95, 190, 0.6);
+  --pvp_glow_soft: rgba(255, 90, 180, 0.3);
+  --pvp_lcd_text: #ff9ad8;
+  --pvp_lcd_dim: rgba(255, 190, 230, 0.72);
+  --pvp_lcd_glow: rgba(255, 100, 200, 0.5);
+  --pvp_lcd_edge: rgba(255, 170, 220, 0.45);
+  --pvp_lcd_bg_top: #15040f;
+  --pvp_lcd_bg_low: #260a1c;
+}
+
+/* Graphite: no hue, just brushed steel and a white readout */
+.pvp.pvp_theme_graphite {
+  --pvp_accent_top: #f4f7fb;
+  --pvp_accent_mid: #9aa6b6;
+  --pvp_accent_low: #5d6878;
+  --pvp_accent_end: #343c48;
+  --pvp_accent_rim: #4a5463;
+  --pvp_glow: rgba(220, 230, 245, 0.45);
+  --pvp_glow_soft: rgba(220, 230, 245, 0.22);
+  --pvp_lcd_text: #eef3f9;
+  --pvp_lcd_dim: rgba(220, 228, 238, 0.7);
+  --pvp_lcd_glow: rgba(230, 238, 250, 0.35);
+  --pvp_lcd_edge: rgba(230, 236, 245, 0.4);
+  --pvp_lcd_bg_top: #0a0c10;
+  --pvp_lcd_bg_low: #15181e;
 }
