@@ -15,10 +15,10 @@
     up/right to adjust smoothly) and mouse wheel support.
   - A single click on empty video space toggles play/pause,
     a double click toggles fullscreen.
-  - Controls hide 0.5 seconds after the cursor leaves the player,
-    after 2 seconds without cursor movement over the empty video area
+  - Controls hide 1 second after the cursor leaves the player,
+    after 3 seconds without cursor movement over the empty video area
     (never while hovering the panel or seekbar), or immediately when
-    entering fullscreen (ignoring movement for 0.5 seconds).
+    entering fullscreen (ignoring movement for 0.8 seconds).
 
   Usage:
     <video data-perfect-player src="movie.mp4"></video>
@@ -39,7 +39,7 @@ class PerfectPlayer {
     volume_step_wheel: 2,
     // Pixels of drag on the volume label for a full 0% to 100% sweep
     volume_drag_distance: 200,
-    // Seconds to skip with the -10s/+10s buttons and left/right arrow keys
+    // Seconds to skip with the -10s/+10s buttons, Left/Right and J/L keys
     seek_step: 10,
     // Seconds to skip when middle-clicking the -10s/+10s buttons
     seek_step_long: 60,
@@ -362,6 +362,9 @@ class PerfectPlayer {
     this.over_controls = false
     this.last_pointer_type = ``
     this.last_icon = ``
+    this.last_current_text = ``
+    this.last_duration_text = ``
+    this.had_controls = this.video.controls
     this.reduced_motion = window.matchMedia(`(prefers-reduced-motion: reduce)`).matches
 
     this.build()
@@ -388,7 +391,12 @@ class PerfectPlayer {
   // Wrap the <video> in the player container and create all the controls
   build = () => {
     let video = this.video
-    let parent = video.parentNode
+    let parent = video.parentElement
+
+    if (!parent) {
+      throw new Error(`PerfectPlayer: the <video> must be attached to the document`)
+    }
+
     let parent_style = getComputedStyle(parent)
     let video_style = getComputedStyle(video)
     let root = document.createElement(`div`)
@@ -447,7 +455,7 @@ class PerfectPlayer {
         <div class="pvp_controls">
           <div class="pvp_dock">
             <div class="pvp_seek_zone">
-              <div class="pvp_seek" role="slider" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div class="pvp_seek" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00 of 0:00">
                 <div class="pvp_seek_bar">
                   <div class="pvp_seek_track">
                     <div class="pvp_seek_buffer"></div>
@@ -469,11 +477,11 @@ class PerfectPlayer {
                 </span>
               </button>
               <div class="pvp_center">
-                <button class="pvp_button pvp_skip pvp_rewind" type="button" aria-label="Rewind ${step}" title="Rewind ${step} (Left, middle-click: ${long_step})">${icons.rewind}</button>
+                <button class="pvp_button pvp_skip pvp_rewind" type="button" aria-label="Rewind ${step}" title="Rewind ${step} (Left / J, middle-click: ${long_step})">${icons.rewind}</button>
                 <button class="pvp_button pvp_play" type="button" aria-label="Play" title="Play (Space)">
                   <span class="pvp_play_core"><span class="pvp_play_icon">${icons.play}</span></span>
                 </button>
-                <button class="pvp_button pvp_skip pvp_forward" type="button" aria-label="Forward ${step}" title="Forward ${step} (Right, middle-click: ${long_step})">${icons.forward}</button>
+                <button class="pvp_button pvp_skip pvp_forward" type="button" aria-label="Forward ${step}" title="Forward ${step} (Right / L, middle-click: ${long_step})">${icons.forward}</button>
               </div>
               <div class="pvp_right">
                 <div class="pvp_volume" title="Volume (wheel, Up/Down)">
@@ -875,9 +883,11 @@ class PerfectPlayer {
       this.close_info()
     })
 
-    this.root.addEventListener(`fullscreenchange`, () => {
-      this.update_fullscreen()
-    })
+    for (let event of [`fullscreenchange`, `webkitfullscreenchange`]) {
+      this.root.addEventListener(event, () => {
+        this.update_fullscreen()
+      })
+    }
 
     // A subtle press pulse on every button (centered on buttons, at pointer on
     // the wide info display), and return focus to the player root after clicks
@@ -922,11 +932,16 @@ class PerfectPlayer {
         this.change_volume(amount)
         this.stop_repeat()
 
-        // Keep changing while the button is held down
+        // Keep changing while the button is held down, stopping at the limit
+        // (a disabled button may never receive pointerup to end the repeat)
         let repeat = (delay) => {
           this.repeat_timeout = setTimeout(() => {
+            this.repeat_timeout = undefined
             this.change_volume(amount)
-            repeat(90)
+
+            if (this.get_volume() !== extreme) {
+              repeat(90)
+            }
           }, delay)
         }
 
@@ -1113,17 +1128,11 @@ class PerfectPlayer {
       else if (key === `k`) {
         this.toggle_play()
       }
-      else if (key === `arrowleft`) {
+      else if ((key === `arrowleft`) || (key === `j`)) {
         this.skip(-this.options.seek_step)
       }
-      else if (key === `arrowright`) {
+      else if ((key === `arrowright`) || (key === `l`)) {
         this.skip(this.options.seek_step)
-      }
-      else if (key === `j`) {
-        this.skip(-10)
-      }
-      else if (key === `l`) {
-        this.skip(10)
       }
       else if (key === `arrowup`) {
         this.change_volume(this.options.volume_step)
@@ -1261,6 +1270,63 @@ class PerfectPlayer {
 
       this.schedule_hide(this.options.hide_delay_leave)
     })
+
+    this.root.addEventListener(`keydown`, (e) => {
+      // Escape on a focused control hands focus back to the player so the
+      // controls can hide again (the info popup keeps its own Escape handling)
+      if ((e.key === `Escape`) && !this.info_open && this.has_keyboard_focus()) {
+        this.root.focus({preventScroll: true})
+        return
+      }
+
+      // Pressing Tab on the player while controls are hidden reveals them first,
+      // so focus moves into the controls instead of skipping past the player
+      if ((e.key !== `Tab`) || e.shiftKey || (e.target !== this.root) || !this.is_idle()) {
+        return
+      }
+
+      this.show_controls_immediately()
+      this.schedule_hide(this.options.hide_delay_idle)
+    })
+
+    // Keep controls visible while one of them has keyboard focus
+    this.root.addEventListener(`focusin`, () => {
+      if (this.has_keyboard_focus()) {
+        this.show_controls()
+        this.clear_hide()
+      }
+    })
+
+    // Resume the normal hide timer once keyboard focus leaves the controls
+    this.root.addEventListener(`focusout`, (e) => {
+      let next = e.relatedTarget
+      let staying = next && this.root.contains(next) && next.closest(`.pvp_controls`)
+
+      if (staying || this.is_idle() || this.over_controls) {
+        return
+      }
+
+      let delay = this.pointer_inside ? this.options.hide_delay_idle : this.options.hide_delay_leave
+      this.schedule_hide(delay)
+    })
+  }
+
+  // True when a control (seekbar or panel button) has keyboard focus.
+  // Mouse clicks don't count: they return focus to the root and don't match :focus-visible.
+  has_keyboard_focus = () => {
+    let el = document.activeElement
+
+    if (!el || !this.root.contains(el) || !el.closest(`.pvp_controls`)) {
+      return false
+    }
+
+    try {
+      return el.matches(`:focus-visible`)
+    }
+    catch (err) {
+      // Browsers without :focus-visible support
+      return false
+    }
   }
 
   // ---------------------------------------------------------------------
@@ -1436,18 +1502,48 @@ class PerfectPlayer {
   // Fullscreen
   // ---------------------------------------------------------------------
 
-  is_fullscreen = () => {
-    return document.fullscreenElement === this.root
+  // Element currently in fullscreen (older Safari only has the webkit prefix)
+  static fullscreen_element = () => {
+    return document.fullscreenElement || document.webkitFullscreenElement || null
   }
 
-  toggle_fullscreen = () => {
-    if (this.is_fullscreen()) {
-      document.exitFullscreen()
+  // Leave fullscreen with whichever API the browser provides
+  static exit_fullscreen = () => {
+    if (document.exitFullscreen) {
+      return document.exitFullscreen()
     }
-    else if (this.root.requestFullscreen) {
-      this.root.requestFullscreen().catch((err) => {
+
+    if (document.webkitExitFullscreen) {
+      document.webkitExitFullscreen()
+    }
+
+    return Promise.resolve()
+  }
+
+  is_fullscreen = () => {
+    return PerfectPlayer.fullscreen_element() === this.root
+  }
+
+  // Standard API first, then prefixed Safari, then iPhone Safari which can
+  // only fullscreen the <video> itself (with its native controls)
+  toggle_fullscreen = () => {
+    let root = this.root
+
+    if (this.is_fullscreen()) {
+      PerfectPlayer.exit_fullscreen().catch((err) => {
+        console.error(`PerfectPlayer: exiting fullscreen failed`, err)
+      })
+    }
+    else if (root.requestFullscreen) {
+      root.requestFullscreen().catch((err) => {
         console.error(`PerfectPlayer: fullscreen failed`, err)
       })
+    }
+    else if (root.webkitRequestFullscreen) {
+      root.webkitRequestFullscreen()
+    }
+    else if (this.video.webkitEnterFullscreen) {
+      this.video.webkitEnterFullscreen()
     }
   }
 
@@ -1560,8 +1656,9 @@ class PerfectPlayer {
   }
 
   hide_controls = (force = false) => {
-    // Never hide during a drag or while the cursor rests on controls
-    if (!force && (this.dragging_seek || this.dragging_volume || this.over_controls)) {
+    // Never hide during a drag, while the cursor rests on controls,
+    // or while a control has keyboard focus
+    if (!force && (this.dragging_seek || this.dragging_volume || this.over_controls || this.has_keyboard_focus())) {
       return
     }
 
@@ -1587,6 +1684,8 @@ class PerfectPlayer {
     this.hide_delay = delay
 
     this.hide_timeout = setTimeout(() => {
+      this.hide_timeout = undefined
+      this.hide_delay = 0
       this.hide_controls()
     }, delay)
   }
@@ -1748,21 +1847,8 @@ class PerfectPlayer {
 
   // Read file size from data-pvp-size if provided (never triggers extra network requests)
   update_file_size = () => {
-    let size = 0
-
-    if (`pvpSize` in this.video.dataset) {
-      let raw = Number(this.video.dataset.pvpSize)
-
-      if (Number.isFinite(raw) && (raw > 0)) {
-        size = raw
-      }
-    }
-
-    this.file_size = size
-
-    if (this.info_open) {
-      this.render_info_popup()
-    }
+    let raw = Number(this.video.dataset.pvpSize)
+    this.file_size = (Number.isFinite(raw) && (raw > 0)) ? raw : 0
   }
 
   // Use the real aspect ratio of the video once it's known
@@ -1872,8 +1958,19 @@ class PerfectPlayer {
       current = PerfectPlayer.clamp(video.currentTime, 0, display_duration)
     }
 
-    this.els.current.textContent = PerfectPlayer.format_time(current)
-    this.els.duration.textContent = live ? `LIVE` : PerfectPlayer.format_time(display_duration)
+    // render_progress runs every frame while playing, so skip no-op DOM writes
+    let current_text = PerfectPlayer.format_time(current)
+    let duration_text = live ? `LIVE` : PerfectPlayer.format_time(display_duration)
+
+    if ((current_text === this.last_current_text) && (duration_text === this.last_duration_text)) {
+      return
+    }
+
+    this.els.current.textContent = current_text
+    this.els.duration.textContent = duration_text
+    this.els.seek.setAttribute(`aria-valuetext`, `${current_text} of ${duration_text}`)
+    this.last_current_text = current_text
+    this.last_duration_text = duration_text
   }
 
   update_buffer = () => {
@@ -1894,7 +1991,7 @@ class PerfectPlayer {
 
       // Snap to 100% when buffered end is just shy of container duration
       // (audio/video tracks often end a fraction of a second apart)
-      if (((video.duration - end) <= 0.5) || ((video.networkState === 1) && (ratio >= 0.95))) {
+      if (((video.duration - end) <= 0.5) || ((video.networkState === HTMLMediaElement.NETWORK_IDLE) && (ratio >= 0.95))) {
         ratio = 1
       }
     }
@@ -1932,6 +2029,13 @@ class PerfectPlayer {
       this.restore_check_request = undefined
       this.pointer_inside = false
       this.block_controls_until = performance.now() + this.options.fullscreen_hide_block
+
+      // A focused control (e.g. the fullscreen button pressed with Enter)
+      // would otherwise keep the controls pinned for the whole fullscreen session
+      if (this.has_keyboard_focus()) {
+        this.root.focus({preventScroll: true})
+      }
+
       this.hide_controls_immediately()
     }
     else if (exited) {
@@ -2057,6 +2161,10 @@ class PerfectPlayer {
 
   // Remove the player and put the original <video> back in its place
   destroy = () => {
+    if (this.is_fullscreen()) {
+      PerfectPlayer.exit_fullscreen().catch(() => {})
+    }
+
     this.abort.abort()
     this.clear_hide()
     this.clear_click_toggle()
@@ -2079,7 +2187,7 @@ class PerfectPlayer {
     }
 
     this.video.classList.remove(`pvp_video`)
-    this.video.controls = true
+    this.video.controls = this.had_controls
 
     if (this.root.parentNode) {
       this.root.parentNode.insertBefore(this.video, this.root)
