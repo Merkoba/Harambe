@@ -85,6 +85,9 @@ class PerfectPlayer {
   // Shared 1x1 canvas used to normalize any CSS color syntax into RGBA
   static color_canvas = null
 
+  // Parsed colors by CSS string, so repeated detections skip the canvas
+  static color_cache = new Map()
+
   // Every player created so far
   static instances = []
 
@@ -332,6 +335,12 @@ class PerfectPlayer {
   // Convert any CSS color string to {r, g, b, a} (a from 0 to 1), or null.
   // The canvas does the parsing, so rgb(), hex, hsl(), oklch(), etc. all work.
   static parse_color = (color) => {
+    let cache = PerfectPlayer.color_cache
+
+    if (cache.has(color)) {
+      return cache.get(color)
+    }
+
     if (!PerfectPlayer.color_canvas) {
       let canvas = document.createElement(`canvas`)
       canvas.width = 1
@@ -351,7 +360,15 @@ class PerfectPlayer {
     ctx.fillStyle = color
     ctx.fillRect(0, 0, 1, 1)
     let [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
-    return {r, g, b, a: a / 255}
+    let parsed = {r, g, b, a: a / 255}
+
+    // Keep the cache small, pages only use a handful of background colors
+    if (cache.size >= 200) {
+      cache.clear()
+    }
+
+    cache.set(color, parsed)
+    return parsed
   }
 
   // Visible background color of one element: its background-color if it has
@@ -405,6 +422,40 @@ class PerfectPlayer {
     return range ? range.theme : `blue`
   }
 
+  // True for <style> and stylesheet <link> elements
+  static is_style_node = (node) => {
+    if (!node || (node.nodeType !== Node.ELEMENT_NODE)) {
+      return false
+    }
+
+    if (node.tagName === `STYLE`) {
+      return true
+    }
+
+    return (node.tagName === `LINK`) && /\bstylesheet\b/i.test(node.rel)
+  }
+
+  // Whether a mutation record from the theme observer can change the page
+  // background. Attribute changes on ancestors always count; inside <head>
+  // only stylesheet changes do (not <title>, <meta>, <script>...).
+  static affects_styles = (record) => {
+    let head = document.head
+    let target = record.target
+
+    if (!head || !head.contains(target)) {
+      return true
+    }
+
+    if (record.type === `childList`) {
+      let nodes = [...record.addedNodes, ...record.removedNodes]
+      return PerfectPlayer.is_style_node(target) || nodes.some(PerfectPlayer.is_style_node)
+    }
+
+    // Attribute changes on an element, or text edits inside a <style>
+    let el = (target.nodeType === Node.ELEMENT_NODE) ? target : target.parentElement
+    return PerfectPlayer.is_style_node(el)
+  }
+
   // Walk up from an element to the first ancestor with a visible background
   // and pick a matching theme for it
   static detect_theme = (el) => {
@@ -448,6 +499,8 @@ class PerfectPlayer {
     this.repeat_timeout = undefined
     this.resize_observer = undefined
     this.mutation_observer = undefined
+    this.theme_observer = undefined
+    this.theme_request = undefined
     this.dragging_seek = false
     this.drag_ratio = 0
     this.seek_dirty = false
@@ -665,10 +718,27 @@ class PerfectPlayer {
 
     // Pages often restyle on light/dark changes, so re-pick an `auto` theme
     window.matchMedia(`(prefers-color-scheme: dark)`).addEventListener(`change`, () => {
-      if (this.options.theme === `auto`) {
-        this.set_theme(`auto`)
+      this.schedule_theme_refresh()
+    }, {signal: this.abort.signal})
+
+    // A page that fades its background is still mid-transition when the class
+    // changes, so check again once a background transition behind the player ends
+    document.addEventListener(`transitionend`, (e) => {
+      if ((this.options.theme !== `auto`) || !e.propertyName.startsWith(`background`)) {
+        return
+      }
+
+      if ((e.target !== this.root) && e.target.contains && e.target.contains(this.root)) {
+        this.schedule_theme_refresh()
       }
     }, {signal: this.abort.signal})
+
+    // A newly added stylesheet only applies once loaded (load doesn't bubble, so capture)
+    document.addEventListener(`load`, (e) => {
+      if (PerfectPlayer.is_style_node(e.target)) {
+        this.schedule_theme_refresh()
+      }
+    }, {capture: true, signal: this.abort.signal})
 
     this.sync_visibility()
     this.sync_overlay()
@@ -1822,9 +1892,66 @@ class PerfectPlayer {
   // Theme
   // ---------------------------------------------------------------------
 
+  // Re-detect the theme from the page background if it is set to `auto`.
+  // Changes are picked up automatically, but this can be called by hand too.
+  refresh_auto_theme = () => {
+    if (this.options.theme !== `auto`) {
+      return
+    }
+
+    this.set_theme(`auto`)
+  }
+
+  // Coalesce bursts of page changes into one detection on the next frame
+  schedule_theme_refresh = () => {
+    if ((this.options.theme !== `auto`) || this.theme_request) {
+      return
+    }
+
+    this.theme_request = requestAnimationFrame(() => {
+      this.theme_request = undefined
+      this.refresh_auto_theme()
+    })
+  }
+
+  // While the theme is `auto`, watch everything that can change the page
+  // background behind the player: any attribute on any ancestor (class,
+  // style, data-theme, data-bs-theme...) and stylesheets in <head>.
+  // Ancestors are re-collected on every refresh in case the player moved.
+  watch_theme_sources = () => {
+    if (this.theme_observer) {
+      this.theme_observer.disconnect()
+    }
+
+    if ((this.options.theme !== `auto`) || (typeof MutationObserver === `undefined`)) {
+      return
+    }
+
+    if (!this.theme_observer) {
+      this.theme_observer = new MutationObserver((records) => {
+        if (records.some(PerfectPlayer.affects_styles)) {
+          this.schedule_theme_refresh()
+        }
+      })
+    }
+
+    for (let node = this.root.parentElement; node; node = node.parentElement) {
+      this.theme_observer.observe(node, {attributes: true})
+    }
+
+    if (document.head) {
+      this.theme_observer.observe(document.head, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        characterData: true,
+      })
+    }
+  }
+
   // Switch the color theme at any time (unknown names fall back to blue).
-  // `auto` picks a theme from the page background behind the player;
-  // call set_theme(`auto`) again after restyling the page to re-detect.
+  // `auto` picks a theme from the page background behind the player and
+  // follows it when the page changes.
   set_theme = (name) => {
     let theme = String(name || ``).trim().toLowerCase()
     let auto = theme === `auto`
@@ -1840,12 +1967,16 @@ class PerfectPlayer {
       theme = `blue`
     }
 
-    for (let other of PerfectPlayer.themes) {
-      this.root.classList.toggle(`pvp_theme_${other}`, other === theme)
+    if (theme !== this.theme) {
+      for (let other of PerfectPlayer.themes) {
+        this.root.classList.toggle(`pvp_theme_${other}`, other === theme)
+      }
+
+      this.theme = theme
     }
 
     this.options.theme = auto ? `auto` : theme
-    this.theme = theme
+    this.watch_theme_sources()
   }
 
   // ---------------------------------------------------------------------
@@ -2337,6 +2468,13 @@ class PerfectPlayer {
       this.mutation_observer.disconnect()
       this.mutation_observer = undefined
     }
+
+    if (this.theme_observer) {
+      this.theme_observer.disconnect()
+      this.theme_observer = undefined
+    }
+
+    cancelAnimationFrame(this.theme_request)
 
     this.video.classList.remove(`pvp_video`)
     this.video.controls = this.had_controls
