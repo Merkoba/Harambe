@@ -60,7 +60,12 @@ class PerfectPlayer {
     particles: true,
     // Keyboard shortcuts while the player is focused
     keyboard: true,
+    // Color theme: one of PerfectPlayer.themes (blue is the default look)
+    theme: `blue`,
   }
+
+  // Built-in color themes, each maps to a .pvp_theme_<name> class in the CSS
+  static themes = [`blue`, `green`, `amber`, `red`, `purple`, `pink`, `graphite`]
 
   // Every player created so far
   static instances = []
@@ -368,6 +373,7 @@ class PerfectPlayer {
     this.reduced_motion = window.matchMedia(`(prefers-reduced-motion: reduce)`).matches
 
     this.build()
+    this.set_theme(this.options.theme)
     this.setup_layout()
     this.setup_video()
     this.setup_stage()
@@ -1694,6 +1700,29 @@ class PerfectPlayer {
     clearTimeout(this.hide_timeout)
     this.hide_timeout = undefined
     this.hide_delay = 0
+  }
+
+  // ---------------------------------------------------------------------
+  // Theme
+  // ---------------------------------------------------------------------
+
+  // Switch the color theme at any time (unknown names fall back to blue)
+  set_theme = (name) => {
+    let theme = String(name || ``).trim().toLowerCase()
+
+    if (!PerfectPlayer.themes.includes(theme)) {
+      if (theme) {
+        console.warn(`PerfectPlayer: unknown theme "${theme}", using blue`)
+      }
+
+      theme = `blue`
+    }
+
+    for (let other of PerfectPlayer.themes) {
+      this.root.classList.toggle(`pvp_theme_${other}`, other === theme)
+    }
+
+    this.options.theme = theme
   }
 
   // ---------------------------------------------------------------------
