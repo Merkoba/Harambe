@@ -63,24 +63,36 @@ class PerfectPlayer {
     // Color theme: one of PerfectPlayer.themes (blue is the default look),
     // or `auto` to pick one that matches the page background
     theme: `blue`,
+    // For `auto`: a page CSS variable (like `--link_color`) whose color is
+    // used instead of the background, falling back to the background if unset
+    theme_source: ``,
   }
 
   // Built-in color themes, each maps to a .pvp_theme_<name> class in the CSS
   static themes = [`blue`, `green`, `amber`, `red`, `purple`, `pink`, `graphite`]
 
-  // Hue ranges (degrees, checked in order) used by the `auto` theme
-  static theme_hues = [
-    {theme: `red`, max: 15},
-    {theme: `amber`, max: 50},
-    {theme: `green`, max: 165},
-    {theme: `blue`, max: 255},
-    {theme: `purple`, max: 295},
-    {theme: `pink`, max: 345},
-    {theme: `red`, max: 360},
-  ]
-
-  // Below this chroma (0 to 1) a background counts as neutral (white, black, gray)
+  // Below this chroma (0 to 1) a source color counts as neutral (white, black,
+  // gray) and the `auto` theme falls back to the default blue preset
   static neutral_chroma = 0.04
+
+  // Recipe for generated `auto` themes: OKLCH [lightness, chroma, alpha] per
+  // theme variable, averaged from the hand-tuned presets. Only the hue comes
+  // from the page, so every hue keeps the same gloss, contrast and glow.
+  static theme_recipe = {
+    accent_top: [0.93, 0.07, 1],
+    accent_mid: [0.75, 0.16, 1],
+    accent_low: [0.57, 0.18, 1],
+    accent_end: [0.44, 0.15, 1],
+    accent_rim: [0.53, 0.16, 1],
+    glow: [0.76, 0.16, 0.6],
+    glow_soft: [0.75, 0.16, 0.3],
+    lcd_text: [0.89, 0.12, 1],
+    lcd_dim: [0.88, 0.09, 0.72],
+    lcd_glow: [0.82, 0.15, 0.5],
+    lcd_edge: [0.89, 0.11, 0.45],
+    lcd_bg_top: [0.15, 0.03, 1],
+    lcd_bg_low: [0.21, 0.045, 1],
+  }
 
   // Shared 1x1 canvas used to normalize any CSS color syntax into RGBA
   static color_canvas = null
@@ -392,34 +404,103 @@ class PerfectPlayer {
     return {r: avg(`r`), g: avg(`g`), b: avg(`b`), a: 1}
   }
 
-  // Pick the theme whose hue is closest to a color (neutral colors get blue)
-  static theme_for_color = (color) => {
-    let r = color.r / 255
-    let g = color.g / 255
-    let b = color.b / 255
-    let max = Math.max(r, g, b)
-    let min = Math.min(r, g, b)
-    let chroma = max - min
+  // True for colors too close to gray to carry a hue
+  static is_neutral = (color) => {
+    let max = Math.max(color.r, color.g, color.b)
+    let min = Math.min(color.r, color.g, color.b)
+    return ((max - min) / 255) < PerfectPlayer.neutral_chroma
+  }
 
-    if (chroma < PerfectPlayer.neutral_chroma) {
-      return `blue`
+  // OKLCH hue (degrees) of an sRGB color with 0-255 channels.
+  // OKLCH is perceptual, so equal lightness looks equally bright at any hue.
+  static oklch_hue = (color) => {
+    let lin = (v) => {
+      v /= 255
+      return (v <= 0.04045) ? (v / 12.92) : (((v + 0.055) / 1.055) ** 2.4)
     }
 
-    let hue = 0
+    let r = lin(color.r)
+    let g = lin(color.g)
+    let b = lin(color.b)
+    let l = Math.cbrt((0.4122214708 * r) + (0.5363325363 * g) + (0.0514459929 * b))
+    let m = Math.cbrt((0.2119034982 * r) + (0.6806995451 * g) + (0.1073969566 * b))
+    let s = Math.cbrt((0.0883024619 * r) + (0.2817188376 * g) + (0.6299787005 * b))
+    let ok_a = (1.9779984951 * l) - (2.4285922050 * m) + (0.4505937099 * s)
+    let ok_b = (0.0259040371 * l) + (0.7827717662 * m) - (0.8086757660 * s)
+    return ((Math.atan2(ok_b, ok_a) * 180 / Math.PI) + 360) % 360
+  }
 
-    if (max === r) {
-      hue = ((g - b) / chroma) % 6
-    }
-    else if (max === g) {
-      hue = ((b - r) / chroma) + 2
-    }
-    else {
-      hue = ((r - g) / chroma) + 4
+  // OKLCH to sRGB channels from 0 to 1 (out-of-gamut values fall outside 0-1)
+  static oklch_to_srgb = (lightness, chroma, hue) => {
+    let rad = hue * Math.PI / 180
+    let ok_a = chroma * Math.cos(rad)
+    let ok_b = chroma * Math.sin(rad)
+    let l = (lightness + (0.3963377774 * ok_a) + (0.2158037573 * ok_b)) ** 3
+    let m = (lightness - (0.1055613458 * ok_a) - (0.0638541728 * ok_b)) ** 3
+    let s = (lightness - (0.0894841775 * ok_a) - (1.2914855480 * ok_b)) ** 3
+
+    // Linear light to gamma-encoded sRGB
+    let gamma = (v) => {
+      return (v <= 0.0031308) ? (12.92 * v) : ((1.055 * (v ** (1 / 2.4))) - 0.055)
     }
 
-    hue = ((hue * 60) + 360) % 360
-    let range = PerfectPlayer.theme_hues.find((item) => hue < item.max)
-    return range ? range.theme : `blue`
+    return [
+      gamma((4.0767416621 * l) - (3.3077115913 * m) + (0.2309699292 * s)),
+      gamma((-1.2684380046 * l) + (2.6097574011 * m) - (0.3413193965 * s)),
+      gamma((-0.0041960863 * l) - (0.7034186147 * m) + (1.7076147010 * s)),
+    ]
+  }
+
+  // An OKLCH color as a CSS rgba() string. Out-of-gamut colors lose chroma
+  // (found by bisection) instead of being clipped, so the hue stays true.
+  static oklch_css = (lightness, chroma, hue, alpha = 1) => {
+    let in_gamut = (rgb) => rgb.every((v) => (v >= -0.0001) && (v <= 1.0001))
+    let rgb = PerfectPlayer.oklch_to_srgb(lightness, chroma, hue)
+
+    if (!in_gamut(rgb)) {
+      let low = 0
+      let high = chroma
+
+      for (let i = 0; i < 14; i++) {
+        let mid = (low + high) / 2
+
+        if (in_gamut(PerfectPlayer.oklch_to_srgb(lightness, mid, hue))) {
+          low = mid
+        }
+        else {
+          high = mid
+        }
+      }
+
+      rgb = PerfectPlayer.oklch_to_srgb(lightness, low, hue)
+    }
+
+    let [r, g, b] = rgb.map((v) => Math.round(PerfectPlayer.clamp(v, 0, 1) * 255))
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`
+  }
+
+  // Every theme variable for a generated theme of the given OKLCH hue
+  static palette_for_hue = (hue) => {
+    let palette = {}
+
+    for (let [key, [lightness, chroma, alpha]] of Object.entries(PerfectPlayer.theme_recipe)) {
+      palette[`--pvp_${key}`] = PerfectPlayer.oklch_css(lightness, chroma, hue, alpha)
+    }
+
+    return palette
+  }
+
+  // Walk up from an element to the first ancestor with a visible background
+  static find_background = (el) => {
+    for (let node = el; node && (node.nodeType === Node.ELEMENT_NODE); node = node.parentElement) {
+      let color = PerfectPlayer.element_background(node)
+
+      if (color) {
+        return color
+      }
+    }
+
+    return null
   }
 
   // True for <style> and stylesheet <link> elements
@@ -454,20 +535,6 @@ class PerfectPlayer {
     // Attribute changes on an element, or text edits inside a <style>
     let el = (target.nodeType === Node.ELEMENT_NODE) ? target : target.parentElement
     return PerfectPlayer.is_style_node(el)
-  }
-
-  // Walk up from an element to the first ancestor with a visible background
-  // and pick a matching theme for it
-  static detect_theme = (el) => {
-    for (let node = el; node && (node.nodeType === Node.ELEMENT_NODE); node = node.parentElement) {
-      let color = PerfectPlayer.element_background(node)
-
-      if (color) {
-        return PerfectPlayer.theme_for_color(color)
-      }
-    }
-
-    return `blue`
   }
 
   constructor(video, options = {}) {
@@ -1902,6 +1969,28 @@ class PerfectPlayer {
     this.set_theme(`auto`)
   }
 
+  // Source color for `auto`: the theme_source CSS variable when it holds a
+  // usable color, otherwise the page background behind the player
+  detect_auto_color = () => {
+    let name = String(this.options.theme_source || ``).trim()
+
+    if (name) {
+      if (!name.startsWith(`--`)) {
+        name = `--${name}`
+      }
+
+      // Custom properties inherit, so reading on the root sees the page's value
+      let value = getComputedStyle(this.root).getPropertyValue(name).trim()
+      let color = value ? PerfectPlayer.parse_color(value) : null
+
+      if (color && (color.a >= 0.1)) {
+        return color
+      }
+    }
+
+    return PerfectPlayer.find_background(this.root.parentElement)
+  }
+
   // Coalesce bursts of page changes into one detection on the next frame
   schedule_theme_refresh = () => {
     if ((this.options.theme !== `auto`) || this.theme_request) {
@@ -1950,14 +2039,26 @@ class PerfectPlayer {
   }
 
   // Switch the color theme at any time (unknown names fall back to blue).
-  // `auto` picks a theme from the page background behind the player and
-  // follows it when the page changes.
+  // `auto` generates a theme from the hue of the page (background or
+  // theme_source variable) and follows it when the page changes.
+  // player.theme then reads `auto:<hue>`, or the preset name it fell back to.
   set_theme = (name) => {
     let theme = String(name || ``).trim().toLowerCase()
     let auto = theme === `auto`
+    let hue = null
 
     if (auto) {
-      theme = PerfectPlayer.detect_theme(this.root.parentElement)
+      // A colorful source gets a theme generated from its hue,
+      // a neutral (or missing) one gets the default preset
+      let color = this.detect_auto_color()
+
+      if (color && !PerfectPlayer.is_neutral(color)) {
+        hue = Math.round(PerfectPlayer.oklch_hue(color)) % 360
+        theme = `auto:${hue}`
+      }
+      else {
+        theme = `blue`
+      }
     }
     else if (!PerfectPlayer.themes.includes(theme)) {
       if (theme) {
@@ -1968,15 +2069,34 @@ class PerfectPlayer {
     }
 
     if (theme !== this.theme) {
-      for (let other of PerfectPlayer.themes) {
-        this.root.classList.toggle(`pvp_theme_${other}`, other === theme)
-      }
-
-      this.theme = theme
+      this.apply_theme(theme, hue)
     }
 
     this.options.theme = auto ? `auto` : theme
     this.watch_theme_sources()
+  }
+
+  // Preset themes are classes; generated ones are inline variables on the
+  // root (which override any preset class)
+  apply_theme = (theme, hue) => {
+    for (let other of PerfectPlayer.themes) {
+      this.root.classList.toggle(`pvp_theme_${other}`, other === theme)
+    }
+
+    let palette = (hue === null) ? {} : PerfectPlayer.palette_for_hue(hue)
+
+    for (let key of Object.keys(PerfectPlayer.theme_recipe)) {
+      let name = `--pvp_${key}`
+
+      if (palette[name]) {
+        this.root.style.setProperty(name, palette[name])
+      }
+      else {
+        this.root.style.removeProperty(name)
+      }
+    }
+
+    this.theme = theme
   }
 
   // ---------------------------------------------------------------------
