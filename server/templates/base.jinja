@@ -55,6 +55,8 @@
             App.themes = {{themes | default(0) | tojson}}
             App.theme_colors = {{theme_colors | default({}) | tojson}}
             App.theme = {{theme | default(0) | tojson | safe}}
+            App.banner_tint = {{banner_tint | default(0) | tojson}}
+            App.banner_tint_all = {{banner_tint_all | default(0) | tojson}}
             App.font_size = {{font_size | default(0) | tojson | safe}}
             App.min_font_size = {{min_font_size | default(12)}}
             App.max_font_size = {{max_font_size | default(42)}}

@@ -154,6 +154,11 @@ App.show_settings = () => {
       if (App.theme_colors && App.theme_colors[value]) {
         App.apply_theme_colors(App.theme_colors[value])
       }
+
+      // Banners may skip the tint on the default theme (upload page only)
+      if (App.update_banner_tint) {
+        App.update_banner_tint()
+      }
     }
 
     function apply_font_size() {

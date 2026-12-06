@@ -1006,6 +1006,7 @@ App.setup_image = () => {
   let image = DOM.el(`#image`)
 
   if (image) {
+    App.update_banner_tint()
     App.reset_image()
 
     DOM.ev(image, `click`, (e) => {
@@ -1021,6 +1022,20 @@ App.setup_image = () => {
       App.reset_file()
     })
   }
+}
+
+// Tint banners toward the theme accent.
+// Unless banner_tint_all is set, the default theme is skipped since banners are assumed to be made for it.
+App.update_banner_tint = () => {
+  let image = DOM.el(`#image`)
+
+  if (!image) {
+    return
+  }
+
+  let theme = App.get_saved_theme() || App.theme
+  let skip = !App.banner_tint_all && (theme === App.theme)
+  image.classList.toggle(`tinted`, Boolean(App.banner_tint) && !skip)
 }
 
 App.setup_video = () => {

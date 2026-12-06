@@ -222,6 +222,10 @@ class Config:
         # Tint the upload page banners toward the active theme's accent color
         self.banner_tint: bool = True
 
+        # Also tint banners when the default theme (config.theme) is active
+        # When False, banners are assumed to be made for the default theme and keep their colors there
+        self.banner_tint_all: bool = False
+
         # Default page size for the admin page
         self.admin_page_size: int = 50
 

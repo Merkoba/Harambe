@@ -513,7 +513,7 @@ info = "Collection of favorite recipes"
 - `server/static/pages/` is the default directory for custom HTML pages (served at `/pages/<path>`, and also reachable at `/static/pages/` when using the default folder). You can set `custom_pages_path` in `server/config.toml` to point to a directory outside the repository.
 - The `/terms`, `/privacy`, and `/robots.txt` routes serve `server/static/info/terms.html`, `server/static/info/privacy.html`, and `server/static/info/robots.txt` by default, and will automatically serve overrides from `custom_pages_path` (or `server/static/pages/` when empty) if you place them there.
 - Custom banners default to `server/static/img/custom_banners/` (falling back to `server/static/img/banners/` when empty), and custom favicons default to `server/static/img/custom_favicon.png` (falling back to `server/static/img/favicon.png`). You can point `custom_banners_path` (a directory) and `custom_favicon_path` (a file) in `server/config.toml` to paths inside or outside the repository.
-- Banners on the upload page are tinted toward the active theme's accent color so they blend with any theme. Set `banner_tint = false` in `server/config.toml` to show them in their original colors.
+- Banners on the upload page are tinted toward the active theme's accent color so they blend with any theme. Set `banner_tint = false` in `server/config.toml` to show them in their original colors. Banners keep their original colors on the default `theme`, since they're assumed to be made for it; set `banner_tint_all = true` to tint them on every theme, including the default one.
 - Keep the `.gitkeep` files inside `server/static/assets/` and `server/static/pages/` intact.
 
 ---
