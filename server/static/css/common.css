@@ -299,7 +299,7 @@ textarea#prompt_input {
     box-shadow: 0 2px 8px rgb(0 0 0 / 16%);
 }
 
-/* Layered theme-aware titlebar with satin sheen, accent underline, and flanking diamond rules. */
+/* Layered theme-aware titlebar with satin sheen and flanking diamond rules. */
 .Msg-titlebar.Msg-titlebar-default:not(#Msg-titlebar-modal_image) {
     position: relative;
     box-sizing: border-box;
@@ -314,7 +314,6 @@ textarea#prompt_input {
     color: var(--button_text_color);
     background-color: var(--button_background_color_1);
     background-image:
-        linear-gradient(to right, transparent 6%, var(--accent_color) 50%, transparent 94%),
         radial-gradient(ellipse 68% 125% at 50% -20%, rgb(255 255 255 / 26%), transparent 70%),
         linear-gradient(
             to bottom,
@@ -334,23 +333,9 @@ textarea#prompt_input {
             var(--button_background_color_1) 50%,
             var(--button_background_color_2) 100%
         );
-    background-position:
-        center bottom,
-        center center,
-        center center,
-        center center,
-        center center;
-    background-size:
-        100% 2px,
-        100% 100%,
-        100% 100%,
-        100% 100%,
-        100% 100%;
+    background-position: center center;
+    background-size: 100% 100%;
     background-repeat: no-repeat;
-    border-bottom: 1px solid rgb(0 0 0 / 24%);
-    box-shadow:
-        inset 0 1px 0 rgb(255 255 255 / 32%),
-        inset 0 -1px 0 rgb(0 0 0 / 16%);
 }
 
 .Msg-titlebar.Msg-titlebar-default:not(#Msg-titlebar-modal_image)::before,
