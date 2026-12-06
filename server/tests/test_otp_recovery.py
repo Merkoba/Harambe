@@ -410,22 +410,32 @@ def test_logged_in_otp_regenerate_disable_and_admin_controls(
     login_as(client, admin)
     edit_page = client.get(f"/edit_user/{target.id}").get_data(as_text=True)
     assert 'name="otp"' in edit_page
+    assert 'name="otp_shown"' in edit_page
+
+    edit_form = {
+        "username": target.username,
+        "name": target.name,
+        "rpm": "0",
+        "max_size": "0",
+        "mark": "",
+        "password": "",
+        "reader": "on",
+        "lister": "on",
+        "poster": "on",
+        "reacter": "on",
+    }
+
+    # A stale form rendered before OTP was enabled (no otp_shown marker) must not disable OTP.
+    stale_post = client.post(f"/edit_user/{target.id}", data=edit_form)
+    assert stale_post.status_code == 200
+    refreshed_stale = user_procs.get_user(target.id)
+    assert refreshed_stale is not None
+    assert refreshed_stale.otp_enabled is True
 
     # Submitting with otp unchecked disables OTP while preserving backup codes.
     edit_post = client.post(
         f"/edit_user/{target.id}",
-        data={
-            "username": target.username,
-            "name": target.name,
-            "rpm": "0",
-            "max_size": "0",
-            "mark": "",
-            "password": "",
-            "reader": "on",
-            "lister": "on",
-            "poster": "on",
-            "reacter": "on",
-        },
+        data={**edit_form, "otp_shown": "1"},
     )
 
     assert edit_post.status_code == 200
@@ -699,3 +709,33 @@ def test_distributed_otp_brute_force_blocked_globally_per_user(
     assert blocked_step2.status_code == 200
     assert b"Too many failed attempts" in blocked_step2.data
     assert blocked_client.get("/get_icons").status_code == 302
+
+
+def test_otp_enable_and_disable_invalidate_sibling_sessions(
+    client: FlaskClient,
+    make_user: Callable[..., user_procs.User],
+    login_as: Callable[[FlaskClient, user_procs.User], None],
+) -> None:
+    """Enabling or disabling OTP logs out other sessions while keeping the active one."""
+    user = make_user("erin", "erinpass123")
+    client_a = client
+    client_b = app_module.app.test_client()
+    login_as(client_a, user)
+    login_as(client_b, user)
+    enable_otp_for_user(client_a, "erinpass123")
+
+    # Active session keeps working; sibling session is logged out.
+    assert client_a.get("/otp/status").status_code == 200
+    assert client_b.get("/otp/status").status_code == 302
+
+    # Disabling OTP rotates the token again.
+    enabled_user = user_procs.get_user(user.id)
+    assert enabled_user is not None
+    login_as(client_b, enabled_user)
+    disable_resp = client_a.post(
+        "/otp/disable", json={"current_password": "erinpass123"}
+    )
+
+    assert disable_resp.status_code == 200
+    assert client_a.get("/otp/status").status_code == 200
+    assert client_b.get("/otp/status").status_code == 302

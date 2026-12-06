@@ -123,8 +123,12 @@ return 0
 
 
 def session_token(user: User, secret: str) -> str:
-    """Derive a session token bound to the user's password hash."""
-    msg = f"{user.id}:{user.password}".encode()
+    """Derive a session token bound to the user's password hash and OTP secret.
+
+    Changing either one (password reset, enabling/disabling OTP) invalidates
+    every other existing session for that user.
+    """
+    msg = f"{user.id}:{user.password}:{user.otp_secret}".encode()
     return hmac.new(secret.encode(), msg, hashlib.sha256).hexdigest()
 
 
@@ -583,10 +587,13 @@ def edit_user(
         return error("Username already exists")
 
     # Admins can disable OTP on an existing user by unchecking the OTP checkbox.
+    # SECURITY: Only act when the form actually rendered that checkbox (otp_shown marker),
+    # so a form opened before the user enabled OTP can't silently disable it on save.
     if (
         (mode == "edit")
         and user
         and user.otp_enabled
+        and (request.form.get("otp_shown") is not None)
         and (request.form.get("otp") is None)
     ):
         database.clear_user_otp([user.id])

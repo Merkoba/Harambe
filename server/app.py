@@ -1619,6 +1619,9 @@ def otp_confirm() -> Any:
     if not ok:
         return utils.bad(msg)
 
+    # The OTP secret changed, so other sessions are invalidated; keep this one alive.
+    session["pw_token"] = user_procs.session_token(user, str(app.secret_key))
+
     return json_no_store(
         {
             "status": "ok",
@@ -1701,6 +1704,9 @@ def otp_disable() -> Any:
 
     if not ok:
         return utils.bad(msg)
+
+    # The OTP secret changed, so other sessions are invalidated; keep this one alive.
+    session["pw_token"] = user_procs.session_token(user, str(app.secret_key))
 
     return json_no_store(
         {
@@ -2100,7 +2106,8 @@ def mod_user() -> Any:
         ids, what, value, vtype, user, current_password=current_password
     )
 
-    if (status == 200) and (what == "password"):
+    # Password and OTP changes alter the session token, so rotate the active one.
+    if (status == 200) and (what in ("password", "otp")):
         clean_ids = user_procs.parse_user_ids(ids)
 
         if clean_ids and (user.id in clean_ids):
