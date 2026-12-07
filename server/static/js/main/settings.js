@@ -195,6 +195,12 @@ App.show_settings = () => {
       theme_debouncer.call()
     })
 
+    // Middle click resets the theme to the server default
+    DOM.ev(select, `middle_click`, () => {
+      select.value = App.theme
+      theme_debouncer.now()
+    })
+
     DOM.ev(font_size, `input`, () => {
       font_size_debouncer.call()
     })
