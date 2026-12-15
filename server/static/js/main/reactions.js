@@ -712,7 +712,7 @@ App.fill_icons = async () => {
   App.flash(`Fetching`)
 
   try {
-    response = await fetch(`/get_icons`)
+    response = await App.fetch(`/get_icons`)
   }
   catch (err) {
     App.print_error(err)

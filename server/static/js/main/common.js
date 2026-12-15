@@ -12,6 +12,11 @@ App.MILLENNIUM = App.YEAR * 1000
 App.double_tap_delay = 300
 App.LETTERS = [`a`, `b`, `c`, `d`, `e`, `f`, `g`, `h`, `i`, `j`, `k`, `l`, `m`, `n`, `o`, `p`, `q`, `r`, `s`, `t`, `u`, `v`, `w`, `x`, `y`, `z`]
 
+// SECURITY: The app's own requests go through this private reference to the
+// browser's fetch. Flash posts replace window.fetch with a restricted version
+// (see App.restrict_flash_network), which must not affect the app itself.
+App.fetch = window.fetch.bind(window)
+
 App.media_types = [
   `video`,
   `image`,
@@ -1644,7 +1649,7 @@ App.post_json = async (url, data = {}, flash = ``) => {
   }
 
   try {
-    return await fetch(url, {
+    return await App.fetch(url, {
       method: `POST`,
       headers: {
         "Content-Type": `application/json`,
@@ -2116,7 +2121,7 @@ App.load_explore_overview = async (media_type, user_id = App.explore_user_id, fo
       url.searchParams.set(`user_id`, target_user_id)
     }
 
-    let response = await fetch(url.pathname + url.search)
+    let response = await App.fetch(url.pathname + url.search)
     let json = await App.json(response)
 
     if (req_id !== App.overview_req_id) {

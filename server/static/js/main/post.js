@@ -468,7 +468,59 @@ App.update_date = () => {
   }
 }
 
+// Returns true if the Flash player may fetch this URL with this HTTP method.
+App.flash_fetch_allowed = (raw_url, method) => {
+  let url
+
+  try {
+    url = new URL(raw_url, window.location.href)
+  }
+  catch (err) {
+    return false
+  }
+
+  // Other sites never receive this site's cookies, so they are harmless here.
+  if (url.origin !== window.location.origin) {
+    return true
+  }
+
+  if (method.toUpperCase() !== `GET`) {
+    return false
+  }
+
+  // On this site, only Ruffle's own assets and the SWF of this post are reachable.
+  let file_path = `/${App.file_path}/${App.post.name}`
+  return url.pathname.startsWith(`/static/ruffle/`) || (url.pathname === file_path)
+}
+
+// SECURITY: Ruffle runs uploaded SWFs inside this page, and Flash networking
+// (URLLoader, sendToURL, FileReference...) ends up in window.fetch with the
+// viewer's session cookie. Without this gate, a crafted SWF could call the JSON
+// API as whoever opens the post (e.g. an admin) and read the responses.
+// It must be installed before ruffle.js loads so Ruffle never sees the real fetch.
+App.restrict_flash_network = () => {
+  if (App.flash_network_restricted) {
+    return
+  }
+
+  App.flash_network_restricted = true
+
+  window.fetch = (input, init) => {
+    let is_request = (typeof Request === `function`) && (input instanceof Request)
+    let raw_url = is_request ? input.url : String(input)
+    let method = (init && init.method) || (is_request && input.method) || `GET`
+
+    if (!App.flash_fetch_allowed(raw_url, String(method))) {
+      App.print_error(`Blocked Flash request: ${raw_url}`)
+      return Promise.reject(new TypeError(`Request blocked`))
+    }
+
+    return App.fetch(input, init)
+  }
+}
+
 App.start_flash = async () => {
+  App.restrict_flash_network()
   await App.load_script(`/static/ruffle/ruffle.js`)
   let ruffle = window.RufflePlayer.newest()
   let player = ruffle.createPlayer()
@@ -477,7 +529,15 @@ App.start_flash = async () => {
   player.style.height = `600px`
   let container = DOM.el(`#flash_container`)
   container.appendChild(player)
-  player.ruffle().load(`/${App.file_path}/${App.post.name}`)
+
+  // SECURITY: Uploaded SWFs are untrusted, so they get no JavaScript bridge and
+  // can't navigate the page or submit forms (which would carry the session cookie).
+  player.ruffle().load({
+    url: `/${App.file_path}/${App.post.name}`,
+    allowScriptAccess: false,
+    allowNetworking: `none`,
+    openUrlMode: `deny`,
+  })
 }
 
 App.ensure_modal_image = () => {
@@ -1864,7 +1924,7 @@ App.list_zip = async () => {
       })
     }
     else {
-      let response = await fetch(url)
+      let response = await App.fetch(url)
       let blob = await response.blob()
       reader = new zip.BlobReader(blob)
     }

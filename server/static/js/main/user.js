@@ -408,7 +408,7 @@ App.load_otp_modal = async () => {
   let response
 
   try {
-    response = await fetch(`/otp/status`)
+    response = await App.fetch(`/otp/status`)
   }
   catch (err) {
     App.popmsg(`Could not load OTP settings`)

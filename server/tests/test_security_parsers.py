@@ -186,6 +186,34 @@ def test_payload_check_returns_413_for_large_post_and_414_for_long_get(
     assert oversized_get.status_code == 414
 
 
+def test_payload_check_caps_chunked_bodies_without_content_length(
+    client: FlaskClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Chunked POSTs (no Content-Length) can't read past max_post into memory."""
+    seen: list[int] = []
+    real_get_sample = post_procs.get_sample
+
+    def spy(name: str) -> Path | None:
+        seen.append(len(name))
+        return real_get_sample(name)
+
+    monkeypatch.setattr(post_procs, "get_sample", spy)
+    big_body = b'{"name": "' + (b"a" * 100_000) + b'"}'
+
+    # Gunicorn sets wsgi.input_terminated and hands chunked bodies over unbounded.
+    resp = client.post(
+        "/get_sample",
+        input_stream=BytesIO(big_body),
+        content_type="application/json",
+        headers={"Transfer-Encoding": "chunked"},
+        environ_overrides={"wsgi.input_terminated": True},
+    )
+
+    # The body is cut at max_post, so the JSON never parses and no name is looked up.
+    assert resp.status_code in (400, 413)
+    assert seen == []
+
+
 def test_non_ascii_register_code_and_malformed_ids_do_not_500(
     client: FlaskClient,
     make_user: Callable[..., user_procs.User],

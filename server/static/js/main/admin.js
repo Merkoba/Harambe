@@ -1429,7 +1429,7 @@ App.show_sample_text = async (path, title = ``, name = ``, req_id = 0) => {
   let response
 
   try {
-    response = await fetch(path)
+    response = await App.fetch(path)
   }
   catch (err) {
     App.print_error(err)

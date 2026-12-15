@@ -2008,7 +2008,7 @@ App.download_effects_audio = async () => {
   App.flash(`Loading audio...`)
 
   try {
-    let response = await fetch(url)
+    let response = await App.fetch(url)
 
     if (!response.ok) {
       throw new Error(`Failed to fetch media file (${response.status})`)

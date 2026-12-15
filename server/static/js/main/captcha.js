@@ -152,7 +152,7 @@ App.setup_captcha = (args = {}) => {
     let data
 
     try {
-      let response = await fetch(`/captcha`, {
+      let response = await App.fetch(`/captcha`, {
         method: `POST`,
         headers: {
           "Content-Type": `application/json`,

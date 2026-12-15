@@ -351,6 +351,13 @@ def payload_check(max_post: int = 2048, max_get: int = 2048) -> Callable[[Any], 
 
                 if post_size > max_post:
                     return "POST too big", 413
+
+                # SECURITY: Chunked bodies carry no Content-Length, so the check
+                # above sees 0 and Werkzeug would then read the whole stream into
+                # memory (or spool multipart files to disk). Capping the stream
+                # itself stops every read at max_post, so an oversized body is
+                # truncated (invalid JSON) or rejected with a 413 while parsing.
+                request.max_content_length = max_post
             elif request.method == "GET":
                 get_size = len(request.url)
 
