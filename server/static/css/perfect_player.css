@@ -42,14 +42,14 @@
   --pvp_icon: #1b2738;
 
   /* Sizes (fixed across player widths so controls stay crisp and legible) */
-  --pvp_seek_height: 17px;
-  --pvp_panel_height: 58px;
-  --pvp_display_h: 38px;
-  --pvp_main_btn_w: 50px;
-  --pvp_main_btn_h: 38px;
-  --pvp_ctrl_h: 32px;
+  --pvp_seek_height: 14px;
+  --pvp_panel_height: 46px;
+  --pvp_display_h: 32px;
+  --pvp_main_btn_w: 44px;
+  --pvp_main_btn_h: 32px;
+  --pvp_ctrl_h: 28px;
   --pvp_ctrl_radius: 7px;
-  --pvp_gap: 10px;
+  --pvp_gap: 8px;
 
   position: relative;
   display: block;
@@ -857,8 +857,7 @@
    LCD time readout
    ---------------------------------------------------------------------- */
 
-.pvp_time,
-.pvp_vol_label {
+.pvp_time {
   font-family: "DejaVu Sans Mono", Consolas, "Courier New", monospace;
   font-weight: bold;
   font-variant-numeric: tabular-nums;
@@ -929,7 +928,7 @@
   display: flex;
   align-items: baseline;
   gap: 0.3em;
-  font-size: 17px;
+  font-size: 15px;
   line-height: 1;
 }
 
@@ -1079,52 +1078,124 @@
 .pvp_volume {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
-.pvp_vol_label {
-  display: inline-flex;
+.pvp_muted .pvp_mute {
+  color: #b3261e;
+}
+
+/* Wide hit area around a slim recessed track, like a mini seekbar */
+.pvp_vol_slider {
+  --pvp_vol_thumb_size: 16px;
+
+  position: relative;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  flex: none;
+  width: var(--pvp_vol_width, 96px);
   height: var(--pvp_ctrl_h);
-  min-width: 3.6em;
-  min-height: 0;
-  padding: 0 0.45em;
-  margin: 0;
-  border-radius: var(--pvp_ctrl_radius);
-  font-size: 14px;
-  line-height: 1;
-  text-align: center;
-  text-transform: none;
-  appearance: none;
-  -webkit-appearance: none;
   cursor: pointer;
   touch-action: none;
   outline: none;
-  position: relative;
-  overflow: hidden;
 }
 
-.pvp_vol_label:focus-visible {
-  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9), 0 0 0 2px var(--pvp_accent_mid);
+.pvp_vol_track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(4, 7, 12, 0.86), rgba(26, 34, 48, 0.82));
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: box-shadow 0.2s ease;
+}
+
+.pvp_vol_slider:hover .pvp_vol_track,
+.pvp_vol_dragging .pvp_vol_track {
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.26),
+    0 0 12px var(--pvp_glow);
+}
+
+.pvp_vol_slider:focus-visible .pvp_vol_track {
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.85),
+    0 0 0 2px var(--pvp_accent_mid);
+}
+
+/* Fill reaches the knob center; the knob travels the track minus its own width */
+.pvp_vol_fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(var(--pvp_vol_thumb_size) / 2 + (100% - var(--pvp_vol_thumb_size)) * var(--pvp_vol, 1));
+  overflow: hidden;
+  background: linear-gradient(
+    180deg,
+    var(--pvp_accent_top) 0%,
+    var(--pvp_accent_mid) 46%,
+    var(--pvp_accent_low) 54%,
+    var(--pvp_accent_end) 100%
+  );
+  box-shadow: 0 0 10px var(--pvp_glow);
+  transition: filter 0.15s ease;
+}
+
+.pvp_vol_fill::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 0;
+  right: 0;
+  height: 42%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.08));
+}
+
+/* Keep the level visible but drained of color while muted */
+.pvp_muted .pvp_vol_fill {
+  filter: grayscale(1) brightness(0.75);
+  box-shadow: none;
+}
+
+.pvp_vol_thumb {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--pvp_vol_thumb_size) / 2 + (100% - var(--pvp_vol_thumb_size)) * var(--pvp_vol, 1));
+  width: var(--pvp_vol_thumb_size);
+  height: var(--pvp_vol_thumb_size);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background:
+    radial-gradient(circle at 50% 50%, transparent 30%, rgba(0, 0, 0, 0.12) 31%, transparent 34%),
+    radial-gradient(circle at 35% 28%, #ffffff 0%, #e2e7ee 28%, #9aa5b5 68%, #5d6878 100%);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 2px 5px rgba(0, 0, 0, 0.6),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.25),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pvp_vol_slider:hover .pvp_vol_thumb,
+.pvp_vol_dragging .pvp_vol_thumb {
+  transform: translate(-50%, -50%) scale(1.1);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 2px 5px rgba(0, 0, 0, 0.6),
+    0 0 12px var(--pvp_glow),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.25),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9);
 }
 
 .pvp_vol_dragging,
-.pvp_vol_dragging .pvp_vol_label {
+.pvp_vol_dragging .pvp_vol_slider {
   cursor: grabbing;
-}
-
-.pvp_vol_dragging .pvp_vol_label {
-  box-shadow:
-    inset 0 2px 7px rgba(0, 0, 0, 0.92),
-    inset 0 0 0 1px var(--pvp_lcd_edge),
-    0 0 12px var(--pvp_glow_soft),
-    0 1px 0 rgba(255, 255, 255, 0.3);
-}
-
-.pvp_muted .pvp_vol_label {
-  color: #ff7a66;
-  text-shadow: 0 0 6px rgba(255, 110, 90, 0.6);
 }
 
 /* ----------------------------------------------------------------------
@@ -1150,16 +1221,15 @@
   }
 
   .pvp_time_numbers {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .pvp_right {
     gap: 10px;
   }
 
-  .pvp_vol_down,
-  .pvp_vol_up {
-    display: none;
+  .pvp_vol_slider {
+    width: 64px;
   }
 }
 
