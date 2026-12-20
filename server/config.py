@@ -220,7 +220,7 @@ class Config:
         self.show_image: bool = True
 
         # Tint the upload page banners toward the active theme's accent color
-        self.banner_tint: bool = True
+        self.banner_tint: bool = False
 
         # Also tint banners when the default theme (config.theme) is active
         # When False, banners are assumed to be made for the default theme and keep their colors there
