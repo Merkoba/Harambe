@@ -455,7 +455,7 @@ input[type="file"]::file-selector-button:hover {
 }
 
 /* Text fields */
-input[type="text"] {
+#main input[type="text"] {
     font-family: inherit;
     font-size: 1rem;
     text-align: center;
@@ -489,7 +489,7 @@ input[type="text"] {
     transition: border-color var(--ease_1), box-shadow var(--ease_1);
 }
 
-input[type="text"]::placeholder,
+#main input[type="text"]::placeholder,
 #description::placeholder,
 .pastebin::placeholder {
     color: var(--text_color);
@@ -501,7 +501,7 @@ input[type="text"]::placeholder,
     text-align: center;
 }
 
-input[type="text"]:focus,
+#main input[type="text"]:focus,
 #description:focus,
 .pastebin:focus {
     border-color: var(--accent_color);
@@ -802,7 +802,7 @@ input[type="text"]:focus,
         font-size: 1.05rem;
     }
 
-    input[type="text"] {
+    #main input[type="text"] {
         font-size: max(16px, 1rem);
         min-height: 2.6rem;
     }
