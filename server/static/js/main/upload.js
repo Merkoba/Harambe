@@ -1049,12 +1049,46 @@ App.setup_video = () => {
 }
 
 App.setup_dragdrop = () => {
+  // Counts nested dragenter/dragleave pairs so the highlight doesn't flicker over child elements
+  let drag_depth = 0
+
+  let is_file_drag = (e) => {
+    return e.dataTransfer && Array.from(e.dataTransfer.types).includes(`Files`)
+  }
+
+  let set_dragging = (on) => {
+    document.body.classList.toggle(`dragging_files`, on && App.is_user && App.upload_enabled)
+  }
+
+  DOM.ev(document, `dragenter`, (e) => {
+    if (!is_file_drag(e)) {
+      return
+    }
+
+    drag_depth += 1
+    set_dragging(true)
+  })
+
+  DOM.ev(document, `dragleave`, (e) => {
+    if (!is_file_drag(e)) {
+      return
+    }
+
+    drag_depth = Math.max(0, drag_depth - 1)
+
+    if (drag_depth === 0) {
+      set_dragging(false)
+    }
+  })
+
   DOM.ev(document, `dragover`, (e) => {
     e.preventDefault()
   })
 
   DOM.ev(document, `drop`, (e) => {
     e.preventDefault()
+    drag_depth = 0
+    set_dragging(false)
 
     if (!App.is_user || !App.upload_enabled) {
       return
